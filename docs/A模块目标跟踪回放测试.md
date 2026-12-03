@@ -82,7 +82,7 @@ serial=emulator-5554  # 用实际序列号
 默认构建并安装配套 APK。已有同批 Debug 和 AndroidTest 时，加 `--build-dir <构建批次>`。使用多个设备时总是显式选定序列号。使用已生成的 [0.8.0 固定素材](../artifacts/dual-mode-qa/fixtures/manifest.json) 时，可把 `--fixtures` 指到该目录。
 
 - `step` 等待检测、光流与主线程状态后再送下一帧，适合找出第一次位置出错。
-- `realtime` 用 25 Hz 墙钟节奏送帧并记录丢帧与延迟，适合测试负载。初始准备时间独立记录。
+- `realtime` 在 25 Hz 墙钟开始前，把逐帧模式使用的同一解码结果写入设备缓存。播放时复用一帧 RGBA 缓冲区，按时间跳过已过期输入，Android 的检测器和光流仍实时运行。原始预测文件的 `inputPreparationMs` 记录准备耗时，`inputCacheBytes` 记录临时空间，`decodeMs` 和 `cacheReadMs` 分别记录每帧的预解码及播放读取耗时。一次 64 帧的 1600×960 输入约占 375 MiB 临时存储，回放结束即释放。
 - 云端回放先开启 Python 服务，再执行 `./scripts/adb.sh -s "$serial" reverse tcp:8787 tcp:8787`。在 `step` 运行命令增加 `--cloud-backend http://127.0.0.1:8787`。第一次稳定锁定后发起真实构图，后续帧沿独立相机轨迹验证同一裁框的投影。模型等待期间，素材时间冻结。
 - 结果见 `run.json`、`predictions/`、`instrumentation/` 和 `evaluation/summary.md`。按失败帧反查 `evaluation/frames/`、`evaluation/failures/` 和叠加视频。失败的请求会保存诊断与不完整结果。
 - 用 `--compare <基线 JSON>` 对比同素材的两版结果。[标准档基线](../tools/tracking_eval/baselines/0.7.0-xiaomi17pro-standard.json) · [高清档基线](../tools/tracking_eval/baselines/0.7.0-xiaomi17pro-camera.json)

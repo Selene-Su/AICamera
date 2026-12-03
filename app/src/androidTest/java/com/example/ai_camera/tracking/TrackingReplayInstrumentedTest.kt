@@ -46,11 +46,23 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
             require(!realtime) { "Use step mode to freeze source time during composition analysis" }
             ReplayCompositionGuidance(endpoint, sequence.id, if (device) CameraBEngine(context) else null)
         } else null
+        val prepareStartNs = SystemClock.elapsedRealtimeNanos()
+        val cache = if (realtime) ReplayRgbaCache.prepare(context.cacheDir, sequence.frames) else null
+        cache.use {
+            val preparationMs = if (cache != null) elapsedMs(prepareStartNs, SystemClock.elapsedRealtimeNanos()) else 0.0
+            runSequence(sequence, mode, composition, cache, preparationMs, output)
+        }
+    }
+
+    private fun runSequence(sequence: ReplaySequence, mode: String, composition: ReplayCompositionGuidance?,
+                            cache: ReplayRgbaCache?, preparationMs: Double, output: File) {
+        val realtime = cache != null
+        val context = instrumentation.targetContext
         val wallOrigin = SystemClock.elapsedRealtimeNanos()
         TrackingReplayPipeline(context, sequence, mode, wallOrigin, composition).use { pipeline ->
             val first = sequence.frames.first()
             val setupStartedNs = SystemClock.elapsedRealtimeNanos()
-            decode(first).use { image ->
+            (cache?.read(first) ?: decodeReplay(first)).use { image ->
                 pipeline.feed(first, image, force = true)
                 pipeline.awaitIdle()
                 ui { pipeline.tapFirst(first, image.getWidth(), image.getHeight()) }
@@ -66,8 +78,9 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
                 val targetNs = playbackStartNs + (frame.timestampMs - first.timestampMs) * NS_PER_MS
                 val endNs = targetNs + durationMs * NS_PER_MS
                 if (composition != null) ui { pipeline.reportOptics(frame) }
-                // Leave an expired source frame on disk so decoding it cannot delay later frames.
-                val prepared = if (realtime && SystemClock.elapsedRealtimeNanos() >= endNs) null else decode(frame)
+                // Skip the disk read for frames whose time slot has already elapsed.
+                val prepared = if (realtime && SystemClock.elapsedRealtimeNanos() >= endNs) null
+                    else cache?.read(frame) ?: decodeReplay(frame)
                 prepared.use { image ->
                     if (realtime) {
                         sleepUntil(targetNs)
@@ -95,22 +108,12 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
             }
             pipeline.awaitIdle()
             val report = pipeline.report(setupMs).put("sourceSnapshotSha256", BuildConfig.SOURCE_SNAPSHOT_SHA256)
+                .put("inputPreparationMs", preparationMs)
+                .put("inputCacheBytes", cache?.length ?: 0L)
                 .put("appVersion", BuildConfig.VERSION_NAME)
                 .put("device", JSONObject().put("model", Build.MODEL).put("api", Build.VERSION.SDK_INT))
             output.parentFile?.mkdirs()
             output.writeText(report.toString(2))
-        }
-    }
-
-    private fun decode(frame: ReplayFrame): ReplayImage {
-        val started = SystemClock.elapsedRealtimeNanos()
-        val bitmap = checkNotNull(BitmapFactory.decodeFile(frame.path.path)) { "Cannot decode ${frame.path.name}" }
-        return try {
-            ReplayImage(bitmap, frame.sensorTimestampNs).also {
-                frame.decodeMs = elapsedMs(started, SystemClock.elapsedRealtimeNanos())
-            }
-        } finally {
-            bitmap.recycle()
         }
     }
 
@@ -132,6 +135,43 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
         } finally { bitmap.recycle() }
     }
 
+    fun testRealtimeRgbaCacheMatchesStepPixelsWhenFramesAreSkipped() {
+        val root = File(instrumentation.targetContext.cacheDir, "replay-pixels-${SystemClock.elapsedRealtimeNanos()}")
+        assertTrue(root.mkdir())
+        try {
+            val frames = listOf(11 to 7, 5 to 13, 7 to 3).mapIndexed { index, (w, h) ->
+                val file = File(root, "$index.jpg")
+                val colors = IntArray(w * h) { i -> 0xff000000.toInt() or ((i * 93281 + index * 1771) and 0xffffff) }
+                val bitmap = Bitmap.createBitmap(colors, w, h, Bitmap.Config.ARGB_8888)
+                try {
+                    file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+                } finally { bitmap.recycle() }
+                ReplayFrame(index, index * 40L, file)
+            }
+            ReplayRgbaCache.prepare(root, frames).use { cache ->
+                for (index in listOf(0, 2, 1)) {
+                    val frame = frames[index]
+                    cache.read(frame).use { actual ->
+                        decodeReplay(frame).use { expected ->
+                            assertEquals(expected.width, actual.width)
+                            assertEquals(expected.height, actual.height)
+                            assertEquals(expected.imageInfo.timestamp, actual.imageInfo.timestamp)
+                            val a = actual.planes.single()
+                            val e = expected.planes.single()
+                            assertEquals(e.rowStride, a.rowStride)
+                            assertEquals(e.pixelStride, a.pixelStride)
+                            assertEquals(e.buffer, a.buffer)
+                        }
+                    }
+                }
+            }
+            val missing = ReplayFrame(frames.size, 120L, File(root, "missing.jpg"))
+            val failure = runCatching { ReplayRgbaCache.prepare(root, frames + missing).use { } }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals(frames.map { it.path }.toSet(), root.listFiles()?.toSet())
+        } finally { root.deleteRecursively() }
+    }
+
     private fun sleepUntil(deadlineNs: Long) {
         while (true) {
             val remaining = deadlineNs - SystemClock.elapsedRealtimeNanos()
@@ -146,6 +186,19 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
         return task.get()
     }
 }
+
+internal fun decodeReplay(frame: ReplayFrame): ReplayImage {
+    val started = SystemClock.elapsedRealtimeNanos()
+    val bitmap = checkNotNull(BitmapFactory.decodeFile(frame.path.path)) { "Cannot decode ${frame.path.name}" }
+    return try {
+        ReplayImage(bitmap, frame.sensorTimestampNs).also {
+            frame.decodeMs = elapsedMs(started, SystemClock.elapsedRealtimeNanos())
+        }
+    } finally {
+        bitmap.recycle()
+    }
+}
+
 
 private fun checkedFile(roots: List<File>, file: File): File {
     val canonical = file.canonicalFile
@@ -201,6 +254,7 @@ internal class ReplayFrame(val index: Int, val timestampMs: Long, val path: File
     var scheduledAtNs = 0L
     var ingressAtNs = 0L
     var decodeMs = 0.0
+    var cacheReadMs: Double? = null
     var scheduleDropped = false
     var flowSubmitted = false
     var detectorSubmitted = false
@@ -219,6 +273,7 @@ internal class ReplayFrame(val index: Int, val timestampMs: Long, val path: File
         put("ingressAtMs", event(ingressAtNs))
         put("ingressLatenessMs", if (ingressAtNs == 0L) JSONObject.NULL else elapsedMs(scheduledAtNs, ingressAtNs))
         put("decodeMs", decodeMs)
+        if (cacheReadMs != null) put("cacheReadMs", cacheReadMs)
         put("scheduleDropped", scheduleDropped)
         put("flowSubmitted", flowSubmitted)
         put("flowResultAtMs", event(flowResultAtNs))
@@ -236,9 +291,19 @@ internal fun elapsedMs(start: Long, end: Long) = (end - start) / NS_PER_MS.toDou
 
 /** Upright RGB video frames enter the exact same ImageProxy conversion as the camera. */
 @SuppressLint("RestrictedApi")
-internal class ReplayImage(bitmap: Bitmap, private val timestampNs: Long) : ImageProxy, AutoCloseable {
-    private val imageWidth = bitmap.width
-    private val imageHeight = bitmap.height
+internal class ReplayImage(private val imageWidth: Int, private val imageHeight: Int,
+                           private val stride: Int, private val rgba: ByteArray,
+                           private val timestampNs: Long) : ImageProxy, AutoCloseable {
+    constructor(bitmap: Bitmap, timestampNs: Long) : this(bitmap.width, bitmap.height, strideOf(bitmap),
+        ByteArray(Math.multiplyExact(strideOf(bitmap), bitmap.height)), timestampNs) {
+        if (nativeRgba(bitmap)) bitmap.copyPixelsToBuffer(ByteBuffer.wrap(rgba)) else copyOpaqueRgba(bitmap)
+    }
+
+    companion object {
+        private fun nativeRgba(bitmap: Bitmap) = bitmap.config == Bitmap.Config.ARGB_8888 && !bitmap.hasAlpha()
+        private fun strideOf(bitmap: Bitmap) = if (nativeRgba(bitmap)) bitmap.rowBytes else Math.multiplyExact(bitmap.width, 4)
+    }
+
     private val crop = Rect(0, 0, imageWidth, imageHeight)
     private val info = object : ImageInfo {
         override fun getTimestamp() = timestampNs
@@ -247,18 +312,10 @@ internal class ReplayImage(bitmap: Bitmap, private val timestampNs: Long) : Imag
         override fun getTagBundle() = TagBundle.emptyBundle()
         override fun populateExifData(builder: ExifData.Builder) = Unit
     }
-    private val nativeRgba = bitmap.config == Bitmap.Config.ARGB_8888 && !bitmap.hasAlpha()
-    private val stride = if (nativeRgba) bitmap.rowBytes else Math.multiplyExact(imageWidth, 4)
-    private val rgba = ByteArray(Math.multiplyExact(stride, imageHeight))
     private val plane = object : ImageProxy.PlaneProxy {
         override fun getRowStride() = stride
         override fun getPixelStride() = 4
-        override fun getBuffer() = ByteBuffer.wrap(rgba)
-    }
-
-    init {
-        if (nativeRgba) bitmap.copyPixelsToBuffer(ByteBuffer.wrap(rgba))
-        else copyOpaqueRgba(bitmap)
+        override fun getBuffer(): ByteBuffer = ByteBuffer.wrap(rgba, 0, stride * imageHeight).slice()
     }
 
     private fun copyOpaqueRgba(bitmap: Bitmap) {
