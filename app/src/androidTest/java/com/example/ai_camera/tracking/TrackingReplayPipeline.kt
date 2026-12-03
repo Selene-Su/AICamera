@@ -204,7 +204,7 @@ internal class TrackingReplayPipeline(
         if (result.seedId == 0L || result.seedId != seedId || result.epoch != EPOCH ||
             result.cameraSessionId != SESSION) return
         val terminal = result.status == TrackingResult.Status.LOST
-        if (composition?.zoomSettling == true && !terminal) return
+        if (composition?.zoomSettling == true && !terminal && result.anchor == null) return
         if (terminal && result.seedId == provisionalRegion) {
             provisionalRegion = null
             selectionId++

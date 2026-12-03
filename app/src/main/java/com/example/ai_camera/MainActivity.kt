@@ -705,7 +705,14 @@ class MainActivity : ComponentActivity() {
             // LK samples carry the actual zoom of their frame, even while CameraX control is settling.
             activeCloud?.observe(latest.anchor, latest.appUptimeMs)
             if (aiMode == AiMode.DEVICE) cameraB.observe(latest.anchor)
-            if ((zoomTransition.isBlocking || manualZoomActive) && (activeCloud == null || !terminal)) return@post
+            val guidedZoom = !manualZoomActive && (cameraB.applyingZoom ||
+                activeCloud?.applyingZoomSessionId == latest.cameraSessionId)
+            // Keep the selected track alive across a slow lens move. UI actions and appearance
+            // evidence stay gated until the camera reports the new zoom and two frames confirm it.
+            if (zoomTransition.isBlocking || manualZoomActive) {
+                val observed = guidedZoom && (latest.anchor != null || terminal)
+                if (!observed && !(activeCloud != null && terminal)) return@post
+            }
             if (latest.seedId == unconfirmedRegionSeed &&
                 latest.status == com.example.ai_camera.tracking.TrackingResult.Status.LOST) {
                 // This failure belongs to the exact tap, even if native startup was slow.
@@ -719,8 +726,9 @@ class MainActivity : ComponentActivity() {
             if (terminal) {
                 activeSeedId = 0L; activeSeedTrackId = null
             }
+            val observedZoom = if (guidedZoom) latest.anchor?.zoomRatio ?: currentZoom() else currentZoom()
             val state = guidance.updateTracked(latest.box, latest.quality, latest.appUptimeMs,
-                currentZoom(), cameraState.minZoom, cameraState.maxZoom) ?: return@post
+                observedZoom, cameraState.minZoom, cameraState.maxZoom) ?: return@post
             if (latest.seedId == unconfirmedRegionSeed && state.trackingStatus == TrackingStatus.TRACKING) {
                 unconfirmedRegionSeed = null
             }

@@ -77,7 +77,7 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
     // Only the worker accesses the following native state.
     private var previous: Mat? = null
     private var points: MatOfPoint2f? = null
-    private var activeBox: NormalizedBox? = null
+    private var footprint: TrackingFootprint? = null
     private var activePoint: NormalizedPoint? = null
     private var observedScale = 1f
     private var seedZoom = 1f
@@ -271,7 +271,7 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
             previous = gray
             grayAdopted = true
             points = MatOfPoint2f(*initial)
-            activeBox = box
+            footprint = TrackingFootprint.from(box, frame.width, frame.height)
             // A specific textured landmark survives cropping; the center of a clipped box does not.
             val corner = initial.minBy { hypot(it.x / frame.width - box.centerX,
                 it.y / frame.height - (box.top + box.height * .36f)) }
@@ -309,7 +309,8 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
         PipelineDiagnostics.mark(frame.frameId, "tracker_start")
         val old = previous ?: return
         val before = points ?: return
-        val box = activeBox ?: return
+        val region = footprint ?: return
+        val box = region.box
         val current = asMat(frame)
         var adopted = false
         var warped: Mat? = null
@@ -371,25 +372,26 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
             inliers.get(0, 0, flags)
             val m = DoubleArray(6)
             affine.get(0, 0, m)
-            val transformed = TrackingGeometry.transform(box, frame.width, frame.height,
+            val nextRegion = region.transform(
                 m[0], m[1], m[2], m[3], m[4], m[5], expectedScale = hint,
                 allowClipping = frame.zoomRatio != seedZoom)
+            val transformed = nextRegion?.box
             // Restrict support to the current target. Background points must not take over the affine fit.
             val retained = moved.filterIndexed { i, point -> i < flags.size && flags[i].toInt() != 0 &&
-                transformed != null && insideTarget(point, transformed, frame.width, frame.height) }
+                nextRegion != null && nextRegion.contains(point.x, point.y) }
             val quality = retained.size.toFloat() / src.size
             if (retained.size < MIN_FEATURES || retained.size.toFloat() / moved.size < MIN_INLIER ||
-                transformed == null || !hasSpread(retained, transformed, frame.width, frame.height)) {
+                nextRegion == null || transformed == null || !hasSpread(retained, transformed, frame.width, frame.height)) {
                 clearActive(); emit(frame, null, quality, TrackingResult.Status.LOST, "transform_unreliable", version); return
             }
             flowSteps++
             val replenished = if (retained.size < REPLENISH_BELOW || flowSteps % REPLENISH_INTERVAL == 0)
-                replenish(current, retained, transformed, frame.width, frame.height) else retained
+                replenish(current, retained, nextRegion, frame.width, frame.height) else retained
             // Quality reflects verified old tracks, not the newly discovered points.
             lastReplenished = replenished.size - retained.size
             before.release(); old.release()
             points = MatOfPoint2f(*replenished.toTypedArray()); previous = current; adopted = true
-            activeBox = transformed; activeFrame = frame
+            footprint = nextRegion; activeFrame = frame
             val measuredScale = hypot(m[0], m[3]).toFloat()
             observedScale *= measuredScale
             if (abs(frame.zoomRatio / reconciledZoom - 1f) > .04f) {
@@ -424,12 +426,9 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
         }
     }
 
-    private fun insideTarget(point: Point, box: NormalizedBox, width: Int, height: Int): Boolean =
-        point.x >= box.left * width && point.x <= box.right * width &&
-            point.y >= box.top * height && point.y <= box.bottom * height
-
     /** Detect fresh corners only in the inner ROI, with exclusion disks around verified survivors. */
-    private fun replenish(gray: Mat, retained: List<Point>, box: NormalizedBox, width: Int, height: Int): List<Point> {
+    private fun replenish(gray: Mat, retained: List<Point>, region: TrackingFootprint, width: Int, height: Int): List<Point> {
+        val box = region.box
         if (retained.size >= MAX_FEATURES) return retained
         val mask = Mat.zeros(height, width, CvType.CV_8UC1)
         val corners = MatOfPoint()
@@ -444,7 +443,7 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
             try { roi.setTo(Scalar(255.0)) } finally { roi.release() }
             retained.forEach { Imgproc.circle(mask, it, 6, Scalar(0.0), -1) }
             Imgproc.goodFeaturesToTrack(gray, corners, MAX_FEATURES - retained.size, .015, 6.0, mask)
-            return retained + corners.toArray()
+            return retained + corners.toArray().filter { region.contains(it.x, it.y) }
         } finally { corners.release(); mask.release() }
     }
 
@@ -500,7 +499,7 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
     }
     private fun clearActive() {
         previous?.release(); previous = null; points?.release(); points = null
-        activeBox = null; activePoint = null; latestAnchor = null; activeFrame = null; activeGeneration = -1
+        footprint = null; activePoint = null; latestAnchor = null; activeFrame = null; activeGeneration = -1
         flowSteps = 0; lastReplenished = 0
     }
     /** A fence for callers that stop frame ingress during an instrumented step. */
