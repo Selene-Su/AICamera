@@ -140,7 +140,8 @@ class ShotReviewActivity : ComponentActivity() {
     private fun refresh() {
         preview.setImageBitmap(model.image)
         preview.contentDescription = if (model.selected == model.captureKey) "当前成片" else "滤镜预览 · " + model.title(model.selected)
-        header.text = if (collapsed) "AI 滤镜推荐  ⌃" else "AI 滤镜推荐  ⌄"
+        val heading = if (model.catalogOnly) "滤镜" else "AI 滤镜推荐"
+        header.text = if (collapsed) "$heading  ⌃" else "$heading  ⌄"
         trayScroll.visibility = if (collapsed) View.GONE else View.VISIBLE
         reason.visibility = if (collapsed || reason.text.isEmpty()) View.GONE else View.VISIBLE
         for ((id, views) in cardViews) {

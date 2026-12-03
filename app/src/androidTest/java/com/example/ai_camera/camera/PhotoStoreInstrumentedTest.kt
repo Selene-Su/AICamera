@@ -23,6 +23,7 @@ class PhotoStoreInstrumentedTest : AndroidTestCase() {
 
     override fun tearDown() {
         outputs.forEach { uri ->
+            ShotRecords(context).remove(uri)
             if (uri.scheme == "file") File(checkNotNull(uri.path)).delete()
             else context.contentResolver.delete(uri, null, null)
         }
@@ -89,6 +90,7 @@ class PhotoStoreInstrumentedTest : AndroidTestCase() {
         }
         if (Build.VERSION.SDK_INT >= 29) {
             outputs.forEach { uri ->
+            ShotRecords(context).remove(uri)
                 context.contentResolver.query(uri, arrayOf(MediaStore.Images.Media.IS_PENDING), null, null, null).use { cursor ->
                     assertTrue(checkNotNull(cursor).moveToFirst())
                     assertEquals(0, cursor.getInt(0))

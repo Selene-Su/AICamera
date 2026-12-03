@@ -1,3 +1,27 @@
+// Every plane was rendered from the same ungraded crop by the Android photo renderer.
+async function rankCrop(job, group, rankRenderedLooks, signal) {
+  const {crop} = group;
+  const box = job.request.subject.bbox;
+  const left = Math.max(0, (box.x - crop.x) / crop.width);
+  const top = Math.max(0, (box.y - crop.y) / crop.height);
+  const subject = {x: left, y: top,
+    width: Math.max(0, Math.min(1, (box.x + box.width - crop.x) / crop.width) - left),
+    height: Math.max(0, Math.min(1, (box.y + box.height - crop.y) / crop.height) - top)};
+  try {
+    const response = await fetch("./trials/" + job.id + "?" + new URLSearchParams(crop), {signal, cache: "no-store"});
+    if (!response.ok) throw Error("无法取得本机试片");
+    const buffer = await response.arrayBuffer();
+    const dimensions = new DataView(buffer);
+    return await rankRenderedLooks(job.variants, dimensions.getUint32(0), dimensions.getUint32(4),
+      new Uint8ClampedArray(buffer, 8), subject, job.request.subject.label, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    const recipe = job.variants[0].recipe;
+    return {looks: [{lookId: recipe.look_id, role: "original", recipe, lookScore: null}],
+      recommendedLookId: recipe.look_id, lookError: String(error)};
+  }
+}
+
 // The native side transfers a private port to this bundled document only.
 window.addEventListener("message", event => {
   const port = event.ports[0];
@@ -13,12 +37,22 @@ window.addEventListener("message", event => {
     active?.controller.abort();
     active = {id: job.id, controller};
     try {
-      const {analyzePhoto} = await import("./dist/index.js");
+      const {analyzePhoto, rankRenderedLooks} = await import("./dist/index.js");
       const response = await fetch("./frames/" + job.id, {signal: controller.signal, cache: "no-store"});
       if (!response.ok) throw Error("相机画面已过期");
       const {width, height} = job.request.image;
       const pixels = new Uint8Array(await response.arrayBuffer());
-      const result = await analyzePhoto({width, height, data: pixels}, job.request, {signal: controller.signal});
+      const result = await analyzePhoto({width, height, data: pixels}, job.request, {
+        signal: controller.signal, framingOnly: Boolean(job.variants)
+      });
+      if (job.variants && result.status === "ok") {
+        const groups = [...result.compositions];
+        if (result.guidance?.composition) groups.push(result.guidance.composition);
+        for (const group of groups) {
+          controller.signal.throwIfAborted();
+          Object.assign(group, await rankCrop(job, group, rankRenderedLooks, controller.signal));
+        }
+      }
       if (!controller.signal.aborted) port.postMessage(JSON.stringify({id: job.id, result}));
     } catch (error) {
       if (!controller.signal.aborted) port.postMessage(JSON.stringify({id: job.id, error: String(error)}));

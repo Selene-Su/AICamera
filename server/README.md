@@ -35,7 +35,7 @@ Content-Type 为 `application/json`。请求中的 `image_jpeg` 是完整视场�
 | subject_label / intent | `"person"` / `"保留左边的窗户"` | 可选主体类型与用户意图 |
 | selection_source / selection_scope | `"region"` / `"part"` | 来源为检测对象或手选区域，范围为 `whole`、`part` 或 `uncertain` |
 | image_width / image_height / image_orientation / mirrored | `960` / `1280` / `"upright"` / `false` | 同组图像元数据，尺寸与 JPEG 一致 |
-| render_capabilities | `{"renderer_version":"cpu-lut-v1","filters":[{"filter_id":"WARM_LIGHT","strength_min":0.01,"strength_max":1,"strength_step":0.01}]}` | Android 声明可渲染的非原色配方和强度步进，原色默认支持 |
+| render_capabilities | `{"renderer_version":"android-srgb-matrix-v2","recipe_version":2,"filters":[{"filter_id":"WARM_LIGHT","look_id":"warm_soft","family":"warm","default_strength":0.70,"strength_min":0.001,"strength_max":1,"strength_step":0.001}]}` | Android 声明可渲染的非原色配方和强度步进，原色默认支持 |
 | required_regions | `[[0.05,0.12,0.18,0.6]]` | 可选的显式保护区域，所有可执行候选均完整包含这些区域 |
 | image_jpeg | JPEG 字节的 Base64 | 最长 8 MiB 编码文本，解码图像最多 1600 万像素 |
 
@@ -61,7 +61,7 @@ python -m tools.cloud_eval.compare_geometry --output artifacts/geometry-replay
 
 ## POST /v1/filters
 
-构图和实际倍率稳定后传入 `plan_id` 及原方案绑定和版本，再传新 `frame_id`、新帧 `subject_box`、`actual_zoom`、`stable=true`、`source_frame_sha256` 和 `renderer_version`。Android 由同帧生成原色和已声明草案的强度邻域，通常最多五张实际试片。每张含 `candidate_id`、`filter_id`、`strength`、`image_jpeg`、`image_sha256` 及相同的源帧指纹和渲染器版本。服务核对同帧、版本、实际倍率、渲染参数和 JPEG 字节指纹。原色固定 `NATURAL`、强度 0。比较时附同一主体语义和新帧框，按匿名编号送审并反查实际配方。
+构图和实际倍率稳定后传入 `plan_id` 及原方案绑定和版本，再传新 `frame_id`、新帧 `subject_box`、`actual_zoom`、`stable=true`、`source_frame_sha256` 和 `renderer_version`。Android 由同帧生成原色和至多两个草案风格，每个风格使用提议强度及其 55%，去重后最多五张实际试片。每张含 `candidate_id`、`filter_id`、`strength`、`image_jpeg`、`image_sha256` 及相同的源帧指纹和渲染器版本。服务核对同帧、版本、实际倍率、渲染参数和 JPEG 字节指纹。原色固定 `NATURAL`、强度 0。比较时附同一主体语义和新帧框，按匿名编号送审并反查实际配方。
 
 响应回显请求及方案绑定。`selected` 是按优先顺序排列的候选数组。不确定或降级时为空，由手机提供原色和手动选择。以下为字段示意，配方参数均查请求内的候选表取得。
 

@@ -856,7 +856,9 @@ class CameraEngine(
             return
         }
         val motion = if (state.analysisAvailable) motionBuffer.capture() else null
-        val shot = CapturedPhoto(temporary, recipe, watermark, photoLook, photoFormat, motion)
+        val geometry = CaptureGeometry(zoom = state.zoomRatio, viewport = boundAspect?.toString(),
+            rotationDegrees = capture.resolutionInfo?.rotationDegrees, frontFacing = frontFacing)
+        val shot = CapturedPhoto(temporary, recipe, watermark, photoLook, photoFormat, motion, geometry)
         val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = frontFacing && mirrorSelfie }
         pendingCaptures.incrementAndGet()
         saveSlot.begin(shot)
@@ -895,7 +897,7 @@ class CameraEngine(
         val result = try {
             val motion = shot.motion
             if (motion == null) {
-                photoStore.save(shot.jpeg, shot.recipe, shot.watermark, shot.look, shot.format)
+                photoStore.save(shot.jpeg, shot.recipe, shot.watermark, shot.look, shot.format, geometry = shot.geometry)
             } else {
                 val video = runCatching { File.createTempFile("motion-", ".mp4", context.cacheDir) }.getOrNull()
                 try {
@@ -905,7 +907,7 @@ class CameraEngine(
                     val timeUs = frames.minByOrNull { kotlin.math.abs(it.time - motion.shutter) }
                         ?.let { (it.time - frames.first().time) * 1000 } ?: -1
                     val saved = photoStore.save(shot.jpeg, shot.recipe, shot.watermark, shot.look, shot.format,
-                        video.takeIf { encoded }, timeUs)
+                        video.takeIf { encoded }, timeUs, shot.geometry)
                     if (!encoded && saved.originalSaved && saved.warning == null) saved.copy(warning = PhotoSaveWarning.MOTION_UNAVAILABLE)
                     else saved
                 } finally { video?.delete() }

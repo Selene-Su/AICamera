@@ -84,6 +84,7 @@ export type CropLooks = Awaited<ReturnType<typeof recommendCropLooks>>
 type Progress = (message: string) => void
 export type AnalysisOptions = RecommendationOptions & {
   modelBaseUrl?: string
+  framingOnly?: boolean
   enableGuidance?: boolean
   zoomCapabilities?: ZoomCapabilities
   subjectMetadata?: Pick<PhotoRequest['subject'], 'trackId' | 'label'>
@@ -136,9 +137,8 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
   if (options.enableGuidance && !models) compositionCandidates = compositionCandidates.filter(c => c.zoomRatio === 1)
   const framingStatus = models ? 'model' : 'geometry-fallback'
   const selections=selectZoomSettings(compositionCandidates)
-  const evaluatedCrops=new Map<string,CropLooks>()
-  const compositions=[]
-  for (const selection of selections) {
+  async function finish(selection: (typeof selections)[number]) {
+    if (options.framingOnly) return finishCrop(selection, [])
     await stage('正在为 '+selection.zoomRatio+'× 取景比较滤镜')
     const trials=await recommendCropLooks(frame,box,type,selection.crop,models,{...options,onProgress:(done,total)=>{
       options.onProgress?.(done,total)
@@ -148,15 +148,15 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
       modelStatus='试片美学不可用 · '+trials.aestheticError
       models=undefined
     }
-    evaluatedCrops.set(selection.id,trials)
-    compositions.push(finishCrop(selection,trials.filterCandidates,options.preference))
+    return finishCrop(selection,trials.filterCandidates,options.preference)
   }
+  const compositions=[]
+  for (const selection of selections) compositions.push(await finish(selection))
   if (guidance) {
     const [x,y,width,height] = guidance.targetBox
     const crop = {x,y,width,height}
-    const looks = await recommendCropLooks(frame,box,type,crop,models,options)
-    guidance.composition = finishCrop({id: frame.frameId+'/offset', crop, zoomRatio: guidance.targetZoomRatio,
-      compositionScore:guidance.compositionScore, reason:'移动取景以采用所选构图'},looks.filterCandidates, options.preference)
+    guidance.composition = await finish({id: frame.frameId+'/offset', crop, zoomRatio: guidance.targetZoomRatio,
+      compositionScore:guidance.compositionScore, reason:'移动取景以采用所选构图'})
   }
   const first=compositions[0]
   const recommendations:PhotoRecommendations={
@@ -164,7 +164,7 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
     recommendedCompositionId:first.id,compositions, ...(options.enableGuidance ? {guidance, framingStatus} : {}),
   }
   onStage?.('分析完成')
-  return {recommendations,evaluatedCrops,features:evaluatedCrops.get(first.id)!.features,
+  return {recommendations,
     response:{compositionCandidates,modelStatus}}
 }
 
@@ -197,7 +197,7 @@ export function analysisFailure(input: unknown, status: PhotoAnalysisFailure['st
 
 /** A applies the chosen zoom command to the same camera and uses crop only to preview the 1× frame. */
 export async function analyzeFramePhoto(frame: AnalysisFrame, input: unknown,
-  options: Pick<AnalysisOptions, 'signal' | 'modelBaseUrl' | 'lutBaseUrl'> = {}): Promise<BPhotoResponse> {
+  options: Pick<AnalysisOptions, 'signal' | 'modelBaseUrl' | 'lutBaseUrl' | 'framingOnly'> = {}): Promise<BPhotoResponse> {
   if (!validPhotoRequest(frame,input) || !frame.preview || frame.preview.width < 1 || frame.preview.height < 1) {
     return analysisFailure(input,'invalid_input','3.0 分析需要同帧编号、时间戳、有效的尺寸、主体框和设备倍率，以及 1× 转正的 sRGB 画面。')
   }

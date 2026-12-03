@@ -54,6 +54,15 @@ def frame_request(plan):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_current_catalog_reaches_planner_and_keeps_subpercent_strength(self):
+        entry = {"filter_id": "WARM_LIGHT", "look_id": "warm_soft", "family": "warm", "default_strength": .70,
+                 "strength_min": .001, "strength_max": 1, "strength_step": .001}
+        capabilities = {"renderer_version": "android-srgb-matrix-v2", "recipe_version": 2, "filters": [entry]}
+        client = Scripted(proposal())
+        plan = Service(client).run("/v1/composition", request(render_capabilities=capabilities))
+        self.assertIn("warm_soft", client.calls[0][0])
+        self.assertEqual(plan["filter_proposals"][0]["strength"], .344)
+
     def test_only_original_skips_comparison_and_preserves_draft_and_anchor(self):
         client = Scripted(proposal())
         data = request()

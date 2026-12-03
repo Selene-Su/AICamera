@@ -11,9 +11,11 @@ class FilterRecipe(
     tint: Float = 0f,
     val lutAssetPath: String? = null,
     val version: Int = 1,
-    val useColorMatrix: Boolean = false,
+    useColorMatrix: Boolean = false,
 ) {
-    val intensity = if (intensity.isFinite()) intensity.coerceIn(0f, 1f) else 0f
+    val useColorMatrix = version == LookCatalog.RECIPE_VERSION || useColorMatrix
+    val intensity = if (version == LookCatalog.RECIPE_VERSION && presetId == FilterPresetId.NATURAL) 0f
+        else if (intensity.isFinite()) intensity.coerceIn(0f, 1f) else 0f
     val exposure = safe(exposure, -2f, 2f)
     val contrast = safe(contrast, -1f, 1f)
     val saturation = safe(saturation, -1f, 1f)

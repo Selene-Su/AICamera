@@ -10,9 +10,9 @@ class CpuLutCaptureRenderer(repository: LutRepository) : CaptureFilterRenderer, 
 
     @Synchronized
     override fun render(input: Bitmap, recipe: FilterRecipe): Bitmap {
+        if (recipe.useColorMatrix) return SrgbMatrixFilter.render(input, recipe, inPlace = false)
         if (recipe.isNoOp) return input
         require(maxOf(input.width, input.height) <= 2560) { "LUT input exceeds capture safety bound" }
-        if (recipe.useColorMatrix) return SrgbMatrixFilter.render(input, recipe, inPlace = false)
         val output = Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888)
         try {
             renderRows(input, output, recipe)
@@ -21,8 +21,8 @@ class CpuLutCaptureRenderer(repository: LutRepository) : CaptureFilterRenderer, 
     }
 
     @Synchronized override fun renderOwned(input: Bitmap, recipe: FilterRecipe): Bitmap {
-        if (recipe.isNoOp) return input
         if (recipe.useColorMatrix) return SrgbMatrixFilter.render(input, recipe, inPlace = true)
+        if (recipe.isNoOp) return input
         val output = if (input.isMutable) input else checkNotNull(input.copy(Bitmap.Config.ARGB_8888, true))
         try {
             renderRows(output, output, recipe)

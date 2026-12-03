@@ -1,11 +1,13 @@
 package com.example.ai_camera.camerab
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.SystemClock
 import android.test.InstrumentationTestCase
 import android.webkit.WebView
 import com.example.ai_camera.guidance.NormalizedBox
+import com.example.ai_camera.filter.LookCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -14,6 +16,31 @@ import java.util.concurrent.TimeUnit
 
 @Suppress("DEPRECATION")
 class CameraBEngineInstrumentedTest : InstrumentationTestCase() {
+    fun testUnscorableTrialKeepsFramingAndOriginal() {
+        val context = instrumentation.targetContext
+        val transparent = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        CameraBEngine(context).use { engine ->
+            try {
+                val done = CountDownLatch(1)
+                var reply: JSONObject? = null
+                assertTrue(engine.submit(transparent, 44L, 0, "texture", "object", NormalizedBox(.1f,.1f,.9f,.9f), 1f) {
+                    reply = it
+                    done.countDown()
+                })
+                assertTrue(done.await(75, TimeUnit.SECONDS))
+                val response = checkNotNull(reply)
+                assertEquals("ok", response.getString("status"))
+                val group = response.getJSONArray("compositions").getJSONObject(0)
+                assertEquals(1, group.getJSONArray("looks").length())
+                assertEquals("original", group.getString("recommendedLookId"))
+                assertTrue(group.getString("lookError").isNotBlank())
+                val original = group.getJSONArray("looks").getJSONObject(0)
+                assertTrue(original.isNull("lookScore"))
+                assertEquals(0.0, original.getJSONObject("recipe").getDouble("strength"), 0.0)
+            } finally { transparent.recycle() }
+        }
+    }
+
     fun testOfflineWebViewModelsReturnZoomsAndGradedLooks() {
         val context = instrumentation.targetContext
         // Full-resolution terrace scene from the web prototype, with its original subject box.
@@ -51,7 +78,18 @@ class CameraBEngineInstrumentedTest : InstrumentationTestCase() {
                 val looks = group.getJSONArray("looks")
                 assertEquals("original", looks.getJSONObject(0).getString("role"))
                 assertTrue("NIMA score missing", looks.getJSONObject(0).optDouble("lookScore") in 1.0..10.0)
-                assertTrue("No LUT candidate for terrace portrait", looks.length() > 1)
+                assertTrue("No native filter for terrace portrait: ${group.optString("lookError")}", looks.length() in 2..3)
+                for (index in 0 until looks.length()) {
+                    val look = looks.getJSONObject(index)
+                    val recipe = look.getJSONObject("recipe")
+                    val definition = checkNotNull(LookCatalog.find(look.getString("lookId")))
+                    assertEquals(definition.lookId, recipe.getString("look_id"))
+                    assertEquals(LookCatalog.RECIPE_VERSION, recipe.getInt("recipe_version"))
+                    assertEquals(LookCatalog.RENDERER_VERSION, recipe.getString("renderer_version"))
+                    val strength = recipe.getDouble("strength").toFloat()
+                    assertTrue(strength == definition.defaultStrength || strength == definition.defaultStrength * .55f)
+                    assertFalse("Legacy grade leaked into Android results", look.has("config"))
+                }
                 assertEquals("filter", looks.getJSONObject(1).getString("role"))
             }
             val edge = analyze(42L, NormalizedBox(.015f, .015f, .745f, .91f), guidance = false)

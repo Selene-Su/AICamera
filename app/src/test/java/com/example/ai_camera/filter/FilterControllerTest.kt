@@ -31,6 +31,24 @@ class FilterControllerTest {
         assertEquals(frozen, restored.freezeForCapture())
     }
 
+    @Test fun lateSamePresetSuggestionDoesNotResetAnAdjustedCardOrCapture() {
+        val controller = FilterController { now }
+        controller.selectPreset(FilterPresetId.CLEAR)
+        controller.setIntensity(.28f)
+        controller.submitRecommendations(listOf(recommendations().first().copy(strength = .91f)), false)
+        assertEquals(.28f, controller.currentState().selectionRecipe(FilterPresetId.CLEAR).intensity, 0f)
+        assertEquals(.28f, controller.freezeForCapture().intensity, 0f)
+    }
+
+    @Test fun legacyProcessStatePreservesTheOldRenderContract() {
+        val controller = FilterController { now }
+        controller.setRendererState("gpu_lut_srgb")
+        controller.restoreRecipe(FilterPresetId.NEGATIVE_FILM, .45f, useColorMatrix = false, version = 1)
+        assertEquals(FilterCatalog.recipe(FilterPresetId.NEGATIVE_FILM, .45f), controller.freezeForCapture())
+        controller.selectPreset(FilterPresetId.CLEAR)
+        assertEquals(LookCatalog.RECIPE_VERSION, controller.freezeForCapture().version)
+    }
+
     @Test fun startsManualAndNatural() {
         val controller = FilterController { now }
         assertEquals(FilterMode.MANUAL, controller.currentState().mode)
@@ -58,7 +76,7 @@ class FilterControllerTest {
         controller.setRendererState("gpu_lut_srgb")
         controller.selectPreset(FilterPresetId.MONO)
         controller.setIntensity(.33f)
-        assertFalse(controller.freezeForCapture().useColorMatrix)
+        assertTrue(controller.freezeForCapture().useColorMatrix)
         controller.setRendererState("color_matrix", "gpu unavailable")
         val recipe = controller.freezeForCapture()
         assertTrue(recipe.useColorMatrix)

@@ -9,7 +9,7 @@ object FilterDiagnostics {
     fun event(name: String, recipe: FilterRecipe? = null, source: FilterSelectionSource? = null,
               renderer: String? = null, durationNs: Long? = null, fallback: Boolean = false, error: String? = null) {
         val detail = buildString {
-            recipe?.let { append("presetId=${it.presetId};intensity=${it.intensity};") }
+            recipe?.let { append("presetId=${it.presetId};intensity=${it.intensity};recipeVersion=${it.version};") }
             source?.let { append("selectionSource=$it;") }
             renderer?.let { append("renderer=${it.take(40)};") }
             durationNs?.let { append("durationNs=${it.coerceAtLeast(0)};") }

@@ -15,6 +15,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
+import com.example.ai_camera.filter.FilterCatalog
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
 import com.example.ai_camera.filter.diagnostics.FilterDiagnostics
@@ -23,6 +25,7 @@ import com.example.ai_camera.filter.render.CameraBLook
 import com.example.ai_camera.filter.render.CaptureFilterRenderer
 import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
 import com.example.ai_camera.filter.render.LutRepository
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -35,25 +38,37 @@ internal class PhotoStore(
     private val context: Context,
     private val renderer: CaptureFilterRenderer = CpuLutCaptureRenderer(LutRepository(context.assets)),
 ) {
+    private val records = ShotRecords(context)
     val cameraB by lazy { CameraBFilters(context.assets) }
 
     fun save(source: File, recipe: FilterRecipe, watermark: Boolean = false, look: PhotoLook = PhotoLook(),
-             format: PhotoFormat = PhotoFormat.JPEG, motion: File? = null, motionTimeUs: Long = -1): PhotoSaveResult<Uri> {
+             format: PhotoFormat = PhotoFormat.JPEG, motion: File? = null, motionTimeUs: Long = -1,
+             geometry: CaptureGeometry = CaptureGeometry()): PhotoSaveResult<Uri> {
         val started = System.nanoTime()
         val name = "AICamera_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}_${UUID.randomUUID().toString().take(8)}"
         FilterDiagnostics.event("filter_capture_start", recipe, renderer = renderer.javaClass.simpleName)
+        val shutter = geometry.toJson()
+        val originalRecipe = if (recipe.version == LookCatalog.RECIPE_VERSION) LookCatalog.recipe(FilterPresetId.NATURAL)
+            else FilterCatalog.recipe(FilterPresetId.NATURAL, 0f)
+        val bypass = recipe.presetId == FilterPresetId.NATURAL ||
+            recipe.version == LookCatalog.RECIPE_VERSION && recipe.isNoOp
         val result = PhotoSaveTransaction.save(
             original = {
-                publishPhoto(source, "${name}_original.jpg", PhotoFormat.JPEG, motion, motionTimeUs).also {
+                publishPhoto(source, "${name}_original.jpg", PhotoFormat.JPEG, motion, motionTimeUs) { uri ->
+                    ShotRecords.record(uri, shutter, originalRecipe, PhotoLook(), false, PhotoFormat.JPEG)
+                        .put("shutter_recipe", recipe.toShotRecipe())
+                }.also {
                     FilterDiagnostics.event("filter_original_saved", recipe)
                 }
             },
-            filtered = if (recipe.presetId == FilterPresetId.NATURAL && !watermark && look.isOriginal && format == PhotoFormat.JPEG) null else ({
+            filtered = if (bypass && !watermark && look.isOriginal && format == PhotoFormat.JPEG) null else ({ original ->
                 val temporary = File.createTempFile("filter-", ".${format.extension}", context.cacheDir)
                 try {
                     writeFiltered(source, recipe, temporary, watermark, look, format)
                     val suffix = if (watermark) "_watermark" else ""
-                    publishPhoto(temporary, "${name}_${recipe.presetId.name.lowercase(Locale.US)}${suffix}.${format.extension}", format, motion, motionTimeUs).also {
+                    publishPhoto(temporary, "${name}_${recipe.presetId.name.lowercase(Locale.US)}${suffix}.${format.extension}", format, motion, motionTimeUs) {
+                        ShotRecords.record(original, shutter, recipe, look, watermark, format)
+                    }.also {
                         FilterDiagnostics.event("filter_filtered_saved", recipe)
                     }
                 } finally {
@@ -73,9 +88,12 @@ internal class PhotoStore(
     /** Publish only the chosen variant of an already-saved capture, at its original resolution. */
     fun saveReviewCopy(original: Uri, recipe: FilterRecipe, watermark: Boolean, look: PhotoLook, format: PhotoFormat,
                        sdkLook: CameraBLook? = null): Uri {
+        val previous = records.read(original)
+        val neutral = previous?.getString("original_uri")?.let(Uri::parse) ?: original
+        val geometry = previous?.getJSONObject("capture") ?: CaptureGeometry().toJson()
         val source = File.createTempFile("review-source-", ".jpg", context.cacheDir)
         try {
-            checkNotNull(context.contentResolver.openInputStream(original)).use { input ->
+            checkNotNull(context.contentResolver.openInputStream(neutral)).use { input ->
                 source.outputStream().use { output -> input.copyTo(output) }
             }
             val output = File.createTempFile("review-copy-", ".${format.extension}", context.cacheDir)
@@ -83,33 +101,35 @@ internal class PhotoStore(
                 writeFiltered(source, recipe, output, watermark, look, format, sdkLook)
                 val style = sdkLook?.lookId ?: recipe.presetId.name.lowercase(Locale.US)
                 val name = "AICamera_${UUID.randomUUID()}_${style}.${format.extension}"
-                return publish(output, name, format)
+                return publish(output, name, format) { ShotRecords.record(neutral, geometry, recipe, look, watermark, format, sdkLook) }
             } finally { output.delete() }
         } finally { source.delete() }
     }
 
-    private fun publishPhoto(source: File, name: String, format: PhotoFormat, motion: File?, timeUs: Long): Uri {
-        if (motion == null || format != PhotoFormat.JPEG) return publish(source, name, format)
+    private fun publishPhoto(source: File, name: String, format: PhotoFormat, motion: File?, timeUs: Long,
+                             record: (Uri) -> JSONObject): Uri {
+        if (motion == null || format != PhotoFormat.JPEG) return publish(source, name, format, record)
         val container = File.createTempFile("moving-still-", ".jpg", context.cacheDir)
         return try {
             MotionPhoto.combine(source, motion, timeUs, container)
-            publish(container, name, format)
+            publish(container, name, format, record)
         } finally { container.delete() }
     }
 
-    private fun publish(source: File, name: String, format: PhotoFormat = PhotoFormat.JPEG): Uri =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveToGallery(source, name, format)
-        else saveToPrivatePictures(source, name)
+    private fun publish(source: File, name: String, format: PhotoFormat, record: (Uri) -> JSONObject): Uri =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveToGallery(source, name, format, record)
+        else saveToPrivatePictures(source, name, record)
 
-    private fun saveToPrivatePictures(source: File, name: String): Uri {
+    private fun saveToPrivatePictures(source: File, name: String, record: (Uri) -> JSONObject): Uri {
         // API 24..28 intentionally need no broad storage permission.
         val directory = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
             ?: File(context.filesDir, "Pictures"), "AICamera")
-        return Uri.fromFile(AtomicPhotoFilePublisher.publish(source, directory, name))
+        val uri = Uri.fromFile(File(directory, name))
+        return records.publish(uri, record(uri)) { AtomicPhotoFilePublisher.publish(source, directory, name) }
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveToGallery(source: File, name: String, format: PhotoFormat): Uri {
+    private fun saveToGallery(source: File, name: String, format: PhotoFormat, record: (Uri) -> JSONObject): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
@@ -126,8 +146,9 @@ internal class PhotoStore(
                 source.inputStream().use { it.copyTo(output) }
             }
             val finished = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-            check(resolver.update(uri, finished, null, null) > 0) { "Unable to publish photo entry" }
-            return uri
+            return records.publish(uri, record(uri)) {
+                check(resolver.update(uri, finished, null, null) > 0) { "Unable to publish photo entry" }
+            }
         } catch (error: Throwable) {
             try {
                 resolver.delete(uri, null, null)

@@ -49,22 +49,28 @@ export async function aestheticTrials(source:HTMLCanvasElement, crop:NormalizedR
   })
   const [baseline,...scores]=await models.aesthetic([plain,...variants.map(v=>v.pixels)],signal)
   const measured=variants.map(({candidate:c,cast},i)=>{
-    const d=c.diagnostics!, score=scores[i]
-    if (!Number.isFinite(score)) throw Error('滤镜美学读数无效。')
-    const delta=score-baseline
-    const id=candidateLookId(c), style=getFilterStyle(id)
+    const style=getFilterStyle(candidateLookId(c))
     const strongTone=/sepia|infrared|红外|棕褐/i.test([style.name,style.englishName,...style.tags].join(' '))
-    const natural=id==='standard' || (cast<=.085 && (d.skinRisk ?? 0)<.4 && (d.riskPenalty ?? 0)<18 &&
-      !(strongTone && (features.hueCoverage?.chromatic ?? 0)>.12))
-    const castPenalty=Math.min(20,Math.max(0,cast-.032)*130)
-    const baseScore=Math.max(0,Math.min(100,d.baseScore+13*Math.tanh(delta/.25)-castPenalty))
-    const baseReason=d.baseReason+' 浓度 '+Math.round(100*c.defaultFilterConfig.intensity)+'%，裁后原色 '+
-      baseline.toFixed(2)+'，试色 NIMA '+score.toFixed(2)+' / 10。'
-    return {...c,diagnostics:{...d,aesthetic:{baseline,score,neutralCast:cast,natural},baseScore,baseReason}}
+    return scoreAestheticTrial(c, cast, scores[i], baseline, features, strongTone)
   })
   const updated=new Map<string,FilterCandidate>()
   for (const c of rerankFilterCandidates(measured,preference)) {
     if (!updated.has(candidateLookId(c))) updated.set(candidateLookId(c),c)
   }
   return rerankFilterCandidates(candidates.map(c=>updated.get(candidateLookId(c)) ?? c),preference)
+}
+
+/** The same thresholds apply to the SDK's own trials and Android-rendered trials. */
+export function scoreAestheticTrial(c: FilterCandidate, cast: number, score: number, baseline: number,
+  features: ImageFeatures, strongTone: boolean): FilterCandidate {
+  const d=c.diagnostics!
+  if (!Number.isFinite(score)) throw Error('滤镜美学读数无效。')
+  const delta=score-baseline
+  const natural=candidateLookId(c)==='standard' || (cast<=.085 && (d.skinRisk ?? 0)<.4 && (d.riskPenalty ?? 0)<18 &&
+    !(strongTone && (features.hueCoverage?.chromatic ?? 0)>.12))
+  const castPenalty=Math.min(20,Math.max(0,cast-.032)*130)
+  const baseScore=Math.max(0,Math.min(100,d.baseScore+13*Math.tanh(delta/.25)-castPenalty))
+  const baseReason=d.baseReason+' 浓度 '+Math.round(100*c.defaultFilterConfig.intensity)+'%，裁后原色 '+
+    baseline.toFixed(2)+'，试色 NIMA '+score.toFixed(2)+' / 10。'
+  return {...c,diagnostics:{...d,aesthetic:{baseline,score,neutralCast:cast,natural},baseScore,baseReason}}
 }

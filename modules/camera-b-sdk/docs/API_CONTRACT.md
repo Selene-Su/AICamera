@@ -104,3 +104,10 @@ Android 端侧拍摄向 `analyzePhoto` 提交 `enableGuidance: true`。SDK 在�
 `compositions` 继续列出原机位倍率及对应滤镜。可选的 `guidance` 包含 `targetBox: [x,y,width,height]`、绝对 `targetZoomRatio`、主轴移动 `direction`、同尺度的 `compositionScore` 与相对最佳中心方案的 `scoreGain`，以及在该偏移裁框上实际评估的 `composition.looks`。只要偏移框的最终分数更高就选择该框。中心方案胜出时 `guidance` 为 null；缺少可信模型评分时自动流程保留 1×。`framingStatus` 取 `model` 表示本次构图已完成 GAIC 与 NIMA 评分，`geometry-fallback` 表示使用原位保底。省略开关可使用原有中心取景接口。
 
 A 将选定裁框与同一传感器帧、同一主体的跟踪锚点绑定。保持 1× 调整取景，把裁框中心对到预览中心。两个轴的偏差各在裁框宽高的 3% 内，实际变焦视野仍能安全容纳主体并连续持稳 450 毫秒后，显示采用倍率的按钮。用户仍可随时按快门。跟踪、镜头回执与当前画面不一致时暂停指引或重新取帧。
+
+
+## Android 原生配方
+
+正式 Android 宿主使用 `analyzePhoto(..., {framingOnly: true})` 先选取景。宿主从同一未调色裁图调用与成片相同的渲染器生成原色及各风格默认强度的 55% 和 100% 试片。桥接层用 `rankRenderedLooks` 对逐像素对齐的 sRGB RGBA 试片检查新增剪切、饱和度、肤色和中性色变化，并用本地 NIMA 复评。单色风格检查明暗。所选行携带 `recipe`（`look_id`、`strength`、`recipe_version`、`renderer_version`），由 Android 按实际试片配方保存。试片或评分失败时保留构图和原色，并记录 `lookError`。
+
+独立 SDK 的默认调用继续返回 `config`，Android 的 `CloudBaselineReplayTest` 用此入口复测旧版本。

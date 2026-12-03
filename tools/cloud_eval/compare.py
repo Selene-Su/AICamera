@@ -14,12 +14,20 @@ from PIL import Image, ImageDraw, ImageOps
 from server.qwen import QwenClient
 
 SAMPLES = Path(__file__).parent / "samples"
-RENDER_CAPABILITIES = {
+LEGACY_CAPABILITIES = {
     "renderer_version": "cpu-lut-v1",
     "filters": [
         {"filter_id": name, "strength_min": .01, "strength_max": 1, "strength_step": .01}
         for name in ("POSITIVE_FILM", "NEGATIVE_FILM", "VIVID_LANDSCAPE", "MUTED_NATURAL", "MONO",
                      "SOFT_PORTRAIT", "SOFT_FILM", "CLEAR", "WARM_LIGHT")
+    ],
+}
+RENDER_CAPABILITIES = {
+    "renderer_version": "android-srgb-matrix-v2",
+    "recipe_version": 2,
+    "filters": [
+        {"filter_id": name, "strength_min": .001, "strength_max": 1, "strength_step": .001}
+        for name in ("CLEAR", "WARM_LIGHT", "SOFT_PORTRAIT", "SOFT_FILM", "VIVID_LANDSCAPE", "MONO")
     ],
 }
 DIRECT = """你是相机取景师。本次只看这张完整照片，依据选定对象、主体表达和背景关系决定最佳取景。

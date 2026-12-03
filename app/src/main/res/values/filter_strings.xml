@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="filter_natural">原片</string>
-    <string name="filter_clear">清透</string>
-    <string name="filter_warm_light">暖光</string>
-    <string name="filter_soft_portrait">柔和</string>
-    <string name="filter_vivid_landscape">鲜艳</string>
-    <string name="filter_soft_film">胶片</string>
+    <string name="filter_natural">原色</string>
+    <string name="filter_clear">自然清透</string>
+    <string name="filter_warm_light">暖调柔和</string>
+    <string name="filter_soft_portrait">柔光人像</string>
+    <string name="filter_vivid_landscape">鲜明风景</string>
+    <string name="filter_soft_film">柔和胶片</string>
     <string name="filter_positive">正片</string>
     <string name="filter_negative">负片</string>
     <string name="filter_muted_natural">自然</string>
-    <string name="filter_mono">黑白</string>
+    <string name="filter_mono">层次黑白</string>
     <string name="filter_percent">%1$d%%</string>
     <string name="filter_selected">✓ %1$s</string>
     <string name="filter_recommended">%1$s · 推荐</string>

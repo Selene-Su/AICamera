@@ -1,5 +1,6 @@
 package com.example.ai_camera.filter.render
 
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.view.View
 import androidx.camera.view.PreviewView
@@ -41,5 +42,11 @@ class ColorMatrixPreviewRenderer(preview: PreviewView) : PreviewFilterRenderer {
     override fun close() {
         clear()
         view = null
+    }
+
+    companion object {
+        /** Same filter as the live PreviewView layer, applied to a fixed sRGB frame for preview cards. */
+        fun renderOffscreen(input: Bitmap, recipe: FilterRecipe): Bitmap =
+            SrgbMatrixFilter.render(input, recipe, inPlace = false)
     }
 }

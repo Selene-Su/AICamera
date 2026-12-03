@@ -30,6 +30,10 @@ export function selectZoomSettings(candidates: readonly ZoomCandidate[]): Finish
 /** Rank only the shortlisted filters for this particular crop. Original colour is always index zero. */
 export function finishCrop(selection: FinishCrop, candidates: readonly FilterCandidate[],
   preference: FilterPreference = 'balanced'): RecommendedComposition {
+  return {...selection, ...selectFinishedLooks(candidates, preference)}
+}
+
+export function selectFinishedLooks(candidates: readonly FilterCandidate[], preference: FilterPreference = 'balanced') {
   const byLook = new Map<string, FilterCandidate>()
   for (const candidate of rerankFilterCandidates(candidates, preference)) {
     const id = candidateLookId(candidate)
@@ -47,5 +51,5 @@ export function finishCrop(selection: FinishCrop, candidates: readonly FilterCan
     .sort((a, b) => b.lookScore! - a.lookScore!)
   const looks = [result('standard'), ...filters]
   const preferred = looks.reduce((best, look) => (look.lookScore ?? -1) > (best.lookScore ?? -1) ? look : best)
-  return {...selection, looks, recommendedLookId: preferred.lookId}
+  return {looks, recommendedLookId: preferred.lookId}
 }

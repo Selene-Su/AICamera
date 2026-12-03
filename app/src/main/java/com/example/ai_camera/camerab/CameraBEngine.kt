@@ -22,7 +22,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /** One frozen upright sRGB 1× frame per invocation. The WebView and its ONNX sessions are lazy. */
-class CameraBEngine(context: Context) : AutoCloseable {
+class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) : AutoCloseable {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private data class Job(
@@ -169,7 +169,9 @@ class CameraBEngine(context: Context) : AutoCloseable {
     private fun dispatch() {
         val job = active ?: return
         if (!ready || closed || sentId == job.id) return
-        channel?.postMessage(WebMessage(JSONObject().put("id", job.id).put("request", job.request).toString()))
+        val payload = JSONObject().put("id", job.id).put("request", job.request)
+        if (!legacyLooks) payload.put("variants", CameraBTrialBatch.manifest())
+        channel?.postMessage(WebMessage(payload.toString()))
         sentId = job.id
     }
 
@@ -189,6 +191,23 @@ class CameraBEngine(context: Context) : AutoCloseable {
                 bytes[dst++] = p.toByte()
                 bytes[dst++] = (p ushr 24).toByte()
             }
+            return WebResourceResponse("application/octet-stream", null, 200, "OK",
+                mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
+        }
+        if (path.startsWith("/camera-b/trials/")) {
+            val job = active ?: return missing()
+            if (legacyLooks || path != "/camera-b/trials/${job.id}") return missing()
+            val dimensions = job.request.getJSONObject("image")
+            val bytes = try {
+                CameraBTrialBatch.render(app.assets, job.argb, dimensions.getInt("width"), dimensions.getInt("height"),
+                    uri) { active === job && !closed }
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Native look trial unavailable", error)
+                null
+            } catch (error: OutOfMemoryError) {
+                Log.w(TAG, "Native look trial allocation failed", error)
+                null
+            } ?: return missing()
             return WebResourceResponse("application/octet-stream", null, 200, "OK",
                 mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
         }

@@ -1,6 +1,7 @@
 package com.example.ai_camera.intelligence
 
 import android.content.Context
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.recommendation.FilterRecommendation
 import com.example.ai_camera.filter.recommendation.SceneFeatures
@@ -42,7 +43,7 @@ class FilterRankingModel(context: Context) {
             return listOf(FilterRecommendation(FilterPresetId.NATURAL, 1f, 0f, "UNRELIABLE", createdAtMs = timestampMs))
         }
         val validPrior = prior?.takeIf { it.numericallyValid && it.clippedChannelRatio <= .35f &&
-            it.presetScores.size == FilterPresetId.entries.size && it.presetScores.values.all { s -> s.isFinite() && s in 0f..1f } }
+            it.presetScores.keys.containsAll(LookCatalog.presets) && it.presetScores.values.all { s -> s.isFinite() && s in 0f..1f } }
         val personalized = features != null && head.ready
         if (!personalized && validPrior == null) {
             // Cold-start choices carry no aesthetic ordering or invented confidence.
@@ -51,15 +52,15 @@ class FilterRankingModel(context: Context) {
             }
         }
         val personalScores = if (personalized) head.scores(checkNotNull(features).values) else FloatArray(FilterPresetId.entries.size)
-        val logits = FloatArray(FilterPresetId.entries.size) { i ->
+        val logits = LookCatalog.presets.map { id ->
             // Learned expert-enhancement similarity is a prior, not a human preference probability.
-            val distance = validPrior?.presetDistances?.get(FilterPresetId.entries[i])
-            (if (distance != null && distance.isFinite()) -distance / .08f else 0f) + personalScores[i]
+            val distance = validPrior?.presetDistances?.get(id)
+            (if (distance != null && distance.isFinite()) -distance / .08f else 0f) + personalScores[id.ordinal]
         }
         val maximum = logits.max()
         val probabilities = logits.map { exp((it - maximum).toDouble()) }
         val sum = probabilities.sum()
-        return FilterPresetId.entries.mapIndexed { i, id ->
+        return LookCatalog.presets.mapIndexed { i, id ->
             FilterRecommendation(id, (probabilities[i] / sum).toFloat(), if (personalized) .6f else .5f,
                 if (personalized) "LOCAL_PREFERENCE" else "ADAPTIVE_LUT_PRIOR", createdAtMs = timestampMs)
         }.sortedByDescending { it.score }.take(3)

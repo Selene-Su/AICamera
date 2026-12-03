@@ -13,9 +13,13 @@ import android.widget.Button
 import androidx.lifecycle.ViewModelProvider
 import com.example.ai_camera.ShotReviewActivity
 import com.example.ai_camera.review.ShotReviewModel
+import com.example.ai_camera.camera.CaptureGeometry
+import com.example.ai_camera.camera.PhotoFormat
+import com.example.ai_camera.camera.ShotRecords
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.PhotoStore
 import com.example.ai_camera.filter.FilterCatalog
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import org.json.JSONObject
 import java.io.File
@@ -53,7 +57,7 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
                 assertEquals(FilterPresetId.NATURAL.name, model.selected)
                 assertEquals(listOf(FilterPresetId.NATURAL.name, FilterPresetId.MONO.name, "amber"), model.candidates)
                 assertEquals(View.GONE, control("保存副本").visibility)
-                control("黑白").performClick()
+                control(model.title(FilterPresetId.MONO.name)).performClick()
             }
             waitUi { model.ready && model.selected == FilterPresetId.MONO.name }
             val expected = PhotoStore(context).renderReview(checkNotNull(BitmapFactory.decodeFile(source.path)),
@@ -86,7 +90,7 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
             instrumentation.runOnMainSync { activity?.finish() }
             input.recycle()
             source.delete()
-            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+            deleteOutputs(uris)
         }
     }
 
@@ -153,7 +157,7 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
             instrumentation.runOnMainSync { activity?.finish() }
             input.recycle()
             source.delete()
-            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+            deleteOutputs(uris)
         }
     }
 
@@ -209,7 +213,71 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
             instrumentation.runOnMainSync { activity?.finish() }
             input.recycle()
             source.delete()
-            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+            deleteOutputs(uris)
+        }
+    }
+
+    fun testReopenedCopyRetainsSourceCaptureAndFrozenStrength() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("reopen-review-", ".jpg", context.cacheDir)
+        val input = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
+        val uris = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        try {
+            input.eraseColor(Color.rgb(173, 89, 42))
+            source.outputStream().use { check(input.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            val store = PhotoStore(context)
+            val captured = store.save(source, LookCatalog.recipe(FilterPresetId.MONO),
+                format = PhotoFormat.PNG, geometry = CaptureGeometry("test-shot", 1.6f, "3/4"))
+            val original = checkNotNull(captured.originalUri).also { uris += it }
+            val styled = checkNotNull(captured.filteredUri).also { uris += it }
+            val warm = LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .38f)
+            val copy = store.saveReviewCopy(styled, warm, false, PhotoLook(), PhotoFormat.PNG).also { uris += it }
+            val record = checkNotNull(ShotRecords(context).read(copy))
+            assertEquals(original.toString(), record.getString("original_uri"))
+            assertEquals("test-shot", record.getJSONObject("capture").getString("capture_id"))
+            assertEquals("3/4", record.getJSONObject("capture").getString("viewport_aspect"))
+            assertEquals(1.6, record.getJSONObject("capture").getDouble("shutter_zoom"), .001)
+            val recipe = record.getJSONObject("recipe")
+            assertEquals("warm_soft", recipe.getString("look_id"))
+            assertEquals(.38, recipe.getDouble("strength"), .001)
+            assertEquals(LookCatalog.RENDERER_VERSION, recipe.getString("renderer_version"))
+
+            val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
+                data = original
+                putExtra("captured", copy.toString())
+                putExtra("stored_record", record.toString())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }) as ShotReviewActivity
+            activity = shot
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            val expected = store.renderReview(checkNotNull(BitmapFactory.decodeFile(source.path)), warm, PhotoLook(), false)
+            try {
+                instrumentation.runOnMainSync {
+                    assertEquals(model.captureKey, model.selected)
+                    assertColorNear(checkNotNull(model.image).getPixel(32, 48), expected.getPixel(32, 48))
+                    assertTrue("warm_soft" in model.candidates)
+                    model.select(FilterPresetId.NATURAL.name)
+                }
+            } finally { expected.recycle() }
+            waitUi { model.ready && model.selected == FilterPresetId.NATURAL.name }
+            assertTrue(context.contentResolver.openInputStream(original)!!.use { it.readBytes() }.contentEquals(source.readBytes()))
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            input.recycle()
+            source.delete()
+            deleteOutputs(uris)
+        }
+    }
+
+    private fun deleteOutputs(uris: List<Uri>) {
+        val context = instrumentation.targetContext
+        val records = ShotRecords(context)
+        uris.forEach { uri ->
+            records.remove(uri)
+            if (uri.scheme == "file") File(checkNotNull(uri.path)).delete() else context.contentResolver.delete(uri, null, null)
         }
     }
 

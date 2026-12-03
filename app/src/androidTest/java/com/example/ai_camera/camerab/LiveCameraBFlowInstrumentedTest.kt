@@ -26,6 +26,8 @@ import com.example.ai_camera.diagnostics.PipelineDiagnostics
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.ui.CameraScreen
 import com.example.ai_camera.ui.FilterRecommendationTray
+import com.example.ai_camera.camera.ShotRecords
+import com.example.ai_camera.camera.canonicalRecipe
 import com.example.ai_camera.ui.titleResource
 import org.json.JSONArray
 import org.json.JSONObject
@@ -324,10 +326,16 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                 assertEquals(matrix, shot.intent.getBooleanExtra("capture_color_matrix", !matrix))
                 report.put("capturedLivePreset", selected).put("captureStrength", captureStrength)
                     .put("captureColorMatrix", matrix).put("captureRecipeVerified", true)
-                assertEquals(selected, ui { model.captureKey })
+                assertEquals(ui { model.captureKey }, ui { model.selected })
+                val frozen = checkNotNull(JSONObject(checkNotNull(shot.intent.getStringExtra("capture_recipe"))).canonicalRecipe())
+                assertEquals(selected, frozen.presetId.name)
+                assertEquals(captureStrength, frozen.intensity, 0f)
                 if (selected != FilterPresetId.NATURAL.name) {
                     val styled = android.net.Uri.parse(checkNotNull(shot.intent.getStringExtra("captured")))
                     assertTrue("Styled capture reused the original URI", styled != shot.intent.data)
+                    val record = checkNotNull(ShotRecords(context).read(styled))
+                    assertEquals(shot.intent.data.toString(), record.getString("original_uri"))
+                    assertEquals(frozen, record.getJSONObject("recipe").canonicalRecipe())
                     val size = context.contentResolver.openFileDescriptor(styled, "r")?.use { it.statSize } ?: -1L
                     assertTrue("Empty styled capture", size > 0)
                     report.put("styledCaptureBytes", size)
@@ -354,7 +362,8 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                 report.put("copySaved", true).put("copyBytes", bytes).put("selectedLook", candidate)
                     .put("selectedLookSource", if (candidate in sdkIds) "Camera B SDK" else "native")
                 if (cloud && !earlyShutter) {
-                    assertTrue(candidate in cloudRanks)
+                    val applied = checkNotNull(ShotRecords(context).read(copy)?.getJSONObject("recipe")?.canonicalRecipe())
+                    assertTrue(applied.presetId.name in cloudRanks)
                     report.put("selectedLookSource", "qwen3-vl-plus")
                 }
             }

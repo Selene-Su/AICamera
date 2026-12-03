@@ -9,12 +9,12 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterController
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterUiState
 import com.example.ai_camera.filter.recommendation.FilterRecommendation
-import com.example.ai_camera.filter.render.FilterLutResolver
-import com.example.ai_camera.filter.render.LutRepository
+import kotlin.math.roundToInt
 import kotlin.math.abs
 
 @Suppress("DEPRECATION")
@@ -43,31 +43,33 @@ class FilterRecommendationTrayInstrumentedTest : InstrumentationTestCase() {
         }
         try {
             waitForImages(tray)
-            val resolver = FilterLutResolver(LutRepository(context.assets))
-            try {
-                onMain {
-                    assertEquals(3, (0 until tray.childCount).count { tray.getChildAt(it).visibility == View.VISIBLE })
-                    val checks = listOf(16 to 16, 48 to 16, 16 to 48, 48 to 48)
-                    val colors = listOf(Color.rgb(210, 145, 105), Color.rgb(25, 80, 190),
-                        Color.rgb(50, 160, 70), Color.rgb(230, 225, 215))
-                    for (index in ids.indices) {
-                        val bitmap = ((image(tray, index).drawable as BitmapDrawable).bitmap)
-                        assertEquals(64, bitmap.width); assertEquals(64, bitmap.height)
-                        val controller = FilterController()
-                        controller.selectPreset(ids[index])
-                        val lut = resolver.resolve(controller.currentState().recipe)
-                        checks.forEachIndexed { point, coordinates ->
-                            val actual = bitmap.getPixel(coordinates.first, coordinates.second)
-                            val expected = lut.sample(colors[point])
-                            for (shift in listOf(16, 8, 0)) assertTrue(abs(((actual ushr shift) and 255) - ((expected ushr shift) and 255)) <= 1)
+            onMain {
+                assertEquals(3, (0 until tray.childCount).count { tray.getChildAt(it).visibility == View.VISIBLE })
+                val checks = listOf(16 to 16, 48 to 16, 16 to 48, 48 to 48)
+                val colors = listOf(Color.rgb(210, 145, 105), Color.rgb(25, 80, 190),
+                    Color.rgb(50, 160, 70), Color.rgb(230, 225, 215))
+                for (index in ids.indices) {
+                    val bitmap = ((image(tray, index).drawable as BitmapDrawable).bitmap)
+                    assertEquals(64, bitmap.width); assertEquals(64, bitmap.height)
+                    val controller = FilterController()
+                    controller.selectPreset(ids[index])
+                    val matrix = FilterCatalog.matrix(controller.freezeForCapture())
+                    checks.forEachIndexed { point, coordinates ->
+                        val actual = bitmap.getPixel(coordinates.first, coordinates.second)
+                        val source = colors[point]
+                        for (channel in 0..2) {
+                            val row = channel * 5
+                            val expected = (matrix[row] * Color.red(source) + matrix[row + 1] * Color.green(source) +
+                                matrix[row + 2] * Color.blue(source) + matrix[row + 4]).roundToInt().coerceIn(0, 255)
+                            assertTrue(abs(((actual ushr (16 - channel * 8)) and 255) - expected) <= 1)
                         }
                     }
-                    tray.getChildAt(0).performClick()
-                    assertEquals(ids[0], selected)
-                    tray.clearFrames()
-                    repeat(3) { assertNull(image(tray, it).drawable) }
                 }
-            } finally { resolver.close() }
+                tray.getChildAt(0).performClick()
+                assertEquals(ids[0], selected)
+                tray.clearFrames()
+                repeat(3) { assertNull(image(tray, it).drawable) }
+            }
         } finally { onMain { tray.close() } }
     }
 
@@ -99,7 +101,7 @@ class FilterRecommendationTrayInstrumentedTest : InstrumentationTestCase() {
             if (ready) return
             SystemClock.sleep(10)
         }
-        fail("Current-frame LUT cards were not rendered")
+        fail("Current-frame filter cards were not rendered")
     }
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync { block() }
 }

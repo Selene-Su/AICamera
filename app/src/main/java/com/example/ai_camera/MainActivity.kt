@@ -32,6 +32,8 @@ import com.example.ai_camera.camerab.CameraBGuidance
 import com.example.ai_camera.ai.CameraFrameAnalyzer
 import com.example.ai_camera.diagnostics.PipelineDiagnostics
 import com.example.ai_camera.diagnostics.DeviceProfile
+import com.example.ai_camera.camera.ShotRecords
+import com.example.ai_camera.camera.toShotRecipe
 import com.example.ai_camera.camera.PhotoSaveResult
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.RawFilmThumbnail
@@ -281,7 +283,7 @@ class MainActivity : ComponentActivity() {
             val id = runCatching { FilterPresetId.valueOf(saved.getString("filter_preset") ?: "NATURAL") }.getOrDefault(FilterPresetId.NATURAL)
             if (id != FilterPresetId.NATURAL || saved.getBoolean("filter_locked")) {
                 filters.restoreRecipe(id, saved.getFloat("filter_intensity", FilterCatalog.DEFAULT_INTENSITY),
-                    saved.getBoolean("filter_color_matrix"))
+                    saved.getBoolean("filter_color_matrix"), saved.getInt("filter_recipe_version", 1))
             }
         }
         restoredControls = savedInstanceState?.getBundle("camera_controls")
@@ -324,7 +326,7 @@ class MainActivity : ComponentActivity() {
         cameraUi.updateRatio(photoRatio)
         cameraUi.updateLook(photoLook.classic, photoLook.beauty)
         renderCamera(cameraState)
-        (savedInstanceState?.getString("last_shot") ?: photoPrefs.getString("last_shot", null))
+        (photoPrefs.getString("last_shot", null) ?: savedInstanceState?.getString("last_shot"))
             ?.let { showCapturedThumbnail(Uri.parse(it)) }
         renderGuidance(null)
         levelGuide = LevelGuide(this) { reading ->
@@ -405,6 +407,7 @@ class MainActivity : ComponentActivity() {
         latestPhoto?.let { outState.putString("last_shot", it.toString()) }
         latestReview?.let { outState.putParcelable("latest_review", it) }
         outState.putString("filter_preset", filter.recipe.presetId.name)
+        outState.putInt("filter_recipe_version", filter.recipe.version)
         outState.putFloat("filter_intensity", filter.recipe.intensity)
         outState.putBoolean("filter_locked", filter.userLocked)
         outState.putBoolean("filter_color_matrix", filter.recipe.useColorMatrix)
@@ -1409,6 +1412,9 @@ class MainActivity : ComponentActivity() {
                 putExtra("cloud_renderer_version", CloudFilterTrials.RENDERER_VERSION)
                 putExtra("cloud_original_fallback", readyCloudLooks.none { it.automatic })
             }
+            putExtra("capture_recipe", captured.toShotRecipe().toString())
+            val offered = if (readyCloudLooks.isNotEmpty()) readyCloudLooks.map { it.recipe } else deviceLooks
+            putExtra("rank_recipes", org.json.JSONArray(offered.map { it.toShotRecipe() }).toString())
             putExtra("capture_strength", captured.intensity)
             putExtra("capture_color_matrix", captured.useColorMatrix)
             putStringArrayListExtra("ranks", ArrayList(deviceLooks.map { it.presetId.name }))
@@ -1483,6 +1489,7 @@ class MainActivity : ComponentActivity() {
                 review.putExtra("captured", result.preferredUri.toString())
                 if (result.isPartialSuccess) {
                     review.putExtra("capture_filter", FilterPresetId.NATURAL.name)
+                    review.removeExtra("capture_recipe")
                     toast(getString(R.string.filter_saved_partial))
                 }
                 latestReview = Intent(review)
@@ -1674,7 +1681,24 @@ class MainActivity : ComponentActivity() {
             }
         } else {
             val review = latestReview?.takeIf { it.getStringExtra("captured") == uri.toString() }?.let { Intent(it) }
-            reviewShot.launch(review ?: Intent(this, ShotReviewActivity::class.java).setData(uri))
+            if (review != null) reviewShot.launch(review)
+            else diagnosticsWorker.execute {
+                val stored = runCatching { ShotRecords(this).read(uri) }
+                handler.post {
+                    if (isDestroyed || !acceptingVisuals || latestPhoto != uri) return@post
+                    val intent = Intent(this, ShotReviewActivity::class.java).setData(uri)
+                    val record = stored.getOrElse {
+                        toast("成片记录读取失败")
+                        return@post
+                    }
+                    if (record != null) {
+                        intent.data = Uri.parse(record.getString("original_uri"))
+                        intent.putExtra("captured", uri.toString())
+                        intent.putExtra("stored_record", record.toString())
+                    }
+                    reviewShot.launch(intent)
+                }
+            }
         }
     }
 

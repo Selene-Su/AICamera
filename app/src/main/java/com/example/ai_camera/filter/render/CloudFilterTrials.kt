@@ -3,7 +3,7 @@ package com.example.ai_camera.filter.render
 import android.content.Context
 import android.graphics.Bitmap
 import com.example.ai_camera.camera.PhotoLook
-import com.example.ai_camera.filter.FilterCatalog
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
 import java.io.ByteArrayOutputStream
@@ -20,7 +20,17 @@ data class CloudFilterBatch(val sourceFrameSha256: String, val trials: List<Clou
 class CloudFilterTrials(context: Context) : AutoCloseable {
     private val renderer = CpuLutCaptureRenderer(LutRepository(context.applicationContext.assets))
 
+    /** Lossless candidate before upload resizing or JPEG encoding. Caller retains the input. */
+    fun renderCandidate(frame: Bitmap, recipe: FilterRecipe): Bitmap = renderer.render(frame, recipe)
+
     fun render(frame: Bitmap, proposals: List<CloudFilterProposal>, look: PhotoLook = PhotoLook()): CloudFilterBatch {
+        val normalized = SrgbMatrixFilter.normalize(frame)
+        return try {
+            renderNormalized(normalized, proposals, look)
+        } finally { if (normalized !== frame) normalized.recycle() }
+    }
+
+    private fun renderNormalized(frame: Bitmap, proposals: List<CloudFilterProposal>, look: PhotoLook): CloudFilterBatch {
         val scale = minOf(1f, 768f / maxOf(frame.width, frame.height))
         val input = if (scale == 1f) frame else Bitmap.createScaledBitmap(frame,
             (frame.width * scale).roundToInt().coerceAtLeast(1), (frame.height * scale).roundToInt().coerceAtLeast(1), true)
@@ -28,7 +38,7 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
             val trials = mutableListOf<CloudFilterTrial>()
             val compared = mutableListOf<IntArray>()
             for (recipe in recipes(proposals)) {
-                val rendered = renderer.render(input, recipe)
+                val rendered = renderCandidate(input, recipe)
                 try {
                     val styled = look.apply(rendered)
                     try {
@@ -49,18 +59,13 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
     }
 
     private fun recipes(proposals: List<CloudFilterProposal>): List<FilterRecipe> {
-        val supported = proposals.filter { it.filterId in PRESETS && validStrength(it.strength) }.distinct()
-        val distinctStyles = supported.distinctBy { it.filterId }.take(MAX_TRIALS - 1)
-        val base = (distinctStyles + supported).distinct().take(MAX_TRIALS - 1)
-        val alternating = distinctStyles.map { proposal ->
-            val middle = (proposal.strength * 100f).roundToInt()
-            val offset = (middle * .32f).roundToInt().coerceIn(8, 22)
-            // Test a neighboring effect toward the center of the supported range.
-            val strengthened = if (middle < 50) middle + offset else middle - offset
-            proposal.copy(strength = strengthened.coerceIn(1, 100) / 100f)
-        }
-        return listOf(originalRecipe()) + (base + alternating).distinct().map {
-            FilterCatalog.recipe(it.filterId, it.strength).copy(useColorMatrix = true)
+        val supported = proposals.filter { it.filterId in PRESETS && validStrength(it.strength) }
+            .distinctBy { it.filterId }.take(2)
+        // Reuse the proposed strength and compare its 55% variant on the same frame.
+        // Quantize to the thousandth advertised in render_capabilities.
+        return listOf(originalRecipe()) + supported.flatMap { proposal ->
+            listOf(proposal.strength, (proposal.strength * .55f * 1000f).roundToInt().coerceAtLeast(1) / 1000f)
+                .distinct().map { strength -> LookCatalog.recipe(proposal.filterId, strength) }
         }
     }
 
@@ -84,14 +89,14 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
     override fun close() = renderer.close()
 
     companion object {
-        const val RENDERER_VERSION = "cpu-lut-v1"
+        const val RENDERER_VERSION = LookCatalog.RENDERER_VERSION
         private const val MAX_TRIALS = 5
-        val PRESETS = FilterCatalog.presets.filter { it != FilterPresetId.NATURAL }
+        val PRESETS = LookCatalog.presets.filter { it != FilterPresetId.NATURAL }
 
-        fun originalRecipe(): FilterRecipe = FilterCatalog.recipe(FilterPresetId.NATURAL, 0f).copy(useColorMatrix = true)
+        fun originalRecipe(): FilterRecipe = LookCatalog.recipe(FilterPresetId.NATURAL)
 
-        fun validStrength(value: Float): Boolean = value in .01f..1f &&
-            abs(value * 100f - (value * 100f).roundToInt()) < .001f
+        fun validStrength(value: Float): Boolean = value in .001f..1f &&
+            abs(value * 1000f - (value * 1000f).roundToInt()) < .001f
 
         internal fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
 

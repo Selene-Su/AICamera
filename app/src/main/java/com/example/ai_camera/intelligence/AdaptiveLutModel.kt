@@ -9,9 +9,8 @@ import com.example.ai_camera.ai.runtime.ModelRuntime
 import com.example.ai_camera.ai.runtime.RuntimeDiagnostics
 import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterPresetId
-import com.example.ai_camera.filter.render.FilterLutResolver
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.render.LutCube
-import com.example.ai_camera.filter.render.LutRepository
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
@@ -37,7 +36,7 @@ data class AdaptiveLutPrediction(
 class AdaptiveLutModel(context: Context) : AutoCloseable {
     private val app = context.applicationContext
     private val router = BackendRouter(app)
-    private val resolver = FilterLutResolver(LutRepository(app.assets))
+    private val presetMatrices = LookCatalog.presets.associateWith { FilterCatalog.matrix(LookCatalog.recipe(it)) }
     private var runtime: ModelRuntime? = null
     private var bases: FloatArray? = null
     private var closed = false
@@ -83,10 +82,7 @@ class AdaptiveLutModel(context: Context) : AutoCloseable {
             colors[node] = color
         }
         val target = LutCube(LUT_SIZE, colors)
-        val distances = FilterPresetId.entries.associateWith { id ->
-            val preset = resolver.resolve(FilterCatalog.recipe(id, FilterCatalog.DEFAULT_INTENSITY))
-            distance(target, preset)
-        }
+        val distances = presetMatrices.mapValues { (_, matrix) -> distance(target, matrix) }
         val scores = distances.mapValues { (_, value) -> exp((-value / DISTANCE_SCALE).toDouble()).toFloat() }
         return AdaptiveLutPrediction(weights.toList(), target, distances, scores,
             clipped.toFloat() / valuesPerBasis, numericallyValid = true)
@@ -108,16 +104,19 @@ class AdaptiveLutModel(context: Context) : AutoCloseable {
         }
     }
 
-    private fun distance(a: LutCube, b: LutCube): Float {
+    private fun distance(target: LutCube, matrix: FloatArray): Float {
         var squared = 0.0
         val grid = 9
         for (r in 0 until grid) for (g in 0 until grid) for (blue in 0 until grid) {
-            val color = -0x1000000 or ((r * 255f / (grid - 1)).roundToInt() shl 16) or
-                ((g * 255f / (grid - 1)).roundToInt() shl 8) or (blue * 255f / (grid - 1)).roundToInt()
-            val x = a.sample(color); val y = b.sample(color)
+            val red8 = (r * 255f / (grid - 1)).roundToInt()
+            val green8 = (g * 255f / (grid - 1)).roundToInt()
+            val blue8 = (blue * 255f / (grid - 1)).roundToInt()
+            val targetRgb = target.sample(-0x1000000 or (red8 shl 16) or (green8 shl 8) or blue8)
             for (channel in 0..2) {
-                val shift = 16 - channel * 8
-                val d = ((x ushr shift) and 255) - ((y ushr shift) and 255)
+                val row = channel * 5
+                val styled = (matrix[row] * red8 + matrix[row + 1] * green8 +
+                    matrix[row + 2] * blue8 + matrix[row + 4]).roundToInt().coerceIn(0, 255)
+                val d = ((targetRgb ushr (16 - channel * 8)) and 255) - styled
                 squared += d.toDouble() * d
             }
         }
@@ -128,7 +127,7 @@ class AdaptiveLutModel(context: Context) : AutoCloseable {
     override fun close() {
         if (closed) return
         closed = true
-        runtime?.close(); runtime = null; bases = null; resolver.close()
+        runtime?.close(); runtime = null; bases = null
     }
 
     companion object {

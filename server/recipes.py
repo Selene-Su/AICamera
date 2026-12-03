@@ -20,8 +20,19 @@ def read_capabilities(body):
         if name == "NATURAL" or name in seen or not 0 < low <= high <= 1 or not .001 <= step <= 1:
             raise Invalid("invalid or duplicate filter capability")
         seen.add(name)
-        filters.append({"filter_id": name, "strength_min": low, "strength_max": high, "strength_step": step})
-    return {"renderer_version": version, "filters": filters}
+        entry = {"filter_id": name, "strength_min": low, "strength_max": high, "strength_step": step}
+        if "look_id" in item:
+            entry["look_id"] = identifier(item["look_id"], "look_id")
+            entry["family"] = identifier(item.get("family"), "family")
+            entry["default_strength"] = snap_strength(number(item.get("default_strength"), "default_strength"), entry)
+        filters.append(entry)
+    capabilities = {"renderer_version": version, "filters": filters}
+    if "recipe_version" in value:
+        recipe_version = value["recipe_version"]
+        if type(recipe_version) is not int or recipe_version < 1:
+            raise Invalid("invalid recipe version")
+        capabilities["recipe_version"] = recipe_version
+    return capabilities
 
 
 def snap_strength(value, limits):

@@ -21,7 +21,10 @@ const relatedTags: Record<Scene['scene'], RegExp> = {
   everyday: /everyday|日常|通用|自然光/,
 }
 
-function fitScene(style: FilterStyle, context: Scene, f: ImageFeatures): number {
+type ScoredStyle = Pick<FilterStyle, 'id' | 'name' | 'englishName' | 'tags' | 'recommendedScenes' | 'defaultFilterConfig'>
+  & {category: string}
+
+function fitScene(style: ScoredStyle, context: Scene, f: ImageFeatures): number {
   const tags = style.recommendedScenes.join(' ').toLowerCase()
   let score = relatedTags[context.scene].test(tags) ? 96 : 62
   if (score === 62 && (context.scene === 'green-dominant' || context.scene === 'blue-cyan-dominant') && /landscape|风景/.test(tags)) score = 80
@@ -33,7 +36,7 @@ function fitScene(style: FilterStyle, context: Scene, f: ImageFeatures): number 
   return rounded(Math.max(0, score))
 }
 
-function isSingleTone(style: FilterStyle): boolean {
+function isSingleTone(style: ScoredStyle): boolean {
   return style.category === 'Monochrome' || /棕褐|单色|sepia/i.test(style.tags.join(' '))
 }
 
@@ -74,7 +77,7 @@ function photographicMatch(f: ImageFeatures, trial: FilterTrialMetrics, context:
   return {matchScore:rounded(matchScore), effectScore:rounded(100 * effect)}
 }
 
-function protection(style: FilterStyle, m: FilterTrialMetrics, f: ImageFeatures, context: Scene) {
+function protection(style: ScoredStyle, m: FilterTrialMetrics, f: ImageFeatures, context: Scene) {
   const night = context.scene === 'night'
   const darkArea = m.darkLowChromaArea ?? 0, newCast = m.darkLowChromaCastGain ?? 0
   const severity: [number,string][] = [
@@ -98,7 +101,7 @@ function protection(style: FilterStyle, m: FilterTrialMetrics, f: ImageFeatures,
   }
 }
 
-export function scoreCatalogLook(style: FilterStyle, features: ImageFeatures, context: Scene, trial: FilterTrialMetrics): FilterCandidate {
+export function scoreCatalogLook(style: ScoredStyle, features: ImageFeatures, context: Scene, trial: FilterTrialMetrics): FilterCandidate {
   const {qualityScore,qualityLabel} = evaluateTrialQuality(trial)
   const {matchScore,effectScore} = photographicMatch(features,trial,context)
   const sceneScore = fitScene(style,context,features)

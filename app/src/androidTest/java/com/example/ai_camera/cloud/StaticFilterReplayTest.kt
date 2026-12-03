@@ -12,6 +12,13 @@ import kotlin.math.roundToInt
 /** Exports the same camera filter previews for the host's fixed-photo experiment. */
 @Suppress("DEPRECATION")
 class StaticFilterReplayTest : InstrumentationTestCase() {
+    fun testExportCatalogAndPhotos() {
+        val runner = instrumentation as com.example.ai_camera.ai.runtime.CompatibilityTestRunner
+        if (runner.replayArguments.getString("lookCatalogReplay") == "true") {
+            LookCatalogReplay(runner.targetContext).export()
+        }
+    }
+
     fun testExportDeviceRenderedTrials() {
         val context = instrumentation.targetContext
         val root = File(context.filesDir, "cloud-eval")

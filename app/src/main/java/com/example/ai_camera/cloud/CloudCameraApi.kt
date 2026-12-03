@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Base64
 import com.example.ai_camera.filter.FilterPresetId
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterRecipe
 import com.example.ai_camera.filter.render.CloudFilterBatch
 import com.example.ai_camera.filter.render.CloudFilterProposal
@@ -206,10 +207,13 @@ internal class CloudCameraApi(private val baseUrl: String) {
         }
 
         private fun capabilities() = JSONObject().put("renderer_version", CloudFilterTrials.RENDERER_VERSION)
+            .put("recipe_version", LookCatalog.RECIPE_VERSION)
             .put("filters", JSONArray().also { filters ->
-                CloudFilterTrials.PRESETS.forEach { id ->
-                    filters.put(JSONObject().put("filter_id", id.name).put("strength_min", .01)
-                        .put("strength_max", 1.0).put("strength_step", .01))
+                for (id in CloudFilterTrials.PRESETS) {
+                    val look = LookCatalog.definition(id)
+                    filters.put(JSONObject().put("filter_id", id.name).put("look_id", look.lookId)
+                        .put("family", look.family).put("default_strength", look.defaultStrength.toDouble())
+                        .put("strength_min", .001).put("strength_max", 1.0).put("strength_step", .001))
                 }
             })
 

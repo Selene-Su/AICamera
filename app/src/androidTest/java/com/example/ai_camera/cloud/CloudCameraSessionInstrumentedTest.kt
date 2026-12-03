@@ -372,7 +372,7 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
                             val target = if (keep) anchor else JSONArray().put((anchor.getDouble(0) - .15) * 2)
                                 .put((anchor.getDouble(1) - .2) * 2)
                             val drafts = JSONArray()
-                            if (offerDrafts) drafts.put(JSONObject().put("filter_id", "POSITIVE_FILM").put("strength", .37))
+                            if (offerDrafts) drafts.put(JSONObject().put("filter_id", "WARM_LIGHT").put("strength", .37))
                             response.put("candidate_id", if (keep) "c0" else "c1")
                                 .put("decision", if (keep) "keep" else "refine").put("reason", "test")
                                 .put("crop_rect", JSONArray(if (keep) "[0,0,1,1]" else "[0.15,0.2,0.65,0.7]"))

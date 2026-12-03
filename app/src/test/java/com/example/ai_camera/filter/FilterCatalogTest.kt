@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FilterCatalogTest {
+    @Test fun v2CatalogResolvesEveryAdvertisedLookAtItsFrozenDefault() {
+        assertTrue(LookCatalog.looks.size in 6..8)
+        assertEquals(LookCatalog.looks.size, LookCatalog.looks.map { it.lookId }.toSet().size)
+        val matrices = LookCatalog.looks.map { look ->
+            assertSame(look, LookCatalog.find(look.lookId))
+            val recipe = LookCatalog.recipe(look.presetId)
+            assertEquals(look.defaultStrength, recipe.intensity, 0f)
+            assertEquals(LookCatalog.RECIPE_VERSION, recipe.version)
+            assertTrue(recipe.copy(useColorMatrix = false).useColorMatrix)
+            assertArrayEquals(FilterCatalog.identityMatrix(), FilterCatalog.matrix(recipe.copy(intensity = 0f)), 0f)
+            FilterCatalog.matrix(recipe).toList()
+        }
+        assertEquals(matrices.size, matrices.toSet().size)
+    }
+
     @Test fun catalogContainsEveryUniquePresetAndLegacyMigration() {
         assertEquals(FilterPresetId.entries.toSet(), FilterCatalog.presets.toSet())
         assertEquals(FilterPresetId.entries.size, FilterCatalog.presets.size)

@@ -2,7 +2,7 @@ package com.example.ai_camera.intelligence
 
 import android.graphics.BitmapFactory
 import android.test.InstrumentationTestCase
-import com.example.ai_camera.filter.FilterPresetId
+import com.example.ai_camera.filter.LookCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -33,7 +33,7 @@ class AdaptiveLutInstrumentedTest : InstrumentationTestCase() {
                     assertTrue(prediction.numericallyValid)
                     assertTrue("Classifier coefficients differ from PyTorch: $maxWeightError",
                         maxWeightError <= reference.getDouble("maximumWeightError"))
-                    assertTrue(prediction.presetDistances.keys.containsAll(FilterPresetId.entries))
+                    assertEquals(LookCatalog.presets.toSet(), prediction.presetDistances.keys)
                     assertTrue(prediction.presetDistances.values.all { it.isFinite() && it in 0f..1f })
                     assertTrue(prediction.presetScores.values.all { it.isFinite() && it in 0f..1f })
                     val samples = reference.getJSONArray("lutSamples")

@@ -13,11 +13,14 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.ai_camera.R
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
 import com.example.ai_camera.filter.FilterUiState
+import com.example.ai_camera.filter.render.ColorMatrixPreviewRenderer
 import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
 import com.example.ai_camera.filter.render.LutRepository
+import kotlin.math.roundToInt
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -35,12 +38,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
     private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "filter-thumbnails").apply { isDaemon = true } }
     private val renderer = CpuLutCaptureRenderer(LutRepository(context.assets))
     private val lock = Any()
-    private val manualOrder = listOf(
-        FilterPresetId.NATURAL, FilterPresetId.POSITIVE_FILM, FilterPresetId.NEGATIVE_FILM, FilterPresetId.VIVID_LANDSCAPE,
-        FilterPresetId.MUTED_NATURAL, FilterPresetId.MONO, FilterPresetId.SOFT_PORTRAIT, FilterPresetId.SOFT_FILM,
-        FilterPresetId.CLEAR, FilterPresetId.WARM_LIGHT,
-    )
-    private val cards = List(FilterPresetId.entries.size) { Card(context) }
+    private val cards = List(LookCatalog.presets.size) { Card(context) }
     private var state = FilterUiState()
     private var candidates = listOf(FilterPresetId.CLEAR, FilterPresetId.SOFT_FILM, FilterPresetId.WARM_LIGHT)
     private var frame: Bitmap? = null
@@ -92,8 +90,9 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         check(Looper.myLooper() == Looper.getMainLooper())
         if (closed || input.isRecycled || capturedAtMs < 0L ||
             SystemClock.uptimeMillis() - capturedAtMs !in 0L..2500L) return
-        val width = minOf(256, input.width)
-        val height = maxOf(1, (input.height.toLong() * width / input.width).toInt()).coerceAtMost(512)
+        val scale = minOf(1f, 256f / input.width, 512f / input.height)
+        val width = (input.width * scale).roundToInt().coerceAtLeast(1)
+        val height = (input.height * scale).roundToInt().coerceAtLeast(1)
         val source = Bitmap.createScaledBitmap(input, width, height, true)
         // createScaledBitmap returns input itself when dimensions match.
         val owned = if (source === input) checkNotNull(input.copy(Bitmap.Config.ARGB_8888, false)) else source
@@ -121,7 +120,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         val recommendations = if (analysisAvailable) value.recommendations.distinctBy { it.presetId }.take(3) else emptyList()
         val ranked = recommendations.map { it.presetId }
         candidates = when {
-            showAll -> manualOrder
+            showAll -> LookCatalog.presets
             includeOriginal -> (listOf(FilterPresetId.NATURAL) + ranked + state.recipe.presetId).distinct()
             ranked.isNotEmpty() -> ranked
             else -> listOf(FilterPresetId.CLEAR, FilterPresetId.SOFT_FILM, FilterPresetId.WARM_LIGHT)
@@ -137,7 +136,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                     recommendations.firstOrNull()?.let { it.presetId == id && it.confidence >= .5f } == true -> context.getString(R.string.filter_recommended, title)
                     else -> title
                 }
-                card.title.text = if (id == FilterPresetId.NATURAL) "原图" else title
+                card.title.text = title
                 card.title.setTextColor(Color.WHITE)
                 card.bindFamily(id)
                 card.contentDescription = label
@@ -198,7 +197,8 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
             val rendered = mutableListOf<Bitmap>()
             try {
                 work.recipes.forEach { recipe ->
-                    val output = renderer.render(work.frame, recipe)
+                    val output = if (recipe.useColorMatrix) ColorMatrixPreviewRenderer.renderOffscreen(work.frame, recipe)
+                        else renderer.render(work.frame, recipe)
                     rendered += if (output === work.frame) checkNotNull(output.copy(Bitmap.Config.ARGB_8888, false)) else output
                 }
                 main.post {
@@ -259,14 +259,14 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         fun bindFamily(id: FilterPresetId) {
             val name = when (id) {
                 FilterPresetId.POSITIVE_FILM, FilterPresetId.NEGATIVE_FILM, FilterPresetId.SOFT_FILM -> "FILM"
-                FilterPresetId.MUTED_NATURAL, FilterPresetId.VIVID_LANDSCAPE -> "LEICA"
+                FilterPresetId.VIVID_LANDSCAPE -> "VIVID"
                 FilterPresetId.MONO -> "MONO"
                 else -> ""
             }
             ribbon.visibility = if (name.isEmpty()) GONE else VISIBLE
             ribbon.text = name
             ribbon.setBackgroundColor(when (name) {
-                "LEICA" -> Color.rgb(165, 18, 23)
+                "VIVID" -> Color.rgb(165, 18, 23)
                 "MONO" -> Color.DKGRAY
                 else -> Color.rgb(164, 69, 10)
             })

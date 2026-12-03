@@ -18,7 +18,7 @@ class CloudBaselineReplayTest : InstrumentationTestCase() {
         val manifest = File(root, "manifest.json")
         if (!manifest.isFile) return // This host-fed comparison is optional for the normal device suite.
         val cases = JSONArray(manifest.readText())
-        val engine = CameraBEngine(instrumentation.targetContext)
+        val engine = CameraBEngine(instrumentation.targetContext, legacyLooks = true)
         val report = File(root, "legacy.jsonl")
         report.writeText("")
         try {

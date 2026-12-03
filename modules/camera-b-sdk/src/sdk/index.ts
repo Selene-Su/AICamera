@@ -5,6 +5,7 @@ import { analysisFailure, analyzeFramePhoto, validPhotoRequest } from './zoomAna
 import { assetDirectory, isCanvas, snapshot, validRgba, type PhotoPixels } from './photoPixels'
 
 export type { PhotoPixels, RgbaPixels } from './photoPixels'
+export { rankRenderedLooks, type RenderedLookVariant } from './rankRenderedLooks'
 export { renderLook, type RenderLookOptions } from './renderLook'
 export type { BPhotoResponse, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest,
   RecommendedComposition, RecommendedLook, SpatialGuidance } from '../shared/types/api.types'
@@ -13,6 +14,8 @@ export type { FilterConfig } from '../shared/types/filter.types'
 export type { NormalizedRect } from '../shared/types/image.types'
 
 export interface AnalyzePhotoOptions {
+  /** Stop after geometry when the host will score its own rendered pixels. */
+  framingOnly?: boolean
   /** ONNX weights, availability.json and ORT WASM/MJS directory. Relative overrides use the host document URL. */
   modelBaseUrl?: string | URL
   /** Verified external LUT files, under their original basenames. */
@@ -38,7 +41,7 @@ export async function analyzePhoto(pixels:PhotoPixels, request:PhotoRequest,
     const modelBaseUrl=assetDirectory(options.modelBaseUrl,'../assets/photo-models/')
     const lutBaseUrl=assetDirectory(options.lutBaseUrl,'../assets/luts/')
     preview=snapshot(pixels)
-    return await analyzeFramePhoto({...frame,preview,orientation:'upright'},metadata,{modelBaseUrl,lutBaseUrl,signal:options.signal})
+    return await analyzeFramePhoto({...frame,preview,orientation:'upright'},metadata,{modelBaseUrl,lutBaseUrl,signal:options.signal,framingOnly:options.framingOnly})
   } catch (error) {
     return analysisFailure(metadata,'analysis_failed',error instanceof Error ? error.message : '图像分析失败。')
   } finally {

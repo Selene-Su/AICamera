@@ -6,7 +6,7 @@ import java.io.File
 
 internal data class CapturedPhoto(
     val jpeg: File, val recipe: FilterRecipe, val watermark: Boolean, val look: PhotoLook, val format: PhotoFormat,
-    val motion: MotionBuffer.Shot? = null,
+    val motion: MotionBuffer.Shot? = null, val geometry: CaptureGeometry = CaptureGeometry(),
 )
 
 /** The Activity's retained slot owns at most one unpublished photo, including a rotation during I/O. */

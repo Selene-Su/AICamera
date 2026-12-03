@@ -10,7 +10,7 @@ import time
 from server.filters import FilterContext, blind_order, recommend
 from server.qwen import QwenClient
 from server.validation import ModelError
-from .compare import RENDER_CAPABILITIES, SAMPLES, issue, write
+from .compare import LEGACY_CAPABILITIES, RENDER_CAPABILITIES, SAMPLES, issue, write
 
 
 def replay_stage(body, context=None):
@@ -61,8 +61,9 @@ def select(row, root, backend, replay_rendered=False, destination=None):
         body.update(json.loads(frame_path.read_text()))
         body.update(session_id=plan["session_id"], revision=plan["revision"],
                     request_id="static-filter-" + plan["plan_id"])
-        context = FilterContext(plan["target_zoom"], plan["subject_context"], RENDER_CAPABILITIES,
-                                plan["filter_proposals"])
+        capabilities = (LEGACY_CAPABILITIES if body["renderer_version"] == LEGACY_CAPABILITIES["renderer_version"]
+                        else RENDER_CAPABILITIES)
+        context = FilterContext(plan["target_zoom"], plan["subject_context"], capabilities, plan["filter_proposals"])
     if replay_rendered:
         reply = replay_stage(body, context)
         reply["rendered_jpeg_sha256"] = checksums
