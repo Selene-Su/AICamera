@@ -65,14 +65,17 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
                 val durationMs = sequence.frameDurationMs(index)
                 val targetNs = playbackStartNs + (frame.timestampMs - first.timestampMs) * NS_PER_MS
                 val endNs = targetNs + durationMs * NS_PER_MS
-                decode(frame).use { image ->
+                if (composition != null) ui { pipeline.reportOptics(frame) }
+                // Leave an expired source frame on disk so decoding it cannot delay later frames.
+                val prepared = if (realtime && SystemClock.elapsedRealtimeNanos() >= endNs) null else decode(frame)
+                prepared.use { image ->
                     if (realtime) {
                         sleepUntil(targetNs)
                         if (index > 1) ui { pipeline.sample(sequence.frames[index - 1], targetNs, frame.timestampMs) }
                     }
                     val ingressNs = SystemClock.elapsedRealtimeNanos()
                     frame.scheduledAtNs = if (realtime) targetNs else ingressNs
-                    if (realtime && ingressNs >= endNs) {
+                    if (image == null || (realtime && ingressNs >= endNs)) {
                         frame.scheduleDropped = true
                     } else {
                         pipeline.feed(frame, image)
@@ -109,6 +112,24 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    fun testOpaqueBitmapExposesCameraRgbaChannelOrderAndStride() {
+        val colors = intArrayOf(0xff2195d1.toInt(), 0xff278242.toInt(), 0xffde1204.toInt(), 0xff0000ff.toInt())
+        val bitmap = Bitmap.createBitmap(colors, 2, 2, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.setHasAlpha(false)
+            ReplayImage(bitmap, 1L).use { image ->
+                val plane = image.planes.single()
+                for (i in colors.indices) {
+                    val offset = i / 2 * plane.rowStride + i % 2 * plane.pixelStride
+                    val bytes = plane.buffer
+                    for ((j, shift) in listOf(16, 8, 0, 24).withIndex()) {
+                        assertEquals((colors[i] ushr shift) and 255, bytes[offset + j].toInt() and 255)
+                    }
+                }
+            }
+        } finally { bitmap.recycle() }
     }
 
     private fun sleepUntil(deadlineNs: Long) {
@@ -226,14 +247,21 @@ internal class ReplayImage(bitmap: Bitmap, private val timestampNs: Long) : Imag
         override fun getTagBundle() = TagBundle.emptyBundle()
         override fun populateExifData(builder: ExifData.Builder) = Unit
     }
-    private val rgba = ByteArray(Math.multiplyExact(Math.multiplyExact(imageWidth, imageHeight), 4))
+    private val nativeRgba = bitmap.config == Bitmap.Config.ARGB_8888 && !bitmap.hasAlpha()
+    private val stride = if (nativeRgba) bitmap.rowBytes else Math.multiplyExact(imageWidth, 4)
+    private val rgba = ByteArray(Math.multiplyExact(stride, imageHeight))
     private val plane = object : ImageProxy.PlaneProxy {
-        override fun getRowStride() = imageWidth * 4
+        override fun getRowStride() = stride
         override fun getPixelStride() = 4
         override fun getBuffer() = ByteBuffer.wrap(rgba)
     }
 
     init {
+        if (nativeRgba) bitmap.copyPixelsToBuffer(ByteBuffer.wrap(rgba))
+        else copyOpaqueRgba(bitmap)
+    }
+
+    private fun copyOpaqueRgba(bitmap: Bitmap) {
         val pixels = IntArray(imageWidth)
         for (y in 0 until imageHeight) {
             bitmap.getPixels(pixels, 0, imageWidth, 0, y, imageWidth, 1)

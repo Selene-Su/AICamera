@@ -106,6 +106,12 @@ internal class TrackingReplayPipeline(
 
     fun beginPlayback(wallNs: Long) { playbackStartNs = wallNs }
 
+    fun reportOptics(frame: ReplayFrame) {
+        if (composition?.beforeFrame(frame, sourceMs(frame.timestampMs)) == true) {
+            geometry.onZoomChanged(sequence.frames[frame.index - 1].zoom, frame.zoom)?.let { publish(it, "zoom-report") }
+        }
+    }
+
     fun feed(record: ReplayFrame, image: ReplayImage, force: Boolean = false) {
         val ingressNs = SystemClock.elapsedRealtimeNanos()
         if (force) record.scheduledAtNs = ingressNs
@@ -146,6 +152,7 @@ internal class TrackingReplayPipeline(
 
     private fun onGeometry(frame: DetectionFrame) {
         if (!matches(frame) || nowMs() - frame.timestampMs !in 0..MAX_DETECTOR_AGE_MS) return
+        if (composition?.acceptDetectorFrame(frame.timestampMs) == false) return
         if (selectionId == 0L) {
             firstDetection = frame
             return
@@ -162,7 +169,7 @@ internal class TrackingReplayPipeline(
     }
 
     private fun onIdentity(frame: DetectionFrame) {
-        if (!selected || !matches(frame) ||
+        if (composition?.zoomSettling == true || !selected || !matches(frame) ||
             nowMs() - frame.timestampMs !in 0..GuidanceEngine.MAX_IDENTITY_EVIDENCE_AGE_MS ||
             frame.objects.none { it.appearance != null }) return
         val state = current
@@ -178,7 +185,7 @@ internal class TrackingReplayPipeline(
     }
 
     private fun onRegionAppearance(frame: TargetAppearanceFrame) {
-        if (!selected || frame.epoch != EPOCH || frame.cameraSessionId != SESSION ||
+        if (composition?.zoomSettling == true || !selected || frame.epoch != EPOCH || frame.cameraSessionId != SESSION ||
             frame.selectionId != selectionId || frame.trackId != geometry.currentTrackId ||
             nowMs() - frame.timestampMs !in 0..GuidanceEngine.MAX_IDENTITY_EVIDENCE_AGE_MS) return
         val state = geometry.observeAppearance(frame.trackId, frame.timestampMs, frame.candidates,
@@ -197,6 +204,7 @@ internal class TrackingReplayPipeline(
         if (result.seedId == 0L || result.seedId != seedId || result.epoch != EPOCH ||
             result.cameraSessionId != SESSION) return
         val terminal = result.status == TrackingResult.Status.LOST
+        if (composition?.zoomSettling == true && !terminal) return
         if (terminal && result.seedId == provisionalRegion) {
             provisionalRegion = null
             selectionId++

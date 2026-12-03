@@ -3,6 +3,7 @@ package com.example.ai_camera.tracking
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
+import com.example.ai_camera.camera.ZoomTransitionGate
 import com.example.ai_camera.camerab.CameraBEngine
 import com.example.ai_camera.camerab.CameraBFramingPlan
 import com.example.ai_camera.cloud.CloudBinding
@@ -49,6 +50,9 @@ internal class ReplayCompositionGuidance(
     private var lastSampleMs: Long? = null
     private var offeredZoomAt: Float? = null
     private var applyingZoomSince: Long? = null
+    private val zoomGate = ZoomTransitionGate()
+    private var zoomToken: Long? = null
+    private var lastZoom = 1f
 
     fun select(record: ReplayFrame, anchor: TrackedAnchor?, state: GuidanceState?): Reference? {
         if (reference != null) return null
@@ -115,21 +119,38 @@ internal class ReplayCompositionGuidance(
     private val planId: String? get() = answer?.planId ?: devicePlan?.let { "b-${reference?.binding?.referenceFrameId}" }
     private val targetZoom: Float? get() = devicePlan?.targetZoom ?: geometry?.targetZoom
 
-    fun sample(record: ReplayFrame, anchor: TrackedAnchor?, state: GuidanceState?): Pair<GuidancePresentation, JSONObject> {
-        val ref = reference
+    /** Use reported optics and two fresh detector frames to admit identity evidence again, as in CameraX. */
+    fun beforeFrame(record: ReplayFrame, sourceTime: Long): Boolean {
         val target = targetZoom
         val offered = offeredZoomAt
         // Infer a simulated tap only after a zoom suggestion and observed lens movement toward it.
         if (offered != null && target != null && abs(record.zoom - offered) > .001f &&
-            abs(record.zoom - target) < abs(offered - target)) applyingZoomSince = record.timestampMs
+            abs(record.zoom - target) < abs(offered - target)) {
+            applyingZoomSince = record.timestampMs
+            zoomToken = zoomGate.beginRequest()
+        }
         offeredZoomAt = null
-        val waitingForZoom = applyingZoomSince?.let { start ->
-            if (record.timestampMs - start > CloudCameraSession.ZOOM_TIMEOUT_MS) {
+        val changed = abs(record.zoom - lastZoom) > .001f
+        lastZoom = record.zoom
+        if (zoomGate.isBlocking && changed) zoomGate.onZoomReported(sourceTime)
+        zoomToken?.let { token ->
+            if (target != null && abs(record.zoom - target) <= .001f) {
+                zoomGate.completeRequest(token, sourceTime, true)
+                zoomToken = null
+            } else if (record.timestampMs - checkNotNull(applyingZoomSince) > CloudCameraSession.ZOOM_TIMEOUT_MS) {
                 failure = "Zoom did not reach its recommended value"
+                zoomGate.completeRequest(token, sourceTime, false)
+                zoomToken = null
             }
-            target != null && abs(record.zoom / target - 1f) > (if (devicePlan == null) .012f else .015f)
-        } == true
-        if (!waitingForZoom) applyingZoomSince = null
+        }
+        return changed && zoomGate.isBlocking
+    }
+
+    val zoomSettling get() = zoomGate.isBlocking
+    fun acceptDetectorFrame(time: Long) = zoomGate.acceptFrame(time)
+
+    fun sample(record: ReplayFrame, anchor: TrackedAnchor?, state: GuidanceState?): Pair<GuidancePresentation, JSONObject> {
+        val ref = reference
         var projected: NormalizedBox? = null
         val pause = when {
             failure != null -> "request_failed"
@@ -137,9 +158,9 @@ internal class ReplayCompositionGuidance(
             ref == null -> "awaiting_stable_reference"
             geometry == null && devicePlan == null -> "need_reframe"
             state?.trackId != null && state.trackId != ref.track -> "subject_changed"
+            zoomSettling -> "zoom_settling"
             anchor == null || state?.trackId == null -> "tracking_unavailable"
             anchor.seedId != ref.anchor.seedId -> "anchor_changed"
-            waitingForZoom -> "zoom_settling"
             else -> {
                 projected = devicePlan?.project(anchor) ?: geometry?.project(anchor, record.zoom)
                 if (projected == null) "geometry_mismatch" else null
