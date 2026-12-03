@@ -63,6 +63,31 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("warm_soft", client.calls[0][0])
         self.assertEqual(plan["filter_proposals"][0]["strength"], .344)
 
+    def test_severe_added_clipping_excludes_styled_trials_before_refine(self):
+        version = "android-srgb-matrix-v2"
+        service = Service(Scripted(proposal()))
+        cap = {**CAPABILITY, "renderer_version": version, "recipe_version": 2}
+        plan = service.run("/v1/composition", request(render_capabilities=cap))
+        body = frame_request(plan)
+        body["renderer_version"] = version
+        for trial, level in zip(body["candidates"], (25, 0, 253)):
+            encoded = jpeg(Image.new("RGB", (40, 30), (level,) * 3))
+            trial.update(image_jpeg=encoded, renderer_version=version,
+                         image_sha256=hashlib.sha256(base64.b64decode(encoded)).hexdigest())
+        result = service.run("/v1/filters", body)
+        self.assertEqual(result["reason_code"], "ORIGINAL_ONLY")
+        self.assertEqual(result["metrics"]["calls"], 0)
+        self.assertEqual(result["selected"][0]["filter_id"], "NATURAL")
+        self.assertEqual(result["rejected_trials"]["warm"]["shadow_fraction"], 1)
+        self.assertEqual(result["rejected_trials"]["nearby"]["highlight_fraction"], 1)
+
+    def test_already_dark_or_single_code_value_differences_survive(self):
+        from server.filters import clipping_rejections
+        with Image.new("RGB", (24, 20), (2, 2, 2)) as night, Image.new("RGB", (24, 20)) as black:
+            self.assertFalse(clipping_rejections({"base": night, "variant": black}, "base"))
+        with Image.new("RGB", (24, 20), (6, 6, 6)) as dark, Image.new("RGB", (24, 20), (5, 5, 5)) as near:
+            self.assertFalse(clipping_rejections({"base": dark, "variant": near}, "base"))
+
     def test_only_original_skips_comparison_and_preserves_draft_and_anchor(self):
         client = Scripted(proposal())
         data = request()

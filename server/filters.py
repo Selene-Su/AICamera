@@ -77,6 +77,38 @@ def resolve(reply, order, by_id):
         raise ModelError(f"filter output: {exc}") from exc
 
 
+
+def _sample_luma(image):
+    # Same encoded-sRGB luma weights as the Android joint proof check. Small-area
+    # averages reduce JPEG noise; compare exactly the same cells in each frame.
+    size = (min(image.width, 96), min(image.height, 96))
+    with image.resize(size, Image.Resampling.BOX) as reduced:
+        with reduced.convert("L", (54 / 256, 183 / 256, 19 / 256, 0)) as luma:
+            return luma.tobytes()
+
+
+def clipping_rejections(images, original):
+    base = _sample_luma(images[original])
+    rejected = {}
+    for candidate, image in images.items():
+        if candidate == original:
+            continue
+        after = _sample_luma(image)
+        pairs = zip(base, after)
+        shadows = highlights = 0
+        for before, styled in pairs:
+            if before > 5 >= styled and before - styled >= 3:
+                shadows += 1
+            elif before < 250 <= styled and styled - before >= 3:
+                highlights += 1
+        # The pre-alignment Android check uses 8% newly clipped luma samples.
+        if (shadows + highlights) / len(base) >= .08:
+            rejected[candidate] = {"reason": "ADDED_LUMA_CLIPPING",
+                                   "shadow_fraction": round(shadows / len(base), 5),
+                                   "highlight_fraction": round(highlights / len(base), 5)}
+    return rejected
+
+
 def recommend(body, call, context=None):
     frame_id = identifier(body.get("frame_id"), "frame_id")
     if frame_id == body["reference_frame_id"]:
@@ -126,7 +158,13 @@ def recommend(body, call, context=None):
     if frame:
         response.update(renderer_version=frame["renderer_version"], source_frame_sha256=frame["source_frame_sha256"],
                         trial_sha256=fingerprints)
-    if len(by_id) == 1:
+    if frame and frame["renderer_version"] == "android-srgb-matrix-v2":
+        rejected = clipping_rejections(pixels, original)
+        if rejected:
+            response["rejected_trials"] = rejected
+            for candidate in rejected:
+                pixels.pop(candidate).close()
+    if len(pixels) == 1:
         return {**response, "reason_code": "ORIGINAL_ONLY",
                 "selected": [{**by_id[original], "reason": "当前没有其他可比较的试片"}]}
 
