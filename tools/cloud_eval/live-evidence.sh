@@ -52,7 +52,7 @@ fi
 if "${adb[@]}" shell run-as "$package" test -f "files/$report"; then
   "${adb[@]}" exec-out run-as "$package" cat "files/$report" > "$out/report.json"
   while IFS= read -r photo; do
-    "${adb[@]}" pull "/sdcard/Pictures/AICamera/$photo" "$out/$photo" > /dev/null
+    "${adb[@]}" pull "/sdcard/Pictures/AICamera/$photo" "$out/$photo" < /dev/null > /dev/null
   done < <(python3 - "$out/report.json" <<'PY'
 import json, pathlib, sys
 for name in json.loads(pathlib.Path(sys.argv[1]).read_text())["publishedAtEnd"]:
