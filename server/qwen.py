@@ -81,7 +81,8 @@ class QwenClient:
             code = code if isinstance(code, str) and re.fullmatch(r"[\w.-]{1,80}", code) else "unknown"
             reason = ("UPSTREAM_RATE_LIMITED" if exc.code == 429 else "UPSTREAM_TIMEOUT"
                       if exc.code in (408, 504) else "UPSTREAM_UNAVAILABLE")
-            raise ModelError(f"provider HTTP {exc.code} ({code})", reason) from exc
+            user_reason = "模型服务拒绝访问，请检查服务端密钥和模型权限" if exc.code in (401, 403) else None
+            raise ModelError(f"provider HTTP {exc.code} ({code})", reason, user_reason=user_reason) from exc
         except error.URLError as exc:
             reason = "UPSTREAM_TIMEOUT" if isinstance(exc.reason, TimeoutError) else "UPSTREAM_UNAVAILABLE"
             raise ModelError(f"provider connection error ({type(exc.reason).__name__})", reason) from exc

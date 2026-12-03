@@ -32,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": "unknown route"})
 
     def do_POST(self):
-        if self.path not in ("/v1/composition", "/v1/filters"):
+        if self.path not in ("/v1/composition", "/v1/composition/select", "/v1/filters"):
             self.reply(404, {"error": "unknown route"})
             return
         try:

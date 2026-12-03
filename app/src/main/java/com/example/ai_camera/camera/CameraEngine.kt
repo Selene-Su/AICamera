@@ -540,6 +540,8 @@ class CameraEngine(
                 mirrorSelfie = mirrorSelfie,
                 photoSizes = sizes,
                 photoSize = photoSize,
+                captureViewportShortSide = imageCapture?.resolutionInfo?.cropRect?.let { minOf(it.width(), it.height()) }
+                    ?.takeIf { it > 0 },
                 photoFormat = photoFormat,
                 macroSupported = !frontFacing && afModes?.contains(CaptureRequest.CONTROL_AF_MODE_MACRO) == true,
                 watermarkEnabled = watermark,

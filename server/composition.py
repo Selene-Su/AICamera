@@ -94,6 +94,7 @@ PLANNING_PROMPT = """你为相机用户规划取景。干净全图用于观察�
 如果无法确认框内内容，subject_context.scope 返回 uncertain。不要猜精确的机位移动距离。
 只返回一个 JSON 对象，包含 decision（keep/refine/need_reframe）、scene（原图整体描述）、subject_kind（person/object/scene）、
 head_box（人物完整可见头部，否则 null）和 subject_context。
+所有面向用户的文字用简短中文。scene、description、intent、reason 和每项 expression 均使用一句话，最多 60 字。
 subject_context 包含 description（可见的框内主体）、scope（whole/part/uncertain）、subject_box（识别到的主体框）、
 intent（若用户未写明则保守推断）、required_regions（需要保留的主体关键位置框）、expression（一两种构图表达）。
 proposals 为 0 至 3 项，每项有 crop_rect、shot_type（environmental_portrait/full_body/half_body/object/scene）和 required_regions。
@@ -116,7 +117,7 @@ def parse_assessment(value):
     try:
         object_value(value, "planning output")
         decision = choice(value.get("decision"), "decision", DECISIONS)
-        scene = string(value.get("scene"), "scene", 500)
+        scene = _model_text(value.get("scene"), "scene", 500)
         kind = choice(value.get("subject_kind"), "subject_kind", ("person", "object", "scene"))
         head = value.get("head_box")
         if head is not None:
@@ -137,6 +138,11 @@ def parse_assessment(value):
         raise ModelError(f"planning output: {exc}") from exc
 
 
+def _model_text(value, field, limit):
+    # Narrative verbosity must not discard otherwise valid geometry. Types and empty strings remain invalid.
+    return string(value.strip()[:limit] if isinstance(value, str) else value, field, limit)
+
+
 def _subject_context(ref, assessment, reply, audit):
     raw = reply.get("subject_context")
     if raw is None and not ref.explicit_context:
@@ -145,7 +151,7 @@ def _subject_context(ref, assessment, reply, audit):
                "subject_box": ref.subject}
     try:
         object_value(raw, "subject_context")
-        text = string(raw.get("description"), "subject_context.description", 240)
+        text = _model_text(raw.get("description"), "subject_context.description", 240)
         scope = choice(raw.get("scope"), "subject_context.scope", SELECTION_SCOPES)
         observed_value = raw.get("subject_box")
         if scope == "uncertain" and observed_value is None:
@@ -154,11 +160,11 @@ def _subject_context(ref, assessment, reply, audit):
             observed = rectangle(observed_value, "subject_context.subject_box")
         model_intent = raw.get("intent")
         if model_intent is not None:
-            model_intent = string(model_intent, "subject_context.intent", 240)
+            model_intent = _model_text(model_intent, "subject_context.intent", 240)
         expression = raw.get("expression", [])
         if isinstance(expression, str):
             expression = [expression]
-        expression = [string(item, "subject_context.expression", 160)
+        expression = [_model_text(item, "subject_context.expression", 160)
                       for item in array(expression, "subject_context.expression", 0, 3)]
         model_regions = rectangles(raw.get("required_regions", []), "subject_context.required_regions")
     except Invalid as exc:
@@ -426,7 +432,7 @@ def _comparison_choice(result, candidates):
     try:
         object_value(result, "comparison output")
         decision = choice(result.get("decision"), "decision", DECISIONS)
-        reason = string(result.get("reason"), "reason")
+        reason = _model_text(result.get("reason"), "reason", 240)
         if "candidate_id" not in result:
             raise Invalid("missing candidate_id")
         selected = result["candidate_id"]
@@ -476,6 +482,17 @@ def plan(body, call, ref=None, *, geometry_enabled=False):
                        [_original()], assessment=assessment, audit=audit)
     candidates = make_candidates(ref, assessment, audit, geometry_enabled=geometry_enabled)
     first_drafts = filter_proposals(raw.get("filter_proposals"), ref.capabilities)
+    if body.get("selection_strategy") == "joint":
+        from .joint import prepare
+        short_side = body.get("capture_short_side", min(ref.image.size))
+        if type(short_side) is not int or not 1 <= short_side <= 32768:
+            raise Invalid("invalid capture_short_side")
+        if not ref.capabilities or not ref.capabilities.get("recipe_version"):
+            raise Invalid("joint selection requires versioned rendering")
+        import base64
+        draft = prepare(ref, candidates, context, first_drafts, short_side / max(1, ref.zoom))
+        draft["source_sha256"] = hashlib.sha256(base64.b64decode(body["image_jpeg"])).hexdigest()
+        return draft
     if len(candidates) == 1:
         limited = ref.zoom_range[1] <= ref.zoom * (1 + 1e-6)
         code = "DEVICE_LIMITED" if limited else "NO_BETTER_FEASIBLE_CROP"

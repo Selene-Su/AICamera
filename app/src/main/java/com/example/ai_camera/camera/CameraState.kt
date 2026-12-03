@@ -40,4 +40,5 @@ data class CameraState(
     val analysisAvailable: Boolean = true,
     val canRetrySave: Boolean = false,
     val activePhysicalCamera: String? = null,
+    val captureViewportShortSide: Int? = null,
 )

@@ -10,7 +10,7 @@ export interface PhotoRequest {
         height: number;
         orientation: 'upright';
         colorSpace: 'sRGB';
-        zoomRatio: 1;
+        zoomRatio: number;
     } & ZoomCapabilities;
     subject: {
         trackId: string;
@@ -28,9 +28,9 @@ export interface RecommendedLook {
 }
 export interface RecommendedComposition {
     id: string;
-    /** Zoom command relative to the unchanged 1× source camera. */
+    /** Absolute zoom command for the camera that supplied the reference frame. */
     zoomRatio: number;
-    /** Predicted centered field of view for previewing on the original 1× frame. */
+    /** Predicted field of view in normalized coordinates of the original reference frame. */
     crop: NormalizedRect;
     /** Same-frame composition score of the ungraded zoom preview, 0–100. */
     compositionScore: number | null;

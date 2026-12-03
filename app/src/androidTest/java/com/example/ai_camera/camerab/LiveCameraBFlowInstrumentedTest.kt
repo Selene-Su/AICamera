@@ -49,7 +49,8 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
     private fun runRearCamera(cloud: Boolean, earlyShutter: Boolean = false) {
         if (cloud) assertTrue("Cloud backend URL missing from build", BuildConfig.CLOUD_CAMERA_URL.isNotBlank())
         val args = (instrumentation as CompatibilityTestRunner).replayArguments
-        val requireReady = args.getString("requireReady") == "true"
+        val autoLookOnly = args.getString("autoLookOnly") == "true"
+        val requireReady = autoLookOnly || args.getString("requireReady") == "true"
         val context = instrumentation.targetContext
         val modeName = if (earlyShutter) "cloud-early" else if (cloud) "cloud" else "device"
         val captureUi = args.getString("captureUi") == "true"
@@ -74,7 +75,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
         val baseline = photos(context).keys
         val states = JSONArray()
         val report = JSONObject().put("device", Build.MODEL).put("sample", "live rear camera")
-            .put("requestedMode", if (cloud) "cloud" else "device").put("earlyShutter", earlyShutter)
+            .put("requestedMode", if (cloud) "cloud" else "device").put("earlyShutter", earlyShutter).put("autoLookOnly", autoLookOnly)
             .put("sourceSnapshot", BuildConfig.SOURCE_SNAPSHOT_SHA256)
             .put("reviewOpened", false).put("zoomApplied", false).put("sdkReview", false)
             .put("copySaved", false).put("selectionConfirmed", false).put("guidance", states)
@@ -177,7 +178,8 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val cards = tray?.let { (0 until it.childCount).map(it::getChildAt).filter { card ->
                         card.isShown && card.isClickable && !card.contentDescription.isNullOrBlank()
                     } }.orEmpty()
-                    val candidate = cards.firstOrNull { it !== original } ?: original
+                    val candidate = if (autoLookOnly) tray?.selectedCard()?.takeIf { it !== original }
+                        else cards.firstOrNull { it !== original } ?: original
                     val available = original != null && candidate != null && phase == "ALIGNED" &&
                         tracking == "TRACKING" && touchable(original) && touchable(candidate)
                     val availability = when {
@@ -200,7 +202,12 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                             activity.getString(it.titleResource()) == label.substringBefore('，')
                         }
                         if (!report.has("firstSelectableAtMs")) report.put("firstSelectableAtMs", now - started)
-                        if ((livePreset != preset || tray.selectedCard() !== candidate) && now - lastCardTap > 500L) {
+                        if (autoLookOnly) {
+                            assertTrue("Banner must identify the applied look", text.contains("已应用") && text.contains(label.substringBefore('，')))
+                            livePreset = preset
+                            report.put("liveCard", label).put("liveStatus", text)
+                                .put("previewLayerType", screen.preview.layerType)
+                        } else if ((livePreset != preset || tray.selectedCard() !== candidate) && now - lastCardTap > 500L) {
                             if (tapControl(activity, candidate)) {
                                 if (!report.has("firstUsableCardTapAtMs")) report.put("firstUsableCardTapAtMs", now - started)
                                 lastCardTap = now
@@ -328,6 +335,13 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     .put("captureColorMatrix", matrix).put("captureRecipeVerified", true)
                 assertEquals(ui { model.captureKey }, ui { model.selected })
                 val frozen = checkNotNull(JSONObject(checkNotNull(shot.intent.getStringExtra("capture_recipe"))).canonicalRecipe())
+                report.put("captureRecipe", JSONObject(shot.intent.getStringExtra("capture_recipe")!!))
+                if (autoLookOnly) {
+                    assertEquals("Automatic capture must use the first recommendation", 0, index)
+                    assertFalse("Automatic capture unexpectedly acquired a user lock", shot.intent.getBooleanExtra("capture_filter_locked", true))
+                    assertFalse(report.has("firstUsableCardTapAtMs"))
+                    assertFalse(frozen.isNoOp)
+                }
                 assertEquals(selected, frozen.presetId.name)
                 assertEquals(captureStrength, frozen.intensity, 0f)
                 if (selected != FilterPresetId.NATURAL.name) {
@@ -339,6 +353,11 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val size = context.contentResolver.openFileDescriptor(styled, "r")?.use { it.statSize } ?: -1L
                     assertTrue("Empty styled capture", size > 0)
                     report.put("styledCaptureBytes", size)
+                    if (autoLookOnly) {
+                        val delta = savedColourDifference(context, checkNotNull(shot.intent.data), styled)
+                        report.put("savedMeanChannelDifference", delta)
+                        assertTrue("Styled pixels visually indistinguishable from original: $delta", delta >= 1.0)
+                    }
                 }
             } else if (earlyShutter) {
                 assertTrue("Original missing after early shot", ui { FilterPresetId.NATURAL.name in model.candidates })
@@ -388,6 +407,28 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
             instrumentation.removeMonitor(reviewMonitor)
             ui { review?.finish(); camera?.finish() }
         }
+    }
+
+    private fun savedColourDifference(context: Context, original: android.net.Uri, styled: android.net.Uri): Double {
+        fun decode(uri: android.net.Uri) = checkNotNull(com.example.ai_camera.review.loadShotThumbnail(context, uri, 96, srgb = true))
+        val before = decode(original)
+        try {
+            val after = decode(styled)
+            try {
+                assertEquals(before.width, after.width)
+                assertEquals(before.height, after.height)
+                // Exclude the border and watermark when comparing the two exports of this same exposure.
+                val xs = before.width / 10 until before.width - before.width / 10
+                val ys = before.height / 10 until before.height - before.height / 10
+                var sum = 0L
+                for (y in ys) for (x in xs) {
+                    val a = before.getPixel(x, y)
+                    val b = after.getPixel(x, y)
+                    for (shift in 0..16 step 8) sum += kotlin.math.abs((a ushr shift and 255) - (b ushr shift and 255))
+                }
+                return sum / (3.0 * xs.count() * ys.count())
+            } finally { after.recycle() }
+        } finally { before.recycle() }
     }
 
     private fun touchable(view: View): Boolean = view.isAttachedToWindow && view.isShown && view.isClickable &&

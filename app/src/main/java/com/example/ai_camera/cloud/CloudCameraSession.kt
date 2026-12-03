@@ -13,7 +13,6 @@ import com.example.ai_camera.filter.recommendation.SceneFeatures
 import com.example.ai_camera.filter.render.CloudFilterTrials
 import com.example.ai_camera.guidance.*
 import com.example.ai_camera.tracking.TrackedAnchor
-import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -33,6 +32,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newCachedThreadPool()
     private val appContext = context.applicationContext
+    private val joint = CloudBackendSettings.jointEnabled(context)
     private val samplePending = AtomicBoolean()
     private val instance = UUID.randomUUID().toString()
     private data class Reference(val frame: DetectionFrame, val track: Long, val anchor: TrackedAnchor,
@@ -92,7 +92,9 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         }
     }
 
-    val wantsSample get() = stage == Stage.LOCKING || stage == Stage.EXPOSURE
+    @Volatile private var nextViewCheckMs = 0L
+    val wantsSample get() = stage == Stage.LOCKING || stage == Stage.EXPOSURE ||
+        (stage == Stage.READY && SystemClock.uptimeMillis() >= nextViewCheckMs)
     val expectsZoom get() = stage == Stage.ZOOM
     val applyingZoomSessionId get() = reference?.frame?.cameraSessionId.takeIf { stage == Stage.APPLYING }
 
@@ -123,7 +125,8 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
                     transferred = true
                     launch(image, ref, filterRequest = false, run = { api ->
                         api.plan(binding, image, box, anchor.point, anchor.zoomRatio, ref.min, ref.max, label, flip,
-                            identity, origin, state.isFrontFacing && state.mirrorSelfie)
+                            identity, origin, state.isFrontFacing && state.mirrorSelfie, appContext.takeIf { joint }, look,
+                            state.captureViewportShortSide ?: minOf(image.width, image.height))
                     }) { result ->
                         answer = result
                         val rect = result.crop
@@ -143,6 +146,16 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
                                 stage = Stage.ALIGNING
                             }
                         }
+                    }
+                } else if (stage == Stage.READY) {
+                    nextViewCheckMs = SystemClock.uptimeMillis() + 1_500L
+                    if (scene.deviceStable && comparison?.signature?.matches(ViewSignature(image, scene.meanLuma, look, flip)) == false) {
+                        // A subject can stay in place while the light changes. Confirm again on a newer frame.
+                        hideLooks()
+                        lastLuma = scene.meanLuma
+                        exposureAfter = frame.timestampMs
+                        stage = Stage.EXPOSURE
+                        refresh()
                     }
                 } else if (stage == Stage.EXPOSURE && frame.timestampMs > exposureAfter) {
                     val ref = reference ?: return@post
@@ -227,7 +240,8 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
             }
         }
         requestDeadline = deadline
-        main.postDelayed(deadline, if (filterRequest) CloudCameraApi.FILTER_TIMEOUT_MS else CloudCameraApi.PLAN_TIMEOUT_MS)
+        main.postDelayed(deadline, if (filterRequest) CloudCameraApi.FILTER_TIMEOUT_MS else
+            CloudCameraApi.PLAN_TIMEOUT_MS + if (joint) CloudCameraApi.FILTER_TIMEOUT_MS else 0L)
         executor.execute {
             val start = SystemClock.elapsedRealtime()
             val result = try { runCatching { run(api) } } finally { image.recycle() }
@@ -244,7 +258,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
                     // Zoom uses the same session and selection, even after fresh tracker observations.
                     result.mapCatching(accept).onFailure { error ->
                         failRequest(filterRequest, error)
-                        Log.w("CloudCamera", "request failed after ${SystemClock.elapsedRealtime() - start} ms: ${error.javaClass.simpleName} ${error.message?.take(100)}")
+                        Log.w("CloudCamera", "request failed after ${SystemClock.elapsedRealtime() - start} ms: ${error.javaClass.simpleName}, HTTP ${(error as? CloudHttpException)?.status}")
                     }
                     refresh()
                 }
@@ -259,13 +273,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         comparison = null
         stage = if (filterFailure) Stage.FILTER_ERROR else Stage.PLAN_ERROR
         val operation = if (filterFailure) "滤镜比较" else "云端构图"
-        reason = when {
-            status == 409 -> "构图方案已失效，需重新规划"
-            status == 429 -> "云端请求较多，请稍后重试"
-            error is SocketTimeoutException -> "${operation}超时，可直接拍摄"
-            error is IOException -> "暂时无法完成${operation}"
-            else -> "云端结果无法应用"
-        }
+        reason = CloudBackendSettings.failureMessage(error, baseUrl, operation)
     }
 
     fun observe(anchor: TrackedAnchor?, timestamp: Long) {
@@ -322,6 +330,9 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
             lastLuma = null
             return show(GuideVisualPhase.SETTLING, "正在调整倍率", uncertain = true)
         }
+        if (stage == Stage.PLAN_ERROR || stage == Stage.ZOOM_ERROR || stage == Stage.FILTER_ERROR) {
+            return show(GuideVisualPhase.PAUSED, reason, "点按重试，或直接拍摄")
+        }
         val reliable = subject.trackingStatus == TrackingStatus.TRACKING && subject.identityUncertainty == null &&
             subject.hasRecentObservation(now)
         // Rendering and VLM comparison can outlast a few LK updates. Hide guidance during
@@ -344,8 +355,6 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
             Stage.LOCKING -> return show(GuideVisualPhase.ANALYZING, "请稳住相机，准备参考帧")
             Stage.PLANNING -> return show(GuideVisualPhase.ANALYZING, "正在比较云端取景方案，可直接拍摄")
             Stage.REFRAME -> return show(GuideVisualPhase.PAUSED, reason.ifBlank { "请重新取景" }, "调整取景后点重新分析")
-            Stage.PLAN_ERROR, Stage.ZOOM_ERROR, Stage.FILTER_ERROR ->
-                return show(GuideVisualPhase.PAUSED, reason, "点按重试，或直接拍摄")
             else -> Unit
         }
 
@@ -404,6 +413,11 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
     }
 
     fun onLookChanged() {
+        if (joint && stage == Stage.PLANNING) {
+            reset()
+            refresh()
+            return
+        }
         if (comparison != null || stage == Stage.EXPOSURE) {
             revision++
             abandonLooks()

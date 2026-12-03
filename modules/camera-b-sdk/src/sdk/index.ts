@@ -23,13 +23,13 @@ export interface AnalyzePhotoOptions {
   signal?: AbortSignal
 }
 
-/** Analyze one upright 1× frame and return the serializable 3.0 command and look groups. */
+/** Analyze one upright reference frame and return the serializable 3.0 command and look groups. */
 export async function analyzePhoto(pixels:PhotoPixels, request:PhotoRequest,
   options:AnalyzePhotoOptions={}):Promise<BPhotoResponse> {
   const frame={frameId:request?.frameId,width:pixels?.width,height:pixels?.height}
   if (!validPhotoRequest(frame,request) || frame.width*frame.height>MAX_IMAGE_PIXELS
     || (!isCanvas(pixels) && !validRgba(pixels))) {
-    return analysisFailure(request,'invalid_input','请提供与 3.0 元数据尺寸一致的转正 1× 画面、有效主体框与 sRGB RGBA 像素。')
+    return analysisFailure(request,'invalid_input','请提供与 3.0 元数据尺寸一致的转正参考画面、有效主体框与 sRGB RGBA 像素。')
   }
   const metadata:PhotoRequest={...request,
     image:{...request.image,supportedZoomRatios:request.image.supportedZoomRatios?.slice()},

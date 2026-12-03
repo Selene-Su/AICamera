@@ -222,6 +222,16 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(plan["reason_code"], "UPSTREAM_RATE_LIMITED")
         self.assertEqual(plan["metrics"]["calls"], 1)
 
+    def test_provider_auth_failure_reaches_phone_without_copying_provider_message(self):
+        with patch.dict(os.environ, {"DASHSCOPE_API_KEY": "test-only"}):
+            client = QwenClient()
+        denied = HTTPError(client.url, 403, "forbidden", {}, io.BytesIO(b'{"error":{"message":"private"}}'))
+        with patch("urllib.request.urlopen", side_effect=denied):
+            plan = Service(client).run("/v1/composition", request())
+        self.assertEqual(plan["reason_code"], "UPSTREAM_UNAVAILABLE")
+        self.assertIn("权限", plan["reason"])
+        self.assertNotIn("private", plan["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,7 +37,7 @@ class CameraBGuidanceInstrumentedTest : InstrumentationTestCase() {
         }
         val frame = DetectionFrame(emptyList(), SystemClock.uptimeMillis(), frameId = 81L,
             requestEpoch = 1L, cameraSessionId = 2, sensorTimestampNs = 81_000_000L, selectionId = selection)
-        val done = CountDownLatch(1)
+        val done = CountDownLatch(2)
         val guidance = CameraBGuidance(context, { request, track ->
             request == frame && track == trackId
         }, { done.countDown() })

@@ -56,8 +56,8 @@ android {
         applicationId = "com.example.ai_camera"
         minSdk = 24
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.8.0"
+        versionCode = 19
+        versionName = "0.8.1"
         testInstrumentationRunner = "com.example.ai_camera.ai.runtime.CompatibilityTestRunner"
         buildConfigField("String", "CLOUD_CAMERA_URL", "\"${cloudCameraUrl.orEmpty()}\"")
         buildConfigField("String", "SOURCE_SNAPSHOT_SHA256", "\"$diagnosticSourceSha256\"")

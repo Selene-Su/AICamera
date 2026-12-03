@@ -14,8 +14,8 @@ function measured(value: number | undefined, min: number, max: number): number |
 
 /** Keep the original camera setting available alongside up to two distinct scored alternatives. */
 export function selectZoomSettings(candidates: readonly ZoomCandidate[]): FinishCrop[] {
-  const baseline = candidates.find(c => c.zoomRatio === 1)
-  if (!baseline) throw new Error('倍率候选缺少 1× 原始视野。')
+  const baseline = candidates.find(c => c.crop.width === 1)
+  if (!baseline) throw new Error('倍率候选缺少 参考帧的原始视野。')
   const ranked = [...candidates].sort((a,b)=>b.score-a.score)
   const selected = [baseline]
   for (const candidate of ranked) {

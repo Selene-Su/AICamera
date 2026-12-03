@@ -31,6 +31,14 @@ def identified(box=None):
 
 
 class CompositionDeliveryTests(unittest.TestCase):
+    def test_long_subject_description_does_not_discard_valid_geometry(self):
+        proposed = identified()
+        description = "The warm object occupies the upper left and has a textured surface. " * 8
+        proposed["subject_context"]["description"] = description
+        result = plan(selected_region(), lambda stage, *_: proposed if stage == "composition_propose" else decision())
+        self.assertEqual(result["reason_code"], "CANDIDATE_SELECTED")
+        self.assertEqual(result["subject_context"]["description"], description[:240].strip())
+
     def test_region_locator_and_candidate_relative_subject_geometry(self):
         body = selected_region() | {"intent": "保留背景轮廓"}
 

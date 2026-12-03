@@ -21,12 +21,13 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
 
-/** One frozen upright sRGB 1× frame per invocation. The WebView and its ONNX sessions are lazy. */
+/** One frozen upright sRGB reference frame per invocation. The WebView and its ONNX sessions are lazy. */
 class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) : AutoCloseable {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private data class Job(
-        val id: Long, val argb: IntArray, val request: JSONObject, val deliver: (JSONObject?) -> Unit
+        val id: Long, val argb: IntArray, val request: JSONObject,
+        val selectLookComposition: ((JSONObject) -> String?)?, val deliver: (JSONObject?) -> Unit
     )
     @Volatile private var active: Job? = null
     @Volatile private var closed = false
@@ -40,8 +41,12 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
 
     /** Copies the borrowed bitmap before returning. A false return produces no callback. */
     @Synchronized fun submit(bitmap: Bitmap, frameId: Long, timestampMs: Long, trackId: String, label: String,
-                             box: NormalizedBox, maxZoom: Float, enableGuidance: Boolean = true, onResult: (JSONObject?) -> Unit): Boolean {
-        if (closed || active != null || bitmap.isRecycled || maxZoom < 1f || !maxZoom.isFinite() ||
+                             box: NormalizedBox, maxZoom: Float, enableGuidance: Boolean = true,
+                             referenceZoom: Float = 1f, sourceShortSide: Int = minOf(bitmap.width, bitmap.height),
+                             selectLookComposition: ((JSONObject) -> String?)? = null,
+                             onResult: (JSONObject?) -> Unit): Boolean {
+        if (closed || active != null || bitmap.isRecycled || !maxZoom.isFinite() || !referenceZoom.isFinite() ||
+            referenceZoom <= 0f || referenceZoom > maxZoom || sourceShortSide <= 0 ||
             trackId.isBlank() || timestampMs < 0 || box.left !in 0f..1f || box.top !in 0f..1f ||
             box.right !in 0f..1f || box.bottom !in 0f..1f || box.width <= 0f || box.height <= 0f) return false
         val width = bitmap.width
@@ -56,8 +61,10 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
             return false
         }
         val image = JSONObject().put("width", width).put("height", height).put("orientation", "upright")
-            .put("colorSpace", "sRGB").put("zoomRatio", 1).put("maxZoomRatio", maxZoom.toDouble())
-            .put("supportedZoomRatios", JSONArray(listOf(1.0, 1.25, 1.5, 2.0, 3.0).filter { it <= maxZoom }))
+            .put("colorSpace", "sRGB").put("zoomRatio", referenceZoom.toDouble()).put("maxZoomRatio", maxZoom.toDouble())
+            .put("sourceShortSide", sourceShortSide)
+        if (enableGuidance) image.put("continuousZoom", true)
+        else image.put("supportedZoomRatios", JSONArray(listOf(1.0, 1.25, 1.5, 2.0, 3.0).filter { it <= maxZoom }))
         // Subtract in Double so a right or bottom edge of exactly 1 remains representable in JSON.
         val bbox = JSONObject().put("x", box.left.toDouble()).put("y", box.top.toDouble())
             .put("width", box.right.toDouble() - box.left).put("height", box.bottom.toDouble() - box.top)
@@ -69,7 +76,7 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
         val subject = JSONObject().put("trackId", trackId).put("label", subjectLabel).put("bbox", bbox)
         val req = JSONObject().put("schemaVersion", "3.0").put("frameId", frameId.toString())
             .put("enableGuidance", enableGuidance).put("timestampMs", timestampMs).put("image", image).put("subject", subject)
-        val job = Job(++serial, pixels, req, onResult)
+        val job = Job(++serial, pixels, req, selectLookComposition, onResult)
         active = job
         main.post {
             if (active === job) {
@@ -155,6 +162,13 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
                     }
                     val job = active ?: return
                     if (reply.optLong("id") != job.id) return
+                    val framing = reply.optJSONObject("framing")
+                    if (framing != null) {
+                        val selected = job.selectLookComposition?.invoke(framing)
+                        if (active === job) port.postMessage(WebMessage(JSONObject().put("id", job.id)
+                            .put("lookCompositionId", selected ?: JSONObject.NULL).toString()))
+                        return
+                    }
                     val result = reply.optJSONObject("result")
                     if (result == null) Log.w(TAG, "Analysis failed: " + reply.optString("error"))
                     finish(job, result)
@@ -170,7 +184,10 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
         val job = active ?: return
         if (!ready || closed || sentId == job.id) return
         val payload = JSONObject().put("id", job.id).put("request", job.request)
-        if (!legacyLooks) payload.put("variants", CameraBTrialBatch.manifest())
+        if (!legacyLooks) {
+            payload.put("variants", CameraBTrialBatch.manifest())
+            payload.put("selectLookComposition", job.selectLookComposition != null)
+        }
         channel?.postMessage(WebMessage(payload.toString()))
         sentId = job.id
     }

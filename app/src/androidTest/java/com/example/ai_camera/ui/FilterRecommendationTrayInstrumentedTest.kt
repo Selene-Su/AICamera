@@ -9,6 +9,10 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import com.example.ai_camera.camera.PhotoLook
+import com.example.ai_camera.camera.toShotRecipe
+import com.example.ai_camera.filter.LookCatalog
+import com.example.ai_camera.filter.recommendation.AlignedLookTrials
 import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterController
 import com.example.ai_camera.filter.FilterPresetId
@@ -19,6 +23,30 @@ import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class FilterRecommendationTrayInstrumentedTest : InstrumentationTestCase() {
+    fun testAlignedViewUsesTheWinningTrialAndSuppressesVisuallyIdenticalCandidates() {
+        val mono = LookCatalog.recipe(FilterPresetId.MONO, .8f)
+        val original = LookCatalog.recipe(FilterPresetId.NATURAL)
+        val recipes = listOf(original, mono, LookCatalog.recipe(FilterPresetId.CLEAR, .01f))
+        val group = org.json.JSONObject().put("recommendedLookId", "mono_classic").put("looks",
+            org.json.JSONArray(recipes.map {
+                org.json.JSONObject().put("lookId", LookCatalog.definition(it.presetId).lookId).put("recipe", it.toShotRecipe())
+            }))
+        val ranked = AlignedLookTrials.fromComposition(group)
+        assertEquals(mono.presetId, ranked.first().presetId)
+        val frame = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        try {
+            frame.eraseColor(Color.rgb(52, 140, 210))
+            val checked = AlignedLookTrials.compare(frame, PhotoLook(), ranked, 100L)
+            assertEquals(listOf(FilterPresetId.MONO, FilterPresetId.NATURAL), checked.map { it.presetId })
+            val controller = FilterController { 120L }
+            controller.publishAlignedLooks(checked)
+            assertEquals(mono, controller.freezeForCapture())
+            frame.eraseColor(Color.rgb(127, 127, 127))
+            val identical = AlignedLookTrials.compare(frame, PhotoLook(), ranked, 121L)
+            assertEquals(listOf(FilterPresetId.NATURAL), identical.map { it.presetId })
+        } finally { frame.recycle() }
+    }
+
     fun testThreeCandidatesShareCurrentCropAndOwnTheirPixels() {
         val context = instrumentation.targetContext
         lateinit var tray: FilterRecommendationTray

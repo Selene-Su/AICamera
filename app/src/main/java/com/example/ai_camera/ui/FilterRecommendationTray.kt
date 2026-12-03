@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.ai_camera.R
+import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
@@ -72,6 +73,11 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
             addView(card, params)
         }
         update(state, false)
+    }
+
+    fun setPhotoLook(look: PhotoLook) {
+        val finishing = if (look.isOriginal) null else look.colorFilter()
+        cards.forEach { it.image.colorFilter = finishing }
     }
 
     fun setSelectionEnabled(value: Boolean) {
@@ -148,7 +154,11 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                 card.imageSlot.foreground = if (selected) GradientDrawable().apply {
                     setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(2), Color.WHITE)
                 } else null
-                if (live) card.bindLiveLook(id, selected)
+                if (live) {
+                    card.bindLiveLook(id, selected)
+                    if (state.userLocked && !selected && recommendations.firstOrNull()?.presetId == id)
+                        card.title.text = "$title · 荐"
+                }
             }
         }
         if (oldRecipes != recipes()) {
@@ -288,7 +298,8 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
             val foreground = if (selected) accent else Color.WHITE
             title.setTextColor(foreground)
             original.setTextColor(foreground)
-            original.visibility = if (natural) VISIBLE else GONE
+            original.text = if (selected) "✓" else "⊘"
+            original.visibility = if (natural || selected) VISIBLE else GONE
             imageSlot.visibility = if (natural) GONE else VISIBLE
             ribbon.visibility = GONE
             val note = when (id) {
@@ -317,6 +328,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                 setColor(Color.TRANSPARENT)
                 setStroke(dp(1), 0x66ffffff)
             }
+            title.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
             contentDescription = if (natural) "原图" else "${title.text}，$note"
         }
         init {

@@ -1,6 +1,6 @@
 # B 模块接入指南 · SDK 3.1.0
 
-B 用 `analyzePhoto` 分析一次 1× 原图，返回可执行的倍率及各档的配方。用户选定倍率和滤镜后，A 用 `renderLook` 从未调色像素生成预览或待保存画面。SDK 包版本为 3.1.0，推荐请求与响应的 `schemaVersion` 仍为 `'3.0'`。模块在支持 ES modules、Canvas 2D、WebAssembly SIMD 与 Web Crypto 的浏览器或 Android WebView 中运行。
+B 用 `analyzePhoto` 分析一张相机参考帧，返回可执行的倍率及各档的配方。用户选定倍率和滤镜后，A 用 `renderLook` 从未调色像素生成预览或待保存画面。SDK 包版本为 3.1.0，推荐请求与响应的 `schemaVersion` 仍为 `'3.0'`。模块在支持 ES modules、Canvas 2D、WebAssembly SIMD 与 Web Crypto 的浏览器或 Android WebView 中运行。
 
 ## 最小调用
 
@@ -9,7 +9,7 @@ B 用 `analyzePhoto` 分析一次 1× 原图，返回可执行的倍率及各档
 ```js
 import { analyzePhoto } from '/camera-b/dist/index.js'
 
-// frame 来自 A，包含一次采样的原始 1× 像素和同帧元数据。
+// frame 来自 A，包含一次采样的当前倍率下的原始像素和同帧元数据。
 export async function recommend(frame, subject, supportedZoomRatios) {
   const pixels = { width: frame.width, height: frame.height, data: frame.rgba }
   const request = {
@@ -18,7 +18,7 @@ export async function recommend(frame, subject, supportedZoomRatios) {
     timestampMs: frame.timestampMs,
     image: {
       width: pixels.width, height: pixels.height,
-      orientation: 'upright', colorSpace: 'sRGB', zoomRatio: 1,
+      orientation: 'upright', colorSpace: 'sRGB', zoomRatio: frame.zoomRatio,
       supportedZoomRatios
     },
     subject // 例 { trackId: 'p7', label: 'person', bbox: { x: .42, y: .30, width: .16, height: .40 } }
@@ -31,9 +31,9 @@ export async function recommend(frame, subject, supportedZoomRatios) {
 | --- | --- |
 | 图像 | 可传 `ImageData`、`HTMLCanvasElement` 或 `{width,height,data}`。原始缓冲用 `Uint8Array` / `Uint8ClampedArray`，每个像素依次为 RGBA 四字节，按行连续，无额外行填充。A 先转正并转换成 sRGB。 |
 | 主体 | 传同帧的 `trackId`、`label` 和归一化 `bbox`。坐标原点在转正画面左上方。 |
-| 设备 | 可给 `image.supportedZoomRatios` 指定离散倍率，`image.maxZoomRatio` 指定上限。缺省候选为 1、1.25、1.5、2、3 倍。 |
+| 设备 | 相机连续变焦可传 `image.continuousZoom: true` 和 `image.maxZoomRatio`。仅支持离散档位时传 `image.supportedZoomRatios`。 |
 
-传入像素的宽高必须与请求完全一致，面积上限为 1 亿像素。调用时先固定当前像素、帧号、主体和倍率条件，之后 A 可以复用相机输入缓冲区。评分使用最长边至多 1600 像素的内部预览，倍率的像素门槛按所传源图尺寸判断。若 A 使用较小分析帧，应保留原始 1× 的完整视野并重新换算宽高；过小的分析帧会限制可推荐的倍率。
+传入像素的宽高必须与请求完全一致，面积上限为 1 亿像素。调用时先固定当前像素、帧号、主体和倍率条件，之后 A 可以复用相机输入缓冲区。评分使用最长边至多 1600 像素的内部预览，较小分析帧需覆盖完整参考视野。`image.sourceShortSide` 指定该视野降采样前的有效短边，用于检查裁后 480 像素下限。省略时使用传入像素的短边。
 
 ## 读取结果
 
@@ -46,15 +46,15 @@ if (response.status === 'ok' && response.sourceFrameId === frame.id) {
   const look = choice.looks.find(item => item.lookId === choice.recommendedLookId)
   // 给 A 的相机控制层：choice.zoomRatio
   // 给 A 的调色层：look.config
-  // 如需在 1× 原图上复现预览：choice.crop
+  // 如需在参考帧上复现预览：choice.crop
 }
 ```
 
-`compositionScore` 比较同一帧的原色倍率，范围 0–100；`lookScore` 评价已调色试片，范围 1–10，美学缺测为 `null`。中心固定时，较高倍率可能截断主体，此时单独返回 1× 是正常结果。真实相机已变焦时只需上色，再对画面应用 `crop` 将重复放大。每个失败结果使用 `status` 与 `reason` 描述原因。
+`compositionScore` 比较同一帧的原色倍率，范围 0–100；`lookScore` 评价已调色试片，范围 1–10，美学缺测为 `null`。中心固定时，较高倍率可能截断主体，此时单独保留参考倍率 是正常结果。真实相机已变焦时只需上色，再对画面应用 `crop` 将重复放大。每个失败结果使用 `status` 与 `reason` 描述原因。
 
 ## 渲染所选滤镜
 
-A 先准备好**当前倍率下未调色的像素**。静态照片按所选组的 `crop` 从 1× 原图裁一次。相机已经执行 `zoomRatio` 时，直接传这一倍率下的未调色帧。预览可用较小的图，保存时传当前视野的原尺寸照片；每次使用独立、可取得 2D 上下文的目标画布。渲染输入面积上限为 1 亿像素，设备内存和画布尺寸也可能限制可处理的分辨率。输出的像素宽高与此次传入的源图一致。
+A 先准备好**当前倍率下未调色的像素**。静态照片按所选组的 `crop` 从参考帧裁一次。相机已经执行 `zoomRatio` 时，直接传这一倍率下的未调色帧。预览可用较小的图，保存时传当前视野的原尺寸照片；每次使用独立、可取得 2D 上下文的目标画布。渲染输入面积上限为 1 亿像素，设备内存和画布尺寸也可能限制可处理的分辨率。输出的像素宽高与此次传入的源图一致。
 
 下面的函数直接使用 `group.looks` 中用户点选的 `look`。A 在换滤镜或换源图时重新绑定，保留完整配方，使外部滤镜的 `lookId` 和推荐浓度随同使用。
 

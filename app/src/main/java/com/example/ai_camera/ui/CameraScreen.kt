@@ -79,6 +79,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val applyGuidedZoom: (Float) -> Unit = presetZoom,
         val startDeviceAi: () -> Unit = toggleAi,
         val startCloudAi: () -> Unit = toggleAi,
+        val configureCloud: () -> Unit = {},
         val openRecent: () -> Unit = {},
         val recordVideo: () -> Unit = {},
     )
@@ -115,7 +116,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private var choosingAi = false
     private var captureMode = "拍照"
     val selectedCaptureMode: String get() = captureMode
-    private val guideLensAvailable get() = (captureMode == "拍照" || captureMode == "人像") && (deviceAiAvailable || cloudAiAvailable)
+    private val guideLensAvailable get() = (captureMode == "拍照" || captureMode == "人像")
     private var aiEnabled = false
     private var aiPaused = false
     private var poseEnabled = false
@@ -209,6 +210,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         addView(deviceMode, size(-2, 44))
         addView(View(context).apply { setBackgroundColor(0x40ffffff) }, size(1, 16))
         addView(cloudMode, size(-2, 44))
+        addView(iconButton(CameraIcon.SETTINGS, "云服务设置", actions.configureCloud), size(40, 44))
     }
     private val filterButton = iconButton(CameraIcon.FILTER, "滤镜") { toggle(Tool.FILMS) }
     private val exposureButton = iconButton(CameraIcon.EXPOSURE, "调整曝光") { toggle(Tool.EXPOSURE) }
@@ -620,7 +622,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     private fun startChoice(cloud: Boolean) {
-        if (!choosingAi || !(if (cloud) cloudAiAvailable else deviceAiAvailable)) return
+        if (!choosingAi || (!cloud && !deviceAiAvailable)) return
         choosingAi = false
         if (cloud) actions.startCloudAi() else actions.startDeviceAi()
         renderAiEntry()
@@ -639,11 +641,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val offset = dp(if (assisted) 8 else 60)
         if (params != null && params.bottomMargin != offset) { params.bottomMargin = offset; aiButton.layoutParams = params }
         enabled(deviceMode, deviceAiAvailable)
-        enabled(cloudMode, cloudAiAvailable)
         deviceMode.text = if (deviceAiAvailable) "端侧模式" else "仅后摄"
-        cloudMode.text = if (cloudAiAvailable) "云端模式" else "云端未配置"
+        cloudMode.text = if (cloudAiAvailable) "云端模式" else "配置云端"
         deviceMode.contentDescription = if (deviceAiAvailable) "端侧模式" else "端侧模式，当前镜头不可用"
-        cloudMode.contentDescription = if (cloudAiAvailable) "云端模式" else "云端模式，服务未配置"
+        cloudMode.contentDescription = if (cloudAiAvailable) "云端模式" else "配置云端模式"
     }
 
     private fun selectCaptureMode(mode: String) {
@@ -693,7 +694,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         if (!beautyRuler.isPressed) beautyRuler.progress = this.beauty
         if (changed) {
             renderPreviewLook()
-            comparison.setLook(PhotoLook(classic, this.beauty))
+            val look = PhotoLook(classic, this.beauty)
+            comparison.setLook(look)
+            liveFilmCards.setPhotoLook(look)
+            filterTray.setPhotoLook(look)
             if (displayedFilmPlan != null) displayLiveFilms(false, false, null)
         }
     }
@@ -791,12 +795,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         } else if (hasFilms) {
             val selected = filterState.recipe.presetId
             val best = filterState.recommendations.first().presetId
-            val title = context.getString((if (selected == FilterPresetId.NATURAL) best else selected).titleResource())
+            val title = context.getString(selected.titleResource())
+            val applied = (filterState.recipe.intensity * 100).roundToInt()
             val message = when {
-                selected != FilterPresetId.NATURAL -> "已对齐，使用「$title」拍摄"
-                firstReason == "cloud_original" -> "可保留原色，或手动选择滤镜"
-                best == FilterPresetId.NATURAL -> "已对齐，推荐保留原图"
-                else -> "已对齐，推荐「$title」滤镜"
+                selected != FilterPresetId.NATURAL -> "已应用「$title」 $applied%"
+                filterState.userLocked -> "已选择原图"
+                best == FilterPresetId.NATURAL -> "已对齐，保留原色"
+                else -> "当前为原图，可试「${context.getString(best.titleResource())}」"
             }
             if (status.text != message) status.text = message
             val detail = if (hasReviewLooks) "拍后可试选滤镜。" else ""

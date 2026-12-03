@@ -41,9 +41,9 @@ data class RecommendationWeights(
 )
 
 class RuleBasedFilterRecommender(private val weights: RecommendationWeights = RecommendationWeights()) {
-    fun recommend(features: SceneFeatures): List<FilterRecommendation> {
+    fun recommend(features: SceneFeatures, limit: Int = 3): List<FilterRecommendation> {
         val started = System.nanoTime()
-        val result = score(features)
+        val result = score(features).take(limit)
         FilterDiagnostics.event("filter_recommendation_generated", durationNs = System.nanoTime() - started)
         return result
     }
@@ -88,7 +88,7 @@ class RuleBasedFilterRecommender(private val weights: RecommendationWeights = Re
         return listOf(winner) + candidates.filter { it.presetId != winner.presetId }.map {
             if (it.presetId == FilterPresetId.MONO || it.presetId == FilterPresetId.SOFT_FILM)
                 it.copy(score = minOf(it.score, (winner.score - .001f).coerceAtLeast(0f))) else it
-        }.sortedWith(order).take(2)
+        }.sortedWith(order)
     }
 
     private fun ifLowLight(luma: Float) = if (luma < weights.lowLightThreshold) weights.lowLightWarmBonus else 0f

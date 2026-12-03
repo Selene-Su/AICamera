@@ -16,5 +16,5 @@ export interface AnalyzePhotoOptions {
     lutBaseUrl?: string | URL;
     signal?: AbortSignal;
 }
-/** Analyze one upright 1× frame and return the serializable 3.0 command and look groups. */
+/** Analyze one upright reference frame and return the serializable 3.0 command and look groups. */
 export declare function analyzePhoto(pixels: PhotoPixels, request: PhotoRequest, options?: AnalyzePhotoOptions): Promise<BPhotoResponse>;

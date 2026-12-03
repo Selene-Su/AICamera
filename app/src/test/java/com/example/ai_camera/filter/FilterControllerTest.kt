@@ -11,6 +11,39 @@ class FilterControllerTest {
         FilterRecommendation(FilterPresetId.NATURAL, .4f, .9f, "NATURAL_BASELINE", createdAtMs = now),
     )
 
+    @Test fun alignedTrialImmediatelyDrivesPreviewAndShutterUntilTheViewChanges() {
+        val controller = FilterController { now }
+        val trial = recommendations().first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(trial))
+        val frozen = controller.freezeForCapture()
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), frozen)
+        assertEquals(frozen, controller.currentState().recipe)
+        assertFalse(controller.currentState().userLocked)
+        now += 3000L
+        controller.publishAlignedLooks(listOf(trial.copy(presetId = FilterPresetId.MONO)))
+        assertEquals(frozen, controller.freezeForCapture())
+        controller.clearAlignedLooks()
+        assertTrue(controller.freezeForCapture().isNoOp)
+        assertTrue(controller.currentState().recommendations.isEmpty())
+        assertFalse(frozen.isNoOp)
+    }
+
+    @Test fun acceptedTrialNeverOverridesTappedOriginalOrManualStrength() {
+        val controller = FilterController { now }
+        val trial = recommendations().first().copy(strength = .70f)
+        controller.publishAlignedLooks(listOf(trial))
+        controller.selectPreset(FilterPresetId.NATURAL)
+        controller.publishAlignedLooks(listOf(trial))
+        assertTrue(controller.freezeForCapture().isNoOp)
+        assertTrue(controller.currentState().userLocked)
+        controller.selectPreset(FilterPresetId.CLEAR)
+        controller.setIntensity(.22f)
+        controller.clearAlignedLooks()
+        controller.publishAlignedLooks(listOf(trial.copy(strength = .94f)))
+        assertEquals(.22f, controller.freezeForCapture().intensity, 0f)
+        assertEquals(.94f, controller.currentState().recommendations.single().strength!!, 0f)
+    }
+
     @Test fun selectionAndShutterUseTheActualTrialStrength() {
         val controller = FilterController { now }
         val trial = recommendations().first().copy(strength = .65f)

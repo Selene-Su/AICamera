@@ -41,6 +41,39 @@ class CameraBEngineInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    fun testReducedReferenceAtIntermediateZoomAndEdgeKeep() {
+        val source = instrumentation.context.assets.open("runtime/camera_b_still_life.jpg").use {
+            checkNotNull(BitmapFactory.decodeStream(it))
+        }
+        val preview = Bitmap.createScaledBitmap(source,320,427,true)
+        val effectiveShortSide = (minOf(source.width,source.height) / 1.6f).toInt()
+        source.recycle()
+        try {
+            CameraBEngine(instrumentation.targetContext).use { engine ->
+                fun analyze(id: Long,box: NormalizedBox): JSONObject {
+                    val done = CountDownLatch(1)
+                    var result: JSONObject? = null
+                    assertTrue(engine.submit(preview,id,50,"still-life","object",box,4f,
+                        referenceZoom = 1.6f, sourceShortSide = effectiveShortSide) {
+                        result = it
+                        done.countDown()
+                    })
+                    assertTrue(done.await(75,TimeUnit.SECONDS))
+                    return checkNotNull(result).also { assertEquals("model",it.getString("framingStatus")) }
+                }
+                val groups = analyze(45,NormalizedBox(.39f,.42f,.65f,.60f)).getJSONArray("compositions")
+                val zooms = (0 until groups.length()).map { groups.getJSONObject(it).getDouble("zoomRatio") }
+                assertTrue(zooms.any { kotlin.math.abs(it-1.6) < .001 })
+                assertTrue("Expected an intermediate command within the 480-pixel budget: $zooms",
+                    zooms.any { it in 1.65..1.95 } && zooms.all { it <= 2.001 })
+                val edge = analyze(46,NormalizedBox(0f,.06f,.96f,.98f))
+                assertTrue(edge.isNull("guidance"))
+                assertEquals(1,edge.getJSONArray("compositions").length())
+                assertEquals(1.6,edge.getJSONArray("compositions").getJSONObject(0).getDouble("zoomRatio"),.001)
+            }
+        } finally { preview.recycle() }
+    }
+
     fun testOfflineWebViewModelsReturnZoomsAndGradedLooks() {
         val context = instrumentation.targetContext
         // Full-resolution terrace scene from the web prototype, with its original subject box.

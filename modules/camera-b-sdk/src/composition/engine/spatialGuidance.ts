@@ -1,27 +1,30 @@
-import { EPSILON, MIN_CROP_SHORT_SIDE, isNormalizedRect } from './algorithms/cropConstraint'
-import { DEFAULT_ZOOM_RATIOS } from './algorithms/zoomCandidates'
-import type { ZoomCandidate } from './algorithms/zoomCandidates'
+import { EPSILON } from './algorithms/cropConstraint'
+import { framingZooms, type ZoomCandidate } from './algorithms/zoomCandidates'
 import type { BRequest, SpatialGuidance } from '../../shared/types/api.types'
 import type { ZoomCapabilities } from '../../shared/types/composition.types'
 import type { NormalizedRect } from '../../shared/types/image.types'
 
-/** B v2's free-window track. The whole selected subject must fit, including a safety margin. */
+/** Place the subject within the destination photograph while keeping all visible edges and margins. */
 export function offsetWindows(request: BRequest, caps: ZoomCapabilities = {}): NormalizedRect[] {
   const box = request.subject.bbox
-  const shortSide = Math.min(request.image.width, request.image.height)
-  const supported = caps.supportedZoomRatios ?? DEFAULT_ZOOM_RATIOS
+  const cx = box.x + box.width/2, cy = box.y + box.height/2
   const windows: NormalizedRect[] = []
-  for (const zoom of [1.25, 1.5, 2]) {
-    if (!supported.includes(zoom) || zoom > (caps.maxZoomRatio ?? Infinity) ||
-      shortSide / zoom < MIN_CROP_SHORT_SIDE) continue
-    const size = 1 / zoom
-    for (const ax of [1/3, 2/3]) for (const ay of [1/3, 2/3]) {
-      const x = box.x + box.width/2 - ax*size
-      const y = box.y + box.height/2 - ay*size
-      const crop = {x, y, width: size, height: size}
-      const mx = Math.max(.04*size, .05*box.width), my = Math.max(.04*size, .05*box.height)
-      if (isNormalizedRect(crop) && x <= box.x - mx + EPSILON && y <= box.y - my + EPSILON &&
-          x + size >= box.x + box.width + mx - EPSILON && y + size >= box.y + box.height + my - EPSILON) windows.push(crop)
+  for (const zoom of framingZooms(request,caps)) {
+    if (zoom === request.image.zoomRatio) continue
+    const size = request.image.zoomRatio / zoom
+    const mx = Math.max(.04*size, .05*box.width), my = Math.max(.04*size, .05*box.height)
+    const left = Math.max(0,box.x + box.width + mx - size), right = Math.min(1-size,box.x-mx)
+    const top = Math.max(0,box.y + box.height + my - size), bottom = Math.min(1-size,box.y-my)
+    if (left > right + EPSILON || top > bottom + EPSILON) continue
+    const placements = [[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3]]
+    // Also keep the existing left/right and vertical relationship to the surroundings.
+    placements.push([cx,cy])
+    for (const [ax,ay] of placements) {
+      const x = Math.min(right, Math.max(left, cx - ax*size))
+      const y = Math.min(bottom, Math.max(top, cy - ay*size))
+      if (Math.hypot(x+size/2-.5,y+size/2-.5) < .015*size ||
+          windows.some(r => r.width === size && Math.hypot(r.x-x,r.y-y) < .025*size)) continue
+      windows.push({x,y,width:size,height:size})
     }
   }
   return windows

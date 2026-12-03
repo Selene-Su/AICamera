@@ -50,7 +50,7 @@ internal class TrackingFrameHistory {
         for (i in path.indices) {
             val current = path[i]
             val next = path.getOrNull(i + 1)
-            if (next == null || next.appUptimeMs - previous.appUptimeMs > 80L ||
+            if (next == null || next.sensorTimestampNs - previous.sensorTimestampNs > 80_000_000L ||
                 current.width != next.width || current.height != next.height) {
                 kept += current
                 previous = current

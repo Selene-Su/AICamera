@@ -56,9 +56,7 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
 
     fun submitRecommendations(recommendations: List<FilterRecommendation>, allowAutoSwitch: Boolean = true) {
         val now = clockMs()
-        val valid = recommendations.filter { it.presetId in LookCatalog.presets && it.score.isFinite() && it.confidence.isFinite() &&
-            it.score in 0f..1f && it.confidence in 0f..1f && (it.strength == null || it.strength in 0f..1f) && it.createdAtMs >= 0 &&
-            it.createdAtMs <= now && now - it.createdAtMs <= 2500L }.distinctBy { it.presetId }.take(3).toList()
+        val valid = freshRecommendations(recommendations, now)
         state = state.copy(recommendations = valid, recommendationUpdatedAtMs = now)
         val accepted = stabilizer.accept(valid, state.recipe.presetId, now,
             allowAutoSwitch && state.mode == FilterMode.AUTO && !state.userLocked)
@@ -71,6 +69,36 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
             FilterDiagnostics.event("filter_recommendation_suppressed", state.recipe, state.selectionSource)
         }
     }
+
+    /** One result for a verified, aligned view. The first card carries the exact winning strength. */
+    fun publishAlignedLooks(recommendations: List<FilterRecommendation>) {
+        val now = clockMs()
+        val valid = freshRecommendations(recommendations, now)
+        val winner = valid.firstOrNull() ?: return
+        state = state.copy(recommendations = valid, recommendationUpdatedAtMs = now)
+        if (state.userLocked) return
+        val recipe = state.recipeFor(winner.presetId, LookCatalog.definition(winner.presetId).defaultStrength)
+        if (state.recipe != recipe || state.selectionSource != FilterSelectionSource.AUTO_RECOMMENDATION) {
+            state = state.copy(recipe = recipe, selectionSource = FilterSelectionSource.AUTO_RECOMMENDATION, mode = FilterMode.AUTO)
+            FilterDiagnostics.event("filter_recommendation_accepted", recipe, state.selectionSource)
+            FilterDiagnostics.event("filter_recipe_changed", recipe, state.selectionSource)
+        }
+    }
+
+    /** Drop the automatic colour together with its scene. A user's choice belongs to the camera. */
+    fun clearAlignedLooks() {
+        val manual = state.userLocked
+        state = state.copy(recommendations = emptyList(), recommendationUpdatedAtMs = 0L,
+            recipe = if (manual) state.recipe else LookCatalog.recipe(FilterPresetId.NATURAL),
+            selectionSource = if (manual) state.selectionSource else FilterSelectionSource.DEFAULT,
+            mode = FilterMode.MANUAL)
+        stabilizer.reset(clockMs())
+    }
+
+    private fun freshRecommendations(recommendations: List<FilterRecommendation>, now: Long) =
+        recommendations.filter { it.presetId in LookCatalog.presets && it.score in 0f..1f && it.confidence in 0f..1f &&
+            (it.strength == null || it.strength in 0f..1f) && it.createdAtMs in 0..now &&
+            now - it.createdAtMs <= 2500L }.distinctBy { it.presetId }.take(3)
 
     fun setRendererState(state: String, error: String? = null) {
         val updated = this.state.copy(rendererState = state, recentError = error)

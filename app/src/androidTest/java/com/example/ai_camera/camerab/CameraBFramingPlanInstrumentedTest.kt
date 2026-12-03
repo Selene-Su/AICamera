@@ -50,6 +50,21 @@ class CameraBFramingPlanInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    fun testOffsetFromZoomedViewportUsesAbsoluteCommandAndReferencePixels() {
+        val source = anchor.copy(zoomRatio = 1.6f)
+        val reply = response(2.0)
+        reply.getJSONObject("guidance").put("targetZoomRatio",3.2)
+        reply.getJSONArray("compositions").getJSONObject(0).put("zoomRatio",1.6)
+        val plan = checkNotNull(CameraBFramingPlan.from(reply,12,source,box,960,4f))
+        assertTrue(plan.offset)
+        assertEquals(3.2f,plan.targetZoom,.0001f)
+        assertEquals(.5f,plan.sourceCrop.width,.0001f)
+        val small = checkNotNull(CameraBFramingPlan.from(reply,12,source,box,900,4f))
+        assertFalse(small.offset)
+        assertEquals(1.6f,small.targetZoom,.0001f)
+        assertTrue(small.safeToZoom(source))
+    }
+
     fun testOffsetAtThePhysicalMaximumSurvivesFloatCornerRounding() {
         val request = response(.1)
         request.getJSONObject("guidance").put("targetBox", JSONArray(listOf(.3504, .25, .5, .5)))

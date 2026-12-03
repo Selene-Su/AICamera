@@ -298,6 +298,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
             val dimensions = Size(900, 1600)
             lateinit var screen: CameraScreen
             var starts = ""
+            var serviceSettings = 0
             var videos = 0
             var photos = 0
             screen = CameraScreen(instrumentation.targetContext, CameraScreen.Actions(
@@ -305,6 +306,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 capture = { photos++ }, switchLens = {}, permission = {},
                 startDeviceAi = { starts += "D"; screen.updateAi(true) },
                 startCloudAi = { starts += "C"; screen.updateAi(true) }, recordVideo = { videos++ },
+                configureCloud = { serviceSettings++ },
             ))
             fun control(label: String) = descendants(screen).first { it.contentDescription == label }
             try {
@@ -333,7 +335,10 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 control("关闭 AI 构图模式").performClick()
                 screen.updateAiOptions(deviceAvailable = true, cloudAvailable = false)
                 control("开启 AI 构图模式").performClick()
-                assertFalse(control("云端模式，服务未配置").isEnabled)
+                control("云服务设置").performClick()
+                assertEquals(1, serviceSettings)
+                val configure = control("配置云端模式")
+                assertTrue(configure.isEnabled)
                 assertTrue(screen.navigateBack())
                 control("录像模式").performClick()
                 screen.shutter.isEnabled = true

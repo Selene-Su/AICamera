@@ -6,7 +6,7 @@ import com.example.ai_camera.tracking.TrackedAnchor
 import org.json.JSONObject
 import kotlin.math.abs
 
-/** A B decision in the original 1× frame, bound to the same-frame visual anchor by the caller. */
+/** A B decision in the original camera viewport, bound to the same-frame visual anchor by the caller. */
 class CameraBFramingPlan private constructor(
     private val geometry: CloudCropGeometry,
     val targetZoom: Float,
@@ -28,7 +28,7 @@ class CameraBFramingPlan private constructor(
         val crop = project(current) ?: return false
         if (!aligned(crop)) return false
         val relative = targetZoom / current.zoomRatio
-        return targetZoom == 1f || CameraBZoomPolicy.hasSafeMargin(current.box, relative.coerceAtLeast(1f))
+        return sourceCrop.width == 1f || CameraBZoomPolicy.hasSafeMargin(current.box, relative.coerceAtLeast(1f))
     }
 
     companion object {
@@ -39,8 +39,9 @@ class CameraBFramingPlan private constructor(
             if (sourceSensorTimestampNs != null) {
                 if (sourceSensorTimestampNs != reference.frame.sensorTimestampNs) return null
             } else if (reference.frame.frameId != frameId) return null
+            val base = reference.zoomRatio
             if (response.optString("status") != "ok" || response.optString("sourceFrameId") != frameId.toString() ||
-                abs(reference.zoomRatio - 1f) > .015f || !maxZoom.isFinite() || maxZoom < 1f) return null
+                !base.isFinite() || !maxZoom.isFinite() || base <= 0f || base > maxZoom || shortSide < 1) return null
             val groups = response.optJSONArray("compositions") ?: return null
             val center = (0 until groups.length()).mapNotNull(groups::optJSONObject)
             val guide = response.optJSONObject("guidance")
@@ -53,23 +54,23 @@ class CameraBFramingPlan private constructor(
                 val target = guide.optDouble("targetZoomRatio").toFloat()
                 val rect = NormalizedBox(x, y, x + w, y + h)
                 val margin = .04f * w - .00001f
-                if (target > 1f && target <= maxZoom && abs(w*target - 1f) <= .001f && shortSide / target >= 480 &&
+                if (target > base && target <= maxZoom && abs(w*target/base - 1f) <= .001f && shortSide * w >= 480f - .0001f &&
                     subject.left - x >= margin && subject.top - y >= margin &&
                     rect.right - subject.right >= margin && rect.bottom - subject.bottom >= margin) {
-                    val geometry = CloudCropGeometry.create(rect, reference, 1f, 1f, maxZoom + .00001f)
+                    val geometry = CloudCropGeometry.create(rect, reference, base, base, maxZoom + .00001f)
                     if (geometry != null) return CameraBFramingPlan(geometry, target, true, guide.optJSONObject("composition"))
                 }
             }
-            val valid = center.filter { it.optDouble("zoomRatio").toFloat() in 1f..maxZoom }
+            val valid = center.filter { it.optDouble("zoomRatio").toFloat() in base..maxZoom }
             // B has already ranked the visual effects. Preserve that order across equally scored frames.
             val choice = valid.filter {
                 val z = it.optDouble("zoomRatio").toFloat()
-                z == 1f || (shortSide / z >= 480 && CameraBZoomPolicy.hasSafeMargin(subject, z))
+                z == base || (shortSide * (base/z) >= 480f - .0001f && CameraBZoomPolicy.hasSafeMargin(subject, z/base))
             }.maxByOrNull { it.optDouble("compositionScore").takeIf(Double::isFinite) ?: -1.0 } ?: return null
             val zoom = choice.optDouble("zoomRatio").toFloat()
-            val inset = (1f - 1f/zoom) / 2f
+            val inset = (1f - base/zoom) / 2f
             val rect = NormalizedBox(inset, inset, 1f-inset, 1f-inset)
-            val geometry = CloudCropGeometry.create(rect, reference, 1f, 1f, maxZoom + .00001f) ?: return null
+            val geometry = CloudCropGeometry.create(rect, reference, base, base, maxZoom + .00001f) ?: return null
             return CameraBFramingPlan(geometry, zoom, false, choice)
         }
     }

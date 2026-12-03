@@ -47,6 +47,6 @@ object CameraBZoomPolicy {
         val sourceMargin = minOf(box.left, box.top, 1f - box.right, 1f - box.bottom)
         // A centered crop insets each source edge by (1 - 1/z) / 2.
         return relativeZoom.isFinite() && relativeZoom >= 1f &&
-            (sourceMargin - (1f - 1f / relativeZoom) / 2f) * relativeZoom >= CROP_MARGIN
+            (sourceMargin - (1f - 1f / relativeZoom) / 2f) * relativeZoom >= CROP_MARGIN - .000001f
     }
 }

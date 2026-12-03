@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Run a local AICamera backend and connect a single Android emulator to it.
+# Run a local AICamera backend and connect the explicitly selected Android device.
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./scripts/cloud-sim.sh emulator-SERIAL [--env-file FILE] [--port HOST_PORT]
+Usage: ./scripts/cloud-sim.sh DEVICE_SERIAL [--env-file FILE] [--port HOST_PORT]
        [--device-port DEVICE_PORT] [--adb CLIENT --adb-server-port PORT] [--scene-geometry]
 
 Keep this terminal open while using the app or running replay. Ctrl+C stops a
 backend started here and removes a reverse mapping created by this session.
+Use the exact USB phone or emulator serial from ./scripts/adb.sh devices.
 An existing healthy backend or matching mapping can be reused.
 Host and device HTTP ports default to 8787. AICAMERA_DEVICE_ADB can select an
 existing ADB wrapper. A custom ADB server must already be listening on localhost.
@@ -21,7 +22,7 @@ EOF
 die() { echo "$*" >&2; exit 1; }
 [[ ${1:-} != --help && ${1:-} != -h ]] || { usage; exit 0; }
 serial=${1:-}
-[[ $serial =~ ^emulator-[0-9]+$ ]] || { usage >&2; exit 2; }
+[[ $serial =~ ^[[:alnum:]][[:alnum:]_.:-]*$ ]] || { usage >&2; exit 2; }
 shift
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 adb_client=${AICAMERA_DEVICE_ADB:-$root/scripts/adb.sh}
@@ -70,7 +71,7 @@ PY
 fi
 adb_cmd+=(-s "$serial")
 adb() { "${adb_cmd[@]}" "$@"; }
-[[ $(adb shell getprop ro.kernel.qemu | tr -d '\r\n') == 1 ]] || die "Emulator $serial is unavailable."
+[[ $(adb get-state | tr -d '\r\n') == device ]] || die "Device $serial is unavailable."
 
 healthy_json() {
     python3 -c '
@@ -128,11 +129,11 @@ if [[ -z $target ]]; then
     adb reverse --no-rebind "tcp:$device_port" "tcp:$host_port" >/dev/null
     own_mapping=1
 elif [[ $target != "tcp:$host_port" ]]; then
-    die "Emulator port $device_port already maps to $target."
+    die "Device port $device_port already maps to $target."
 fi
 reply=$(adb shell "(printf 'GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n'; sleep 1) | timeout 6 toybox nc 127.0.0.1 $device_port" | tr -d '\r')
 if [[ ${reply%%$'\n'*} != HTTP/1.*' 200 '* ]] || ! healthy_json <<<"${reply#*$'\n\n'}"; then
-    die "Emulator health check failed through $serial tcp:$device_port -> host tcp:$host_port"
+    die "Device health check failed through $serial tcp:$device_port -> host tcp:$host_port"
 fi
 echo "$serial can reach qwen3-vl-plus backend at http://127.0.0.1:$device_port (host port $host_port). Ctrl+C to disconnect."
 if [[ -n $server_pid ]]; then wait "$server_pid"; else while :; do sleep 1; done; fi

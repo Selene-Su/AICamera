@@ -9,7 +9,7 @@ import threading
 import time
 import uuid
 
-from . import composition, filters
+from . import composition, filters, joint
 from .qwen import MODEL_NAME, remaining_time, request_deadline
 from .validation import Invalid, ModelError, StalePlan, binding, identifier, object_value
 
@@ -60,12 +60,14 @@ class RequestRecord:
 class PlanRecord:
     ids: dict
     owner: tuple | None
-    context: filters.FilterContext
+    context: filters.FilterContext | None
     expires: float
+    draft: dict | None = None
+    capabilities: dict | None = None
 
 
 def executable(result):
-    return result["crop_rect"] is not None and result["reason_code"] not in FAILURE_REASONS
+    return result.get("crop_rect") is not None and result["reason_code"] not in FAILURE_REASONS
 
 
 def fingerprint(route, body, *, geometry_enabled=False):
@@ -91,7 +93,8 @@ class Service:
             raise ValueError("cloud stage budgets must be positive finite seconds")
         self.client = client
         self._geometry_enabled = geometry_enabled
-        self.budgets = {"/v1/composition": composition_timeout, "/v1/filters": filters_timeout}
+        self.budgets = {"/v1/composition": composition_timeout, "/v1/filters": filters_timeout,
+                        "/v1/composition/select": filters_timeout}
         self._state = threading.Condition()
         self._plans = OrderedDict()
         self._sessions = OrderedDict()
@@ -147,23 +150,26 @@ class Service:
                 raise StalePlan("plan expired or binding mismatch")
             if identity:
                 self._current("/v1/filters", identity)
-            return plan.context
+            return plan
 
     def _commit(self, route, ids, identity, record, result, capabilities):
         with self._state:
             if identity:
                 self._current(route, identity)
-            if route == "/v1/composition":
+            if route == "/v1/composition/select":
+                self._require_plan(result["draft_id"], ids, identity)
+            if route in ("/v1/composition", "/v1/composition/select"):
                 key = uuid.uuid4().hex
                 result["plan_id"] = key
-                if executable(result):
-                    context = filters.FilterContext(result["target_zoom"], result.get("subject_context") or {},
+                pending = result.get("decision") == "compare"
+                if pending or executable(result):
+                    context = None if pending else filters.FilterContext(result["target_zoom"], result.get("subject_context") or {},
                                                     capabilities, result.get("filter_proposals", []))
                     self._plans[key] = PlanRecord(ids, identity.owner if identity else None, context,
-                                                  time.monotonic() + PLAN_TTL)
+                                                  time.monotonic() + PLAN_TTL, result if pending else None, capabilities)
                     if len(self._plans) > STATE_LIMIT:
                         self._plans.popitem(last=False)
-                    if identity:
+                    if identity and route == "/v1/composition":
                         self._sessions[identity.session_id] = (identity, self._plans[key].expires)
                         self._sessions.move_to_end(identity.session_id)
             else:
@@ -218,33 +224,46 @@ class Service:
                 trace["scene_geometry_enabled"] = geometry_enabled
             capabilities = ref.capabilities if ref else None
             # A cached filter result is only usable while its original plan is live.
-            if route == "/v1/filters":
+            if ref and body.get("selection_strategy") == "joint" and not identity:
+                raise Invalid("joint selection requires bound requests")
+            if not ref:
                 plan_id = identifier(body.get("plan_id"), "plan_id")
                 trace["plan_id"] = plan_id
-                frame_id = identifier(body.get("frame_id"), "frame_id")
                 plan = self._require_plan(plan_id, ids, identity)
+                capabilities = plan.capabilities
+                if route == "/v1/filters":
+                    frame_id = identifier(body.get("frame_id"), "frame_id")
+                    if not plan.context:
+                        raise StalePlan("joint plan is awaiting selection")
+                elif not identity or not plan.draft:
+                    raise StalePlan("joint proposal required")
             try:
                 if identity:
                     checksum = fingerprint(route, body, geometry_enabled=geometry_enabled)
                     record, cached = self._begin(route, identity, checksum, deadline)
                     if cached is not None:
                         trace["plan_id"] = cached.get("plan_id")
-                        if route == "/v1/filters" or executable(cached):
+                        if route == "/v1/filters" or executable(cached) or cached.get("decision") == "compare":
                             self._require_plan(cached["plan_id"], ids, identity)
                         reason_code = cached.get("reason_code")
                         return {**cached, "metrics": {**metrics, "elapsed_ms": elapsed(), "cache_hit": True}}
                 with request_deadline(deadline):
                     if ref:
                         result = composition.plan(body, call, ref=ref, geometry_enabled=geometry_enabled)
+                    elif route == "/v1/composition/select":
+                        result = joint.select(body, plan.draft, call)
+                        result["draft_id"] = plan_id
                     else:
-                        result = {"plan_id": plan_id, **filters.recommend(body, call, plan if identity else None)}
+                        result = {"plan_id": plan_id, **filters.recommend(body, call, plan.context if identity else None)}
             except ModelError as exc:
-                if not identity:
+                if not identity or route == "/v1/composition/select":
                     raise
                 failure = str(exc)
                 result = (degraded_composition(ref, exc.reason_code) if ref else
                           {"plan_id": plan_id, "frame_id": frame_id, "selected": [],
                            "renderer_version": body.get("renderer_version"), "reason_code": exc.reason_code})
+                if exc.user_reason:
+                    result["reason"] = exc.user_reason
             result.update(keys)
             reason_code = result["reason_code"]
             metrics.update(elapsed_ms=elapsed())

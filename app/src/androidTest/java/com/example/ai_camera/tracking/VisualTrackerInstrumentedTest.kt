@@ -64,6 +64,22 @@ class VisualTrackerInstrumentedTest : AndroidTestCase() {
         }
     }
 
+    fun testAdjacentExposuresSurviveSlowDeliveryButARealCameraGapEndsFlow() {
+        val results = LinkedBlockingQueue<TrackingResult>()
+        val first = frame(0)
+        VisualTracker { results.offer(it) }.use { tracker ->
+            tracker.submit(first)
+            tracker.seed(NormalizedBox(.25f, .25f, .65f, .75f), first.sensorTimestampNs, first.epoch, first.cameraSessionId)
+            val delayed = frame(1).copy(sensorTimestampNs = first.sensorTimestampNs + 313_000_000L,
+                appUptimeMs = first.appUptimeMs + 1680L)
+            tracker.submit(delayed)
+            assertEquals(TrackingResult.Status.TRACKING, results.poll(5, TimeUnit.SECONDS)?.status)
+            tracker.submit(frame(2).copy(sensorTimestampNs = delayed.sensorTimestampNs + 800_000_000L,
+                appUptimeMs = delayed.appUptimeMs + 50L))
+            assertEquals("frame_discontinuity", results.poll(5, TimeUnit.SECONDS)?.reason)
+        }
+    }
+
     fun testNativeFlowSurvivesRepeatedMotionAndRejectsASessionChange() {
         val results = LinkedBlockingQueue<TrackingResult>()
         val tracker = VisualTracker { results.offer(it) }
@@ -198,7 +214,10 @@ class VisualTrackerInstrumentedTest : AndroidTestCase() {
             assertNull(tracker.recentFrameForTap(epoch, first.appUptimeMs))
             tracker.submit(first)
             assertNull(tracker.recentFrameForTap(epoch + 1, first.appUptimeMs))
-            assertNull(tracker.recentFrameForTap(epoch, first.appUptimeMs - 1))
+            // With no earlier sample, the nearest exposure after the tap is eligible for 150 ms.
+            assertEquals(first.sensorTimestampNs,
+                tracker.recentFrameForTap(epoch, first.appUptimeMs - 1)?.sensorTimestampNs)
+            assertNull(tracker.recentFrameForTap(epoch, first.appUptimeMs - 151))
             assertEquals(first.sensorTimestampNs,
                 tracker.recentFrameForTap(epoch, first.appUptimeMs + 150)?.sensorTimestampNs)
             assertNull(tracker.recentFrameForTap(epoch, first.appUptimeMs + 151))

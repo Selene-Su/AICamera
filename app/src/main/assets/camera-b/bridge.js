@@ -29,6 +29,10 @@ window.addEventListener("message", event => {
   let active;
   port.onmessage = async ({data}) => {
     const job = JSON.parse(data);
+    if ("lookCompositionId" in job) {
+      if (active?.id === job.id) active.select?.(job.lookCompositionId);
+      return;
+    }
     if (job.cancel) {
       if (active?.id === job.id) active.controller.abort();
       return;
@@ -48,7 +52,20 @@ window.addEventListener("message", event => {
       if (job.variants && result.status === "ok") {
         const groups = [...result.compositions];
         if (result.guidance?.composition) groups.push(result.guidance.composition);
-        for (const group of groups) {
+        let selected = groups;
+        if (job.selectLookComposition) {
+          // Native geometry checks use the live anchor and physical viewport. Start directing
+          // the shot now and spend film comparison time only on the accepted photograph.
+          const choice = new Promise(resolve => {
+            active.select = resolve;
+            controller.signal.addEventListener("abort", () => resolve(null), {once: true});
+          });
+          port.postMessage(JSON.stringify({id: job.id, framing: result}));
+          const selectedId = await choice;
+          controller.signal.throwIfAborted();
+          selected = groups.filter(group => group.id === selectedId);
+        }
+        for (const group of selected) {
           controller.signal.throwIfAborted();
           Object.assign(group, await rankCrop(job, group, rankRenderedLooks, controller.signal));
         }

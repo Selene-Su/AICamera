@@ -201,6 +201,14 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
             seed.timestamp, android.os.SystemClock.uptimeMillis(), seed.epoch, seed.cameraSessionId, reason, seed.id))
     }
 
+    // LK compares two exposures. CameraX can deliver adjacent exposures far apart in app
+    // time while the CPU is busy. UI freshness is checked independently at presentation.
+    private fun contiguous(last: GrayFrame, frame: GrayFrame) =
+        frame.epoch == last.epoch && frame.cameraSessionId == last.cameraSessionId &&
+            frame.width == last.width && frame.height == last.height &&
+            frame.sensorTimestampNs - last.sensorTimestampNs in 1L..(MAX_GAP_MS * 1_000_000L) &&
+            frame.appUptimeMs >= last.appUptimeMs
+
     private fun handleFrame(frame: GrayFrame, version: Long) {
         if (!validGeneration(version)) return
         // Load native libraries while the user is choosing a subject. Ingress keeps recording
@@ -210,14 +218,12 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
         if (activeGeneration != version) { clearActive(); return }
         if (frame.epoch == last.epoch && frame.cameraSessionId == last.cameraSessionId) {
             if (frame.sensorTimestampNs == last.sensorTimestampNs) return // Already consumed during seed replay.
-            if (frame.appUptimeMs - last.appUptimeMs > MAX_GAP_MS) {
+            if (frame.sensorTimestampNs - last.sensorTimestampNs > MAX_GAP_MS * 1_000_000L) {
                 replayTo(last, frame, version)
                 return
             }
         }
-        if (frame.epoch != last.epoch || frame.cameraSessionId != last.cameraSessionId ||
-            frame.width != last.width || frame.height != last.height || frame.sensorTimestampNs <= last.sensorTimestampNs ||
-            frame.appUptimeMs - last.appUptimeMs !in 1..MAX_GAP_MS) {
+        if (!contiguous(last, frame)) {
             clearActive()
             emit(frame, null, 0f, TrackingResult.Status.LOST, "frame_discontinuity", version)
             return
@@ -297,9 +303,7 @@ class VisualTracker(private val onResult: (TrackingResult) -> Unit) : AutoClosea
 
     private fun handleReplay(frame: GrayFrame, version: Long, publish: Boolean) {
         val last = activeFrame ?: return
-        if (frame.epoch != last.epoch || frame.cameraSessionId != last.cameraSessionId ||
-            frame.width != last.width || frame.height != last.height || frame.sensorTimestampNs <= last.sensorTimestampNs ||
-            frame.appUptimeMs - last.appUptimeMs !in 1..MAX_GAP_MS) {
+        if (!contiguous(last, frame)) {
             clearActive(); emit(frame, null, 0f, TrackingResult.Status.LOST, "frame_discontinuity", version); return
         }
         advance(frame, version, publish)

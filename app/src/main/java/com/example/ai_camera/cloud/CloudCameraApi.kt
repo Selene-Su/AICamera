@@ -1,5 +1,7 @@
 package com.example.ai_camera.cloud
 
+import android.content.Context
+import com.example.ai_camera.camera.PhotoLook
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Base64
@@ -64,7 +66,8 @@ internal class CloudCameraApi(private val baseUrl: String) {
     fun plan(binding: CloudBinding, image: Bitmap, box: NormalizedBox, anchor: NormalizedPoint,
              zoom: Float, minZoom: Float, maxZoom: Float, label: String, flipForPhoto: Boolean,
              identity: CloudRequestIdentity? = null, origin: TargetOrigin = TargetOrigin.USER_OBJECT,
-             mirrored: Boolean = false): PlanAnswer {
+             mirrored: Boolean = false, jointContext: Context? = null, look: PhotoLook = PhotoLook(),
+             captureShortSide: Int = minOf(image.width, image.height)): PlanAnswer {
         val pixels = photoOrientation(image, flipForPhoto)
         val bytes = try {
             ByteArrayOutputStream().use { out ->
@@ -87,9 +90,40 @@ internal class CloudCameraApi(private val baseUrl: String) {
             .put("anchor", array(x, anchor.y)).put("reference_zoom", zoom.toDouble())
             .put("zoom_range", array(minZoom, maxZoom)).put("photo_aspect", image.width.toDouble() / image.height)
         if (identity != null) identity.write(request.put("render_capabilities", capabilities()))
-        val response = post("/v1/composition", request, PLAN_TIMEOUT_MS)
+        if (jointContext != null) request.put("selection_strategy", "joint").put("capture_short_side", captureShortSide)
+        var response = post("/v1/composition", request, PLAN_TIMEOUT_MS)
         binding.verify(response)
         identity?.verify(response)
+        if (response.optString("decision") == "compare") {
+            checkNotNull(jointContext)
+            val draftId = response.getString("plan_id")
+            val crops = response.getJSONArray("candidates")
+            val hash = CloudFilterTrials.sha256(bytes)
+            require(response.getString("source_sha256") == hash)
+            val upright = photoOrientation(image, flipForPhoto)
+            val proofs = try {
+                CloudFilterTrials(jointContext).use { JointProofs.render(upright, response, it, look, subject, label == "person") }
+            } finally { if (upright !== image) upright.recycle() }
+            val select = binding.json().put("plan_id", draftId).put("candidates", proofs)
+                .put("renderer_version", LookCatalog.RENDERER_VERSION).put("recipe_version", LookCatalog.RECIPE_VERSION)
+                .put("source_sha256", hash)
+            val selection = checkNotNull(identity).copy(requestId = java.util.UUID.randomUUID().toString())
+            response = post("/v1/composition/select", selection.write(select), FILTER_TIMEOUT_MS)
+            selection.verify(response)
+            require(response.getString("draft_id") == draftId && response.getString("source_sha256") == hash)
+            val cropId = response.getString("candidate_id")
+            val lookId = response.getString("filter_id")
+            require(response.getString("composite_id") == "$cropId/$lookId" &&
+                (0 until proofs.length()).map(proofs::getJSONObject).any {
+                    it.getString("crop_id") == cropId && it.getString("filter_id") == lookId
+                })
+            val expectedCrop = (0 until crops.length()).map(crops::getJSONObject).single {
+                it.getString("candidate_id") == cropId
+            }.getJSONArray("crop_rect")
+            val finalCrop = response.getJSONArray("crop_rect")
+            require((0..3).all { abs(finalCrop.getDouble(it) - expectedCrop.getDouble(it)) < .00001 })
+        }
+        binding.verify(response)
         val id = response.getString("plan_id").also { require(it.isNotBlank()) }
         val reason = response.getString("reason").take(240)
         val reasonCode = response.optString("reason_code")

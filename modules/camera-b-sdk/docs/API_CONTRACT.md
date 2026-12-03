@@ -22,9 +22,10 @@ A 从包内 `dist/index.js` 导入两个本地函数。先用 `analyzePhoto` 获
 }
 ```
 
-- `frameId`、转正后正整数宽高必须与实传帧一致。使用同会话的单调毫秒时间戳。输入是 1×、无遮罩无滤镜的 sRGB 原画幅图。已变焦的取景要重新获取 1× 基准再分析。
+- `frameId`、转正后正整数宽高必须与实传帧一致。使用同会话的单调毫秒时间戳。输入是当前取景的转正 sRGB 参考帧。传入采集这一帧时的实际 `image.zoomRatio`。
 - `bbox` 以转正原图左上角为原点，是归一化的 `x,y,width,height`。主体必须完整在帧内。
-- `image.supportedZoomRatios` 是可选离散倍率；`image.maxZoomRatio` 是可选运行上限。缺省候选为 1、1.25、1.5、2、3 倍。A 有实际设备限制时应传递；B 保留 1× 基线。
+- `image.supportedZoomRatios` 指定可用的离散绝对倍率。连续变焦设备传 `image.continuousZoom: true` 和 `image.maxZoomRatio`，以主体占画面比例、留边和像素预算产生候选。两者同时提供时采用离散档位。B 始终保留参考倍率。
+- 较小分析图需覆盖同一完整 ViewPort。可选正整数 `image.sourceShortSide` 表示其降采样前的有效短边，缺省使用输入图的短边。
 - 一次请求绑定一个主体。用户切换镜头、主体或画幅时使旧分析失效；异步返回还需核对帧 ID 与本次请求标识。
 
 ## B → A 一次返回
@@ -66,17 +67,17 @@ A 从包内 `dist/index.js` 导入两个本地函数。先用 `analyzePhoto` 获
 | `sourceFrameId`、`aspectRatio` | 标识帧与拍摄比例，关联本次预览。 |
 | `compositions`、`recommendedCompositionId` | 有效结果含 1–3 个不同倍率，首项即首推。ID 只在本响应中引用，按数值字段执行倍率。 |
 | `zoomRatio` | 相对于当前相机 1× 的绝对倍率。相机从 2× 切回 1.25× 时设置 1.25，不与当前值相乘。 |
-| `crop` | 严格由倍率推导。宽高都是 `1/z`，左上都是 `(1-1/z)/2`。仅在 1× 源图上制作静态预览或数字裁切导出。 |
+| `crop` | 严格由倍率推导。归一化宽高均为参考倍率除以目标绝对倍率。中心候选左上均为 `(1-width)/2`。在参考帧上制作静态预览或数字裁切导出。 |
 | `compositionScore` | 同帧内对原色倍率的构图评分，范围 0–100。对外按返回顺序展示。 |
 | `looks`、`recommendedLookId` | 原色固定在第一格，然后最多两款入选滤镜。推荐 ID 可指向原色或滤镜。按当前组的实际浓度应用整份 `config`。 |
 | `lookScore` | 对该倍率下实际配方试片的 NIMA 期望分，范围 1–10。缺测为 `null`。模型加载失败时仍可展示几何推荐及原色。 |
 
 ## 手机执行与异常
 
-1. 收到同帧的成功响应后，用原始 1× 图与每组的 `crop` 绘制倍率缩略图，初始显示原色。
+1. 收到同帧的成功响应后，用原始参考帧与每组的 `crop` 绘制倍率缩略图，初始显示原色。
 2. 用户选一个倍率，A 向该相机设置绝对 `zoomRatio` 并等待执行结果。设备拒绝或切镜时，读取实际支持范围，用新基准重新分析。相机已应用变焦后只应用所选组的滤镜。再次应用 `crop` 会造成二次放大。
 3. 单纯切滤镜只改变 `config`，无需再次变焦或推理。切回 1× 时显式设置 1。工作台静态导出则从原始像素裁一次、上色一次。
-4. 输入错误返回 `invalid_input`，分析整体失败返回 `analysis_failed`。A 读取 `reason` 和可获得的 `sourceFrameId`，清除对应请求的旧展示。失败响应 `compositions=[]`、`recommendedCompositionId=null`。主体贴边但 1× 可用是正常的单组成功结果。
+4. 输入错误返回 `invalid_input`，分析整体失败返回 `analysis_failed`。A 读取 `reason` 和可获得的 `sourceFrameId`，清除对应请求的旧展示。失败响应 `compositions=[]`、`recommendedCompositionId=null`。主体贴边但原视野可用是正常的单组成功结果。
 
 3.0 替代 2.0 的自由裁框语义。实体相机联调时核对横竖屏、前置镜像、切镜、防抖裁切与最终拍照保存。
 
@@ -99,11 +100,11 @@ A 从包内 `dist/index.js` 导入两个本地函数。先用 `analyzePhoto` 获
 
 ## 自动选定成片
 
-Android 端侧拍摄向 `analyzePhoto` 提交 `enableGuidance: true`。SDK 在同一张转正的 1× 原图上枚举本机可执行的中心取景和两轴三分线偏移取景。候选须保留主体边缘、满足设备倍率和裁后分辨率；原图保留为基线。GAIC、NIMA 和主体取景评分共同决定排序。分数相等时优先保留机位。
+Android 端侧拍摄向 `analyzePhoto` 提交 `enableGuidance: true`。SDK 在同一张转正参考帧上比较原视野、居中裁框和可移动裁框。移动候选把主体放在三分线附近，也比较保留参考帧留白比例的取景。候选须保留主体边缘、满足设备倍率和裁后分辨率；原图保留为基线。GAIC、NIMA 和主体取景评分共同决定排序。分数相等时优先保留机位。
 
-`compositions` 继续列出原机位倍率及对应滤镜。可选的 `guidance` 包含 `targetBox: [x,y,width,height]`、绝对 `targetZoomRatio`、主轴移动 `direction`、同尺度的 `compositionScore` 与相对最佳中心方案的 `scoreGain`，以及在该偏移裁框上实际评估的 `composition.looks`。只要偏移框的最终分数更高就选择该框。中心方案胜出时 `guidance` 为 null；缺少可信模型评分时自动流程保留 1×。`framingStatus` 取 `model` 表示本次构图已完成 GAIC 与 NIMA 评分，`geometry-fallback` 表示使用原位保底。省略开关可使用原有中心取景接口。
+`compositions` 继续列出原机位倍率及对应滤镜。可选的 `guidance` 包含 `targetBox: [x,y,width,height]`、绝对 `targetZoomRatio`、主轴移动 `direction`、同尺度的 `compositionScore` 与相对最佳中心方案的 `scoreGain`，以及在该偏移裁框上实际评估的 `composition.looks`。只要偏移框的最终分数更高就选择该框。中心方案胜出时 `guidance` 为 null；缺少可信模型评分时自动流程保留参考倍率。`framingStatus` 取 `model` 表示本次构图已完成 GAIC 与 NIMA 评分，`geometry-fallback` 表示使用原位保底。省略开关可使用原有中心取景接口。
 
-A 将选定裁框与同一传感器帧、同一主体的跟踪锚点绑定。保持 1× 调整取景，把裁框中心对到预览中心。两个轴的偏差各在裁框宽高的 3% 内，实际变焦视野仍能安全容纳主体并连续持稳 450 毫秒后，显示采用倍率的按钮。用户仍可随时按快门。跟踪、镜头回执与当前画面不一致时暂停指引或重新取帧。
+A 将选定裁框与同一传感器帧、同一主体的跟踪锚点绑定。保持参考倍率调整取景，把裁框中心对到预览中心。两个轴的偏差各在裁框宽高的 3% 内，实际变焦视野仍能安全容纳主体并连续持稳 450 毫秒后，显示采用倍率的按钮。用户仍可随时按快门。跟踪、镜头回执与当前画面不一致时暂停指引或重新取帧。
 
 
 ## Android 原生配方

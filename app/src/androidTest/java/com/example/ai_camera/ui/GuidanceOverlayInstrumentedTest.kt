@@ -106,14 +106,15 @@ class GuidanceOverlayInstrumentedTest : InstrumentationTestCase() {
                 assertInstruction(screen, align.message)
                 val aligned = align.copy(phase = GuideVisualPhase.ALIGNED, destination = GuidePoint(.5f, .5f),
                     message = "已对齐，保持取景", detail = "主体会持续跟随")
-                screen.updateFilter(FilterUiState(recommendations = listOf(
+                screen.updateFilter(FilterUiState(recipe = com.example.ai_camera.filter.LookCatalog.recipe(FilterPresetId.MONO), recommendations = listOf(
                     FilterRecommendation(FilterPresetId.MONO, .9f, .9f, "MONO_CANDIDATE", createdAtMs = android.os.SystemClock.uptimeMillis())
                 )), true)
                 screen.updateGuidancePresentation(aligned)
                 screen.updateGuide(false)
                 layout(screen, 393, 852)
                 assertEquals(View.VISIBLE, (screen.status.parent as View).visibility)
-                assertTrue(screen.status.text.contains("推荐"))
+                val monoTitle = screen.context.getString(FilterPresetId.MONO.titleResource())
+                assertEquals("已应用「$monoTitle」 100%", screen.status.text.toString())
                 assertTrue(screen.overlay.guideVisible)
                 save(screen, output, "portrait_aligned_fixture.png")
                 report.put(stateReport(screen, "aligned", aligned))
@@ -124,7 +125,7 @@ class GuidanceOverlayInstrumentedTest : InstrumentationTestCase() {
                 assertEquals(View.GONE, session.visibility)
                 layout(screen, 393, 852)
                 assertFalse(Rect.intersects(rect(screen, films), rect(screen, screen.shutter)))
-                assertTrue(control("黑白，黑白光影").performClick())
+                assertTrue(control("$monoTitle，黑白光影").performClick())
                 assertEquals(FilterPresetId.MONO, chosen)
                 assertTrue(control("原图").performClick())
                 assertEquals(FilterPresetId.NATURAL, chosen)

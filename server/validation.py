@@ -14,9 +14,10 @@ class Invalid(ValueError):
 
 
 class ModelError(RuntimeError):
-    def __init__(self, message, reason_code="INVALID_MODEL_OUTPUT"):
+    def __init__(self, message, reason_code="INVALID_MODEL_OUTPUT", *, user_reason=None):
         super().__init__(message)
         self.reason_code = reason_code
+        self.user_reason = user_reason
 
 
 class StalePlan(Exception):

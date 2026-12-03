@@ -15,7 +15,7 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
                                private val refresh: () -> Unit) : AutoCloseable {
     private val engine = CameraBEngine(context)
     private data class Request(val frame: DetectionFrame, val track: Long, val anchor: TrackedAnchor)
-    private data class Advice(val request: Request, val plan: CameraBFramingPlan)
+    private data class Advice(val request: Request, val plan: CameraBFramingPlan, val graded: JSONObject? = null)
     private data class View(val plan: CameraBFramingPlan, val crop: NormalizedBox, val anchor: TrackedAnchor)
     private var running: Request? = null
     private var advice: Advice? = null
@@ -26,12 +26,14 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
         private set
     private var closed = false
 
-    @Synchronized fun offer(bitmap: Bitmap, frame: DetectionFrame, state: GuidanceState, anchor: TrackedAnchor, maxZoom: Float) {
+    @Synchronized fun offer(bitmap: Bitmap, frame: DetectionFrame, state: GuidanceState, anchor: TrackedAnchor, maxZoom: Float,
+                            captureViewportShortSide: Int = minOf(bitmap.width, bitmap.height)) {
         if (closed || running != null || SystemClock.uptimeMillis() < retryAfter) return
         val track = state.trackId ?: return
         val target = state.target ?: return
         if (anchor.frame.sensorTimestampNs != frame.sensorTimestampNs || anchor.frame.epoch != frame.requestEpoch ||
-            anchor.frame.cameraSessionId != frame.cameraSessionId || abs(anchor.zoomRatio - 1f) > .015f) return
+            anchor.frame.cameraSessionId != frame.cameraSessionId || !anchor.zoomRatio.isFinite() ||
+            anchor.zoomRatio <= 0f || anchor.zoomRatio > maxZoom) return
         val previous = advice
         if (previous != null && previous.request.track == track && previous.request.frame.selectionId == frame.selectionId &&
             previous.plan.project(anchor) != null) return
@@ -39,27 +41,54 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
         heldSince = -1L
         applyingZoom = false
         val request = Request(frame.copy(objects = emptyList()), track, anchor)
-        val shortSide = minOf(bitmap.width, bitmap.height)
+        // CameraX may deliver the same JPEG dimensions at digital zoom. Estimate the
+        // available source detail at the reference zoom before testing further crop sizes.
+        val shortSide = (captureViewportShortSide / maxOf(1f, anchor.zoomRatio)).toInt().coerceAtLeast(1)
         running = request
-        if (!engine.submit(bitmap, frame.frameId, frame.timestampMs, track.toString(), target.label, anchor.box, maxZoom) {
-            finish(request, it, shortSide, maxZoom)
-        }) running = null
+        if (!engine.submit(bitmap, frame.frameId, frame.timestampMs, track.toString(), target.label, anchor.box, maxZoom,
+                referenceZoom = anchor.zoomRatio, sourceShortSide = shortSide,
+                selectLookComposition = { publishFraming(request, it, shortSide, maxZoom) }) {
+            finish(request, it)
+        }) {
+            running = null
+            retryAfter = SystemClock.uptimeMillis() + RETRY_MS
+        }
     }
 
-    private fun finish(request: Request, response: JSONObject?, shortSide: Int, maxZoom: Float) {
+    private fun publishFraming(request: Request, response: JSONObject, shortSide: Int, maxZoom: Float): String? {
+        val id = synchronized(this) {
+            if (closed || running !== request || !isCurrent(request.frame, request.track)) return null
+            val plan = CameraBFramingPlan.from(response, request.frame.frameId, request.anchor,
+                request.anchor.box, shortSide, maxZoom, request.frame.sensorTimestampNs) ?: return null
+            val id = plan.composition?.optString("id")?.takeIf(String::isNotEmpty) ?: return null
+            advice = Advice(request, plan)
+            heldSince = -1L
+            Log.i("CameraBGuidance", "accepted frame=${request.frame.frameId} offset=${plan.offset} crop=${plan.sourceCrop} zoom=${plan.targetZoom}")
+            id
+        }
+        refresh()
+        return id
+    }
+
+    private fun finish(request: Request, response: JSONObject?) {
         synchronized(this) {
             if (closed || running !== request) return
             running = null
-            if (!isCurrent(request.frame, request.track)) return
-            val plan = response?.let { CameraBFramingPlan.from(it, request.frame.frameId, request.anchor,
-                request.anchor.box, shortSide, maxZoom, request.frame.sensorTimestampNs) }
-            if (plan == null) {
-                retryAfter = SystemClock.uptimeMillis() + 15_000L
+            val current = advice
+            if (current?.request === request) {
+                // The photographer can already be moving or applying zoom. Preserve the tracked
+                // geometry and its hold timer. Only attach measured film for this exact group.
+                val id = current.plan.composition?.optString("id")
+                val shifted = response?.optJSONObject("guidance")?.optJSONObject("composition")
+                val groups = response?.optJSONArray("compositions")
+                val graded = shifted?.takeIf { it.optString("id") == id }
+                    ?: (0 until (groups?.length() ?: 0)).firstNotNullOfOrNull { index ->
+                        groups?.optJSONObject(index)?.takeIf { it.optString("id") == id }
+                    }
+                advice = current.copy(graded = graded)
+            } else if (isCurrent(request.frame, request.track)) {
+                retryAfter = SystemClock.uptimeMillis() + RETRY_MS
                 Log.w("CameraBGuidance", "Native guidance active, SDK status=${response?.optString("status")}")
-            } else {
-                advice = Advice(request, plan)
-                heldSince = -1L
-                Log.i("CameraBGuidance", "accepted frame=${request.frame.frameId} offset=${plan.offset} crop=${plan.sourceCrop} zoom=${plan.targetZoom}")
             }
         }
         refresh()
@@ -120,7 +149,7 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
 
     @Synchronized fun composition(state: GuidanceState?, selection: Long, zoom: Float): JSONObject? {
         val view = view(state, selection, zoom, SystemClock.uptimeMillis()) ?: return null
-        return view.plan.composition.takeIf { view.plan.atZoom(zoom) && view.plan.safeToZoom(view.anchor) }
+        return advice?.graded.takeIf { view.plan.atZoom(zoom) && view.plan.safeToZoom(view.anchor) }
     }
 
     /** Null for native fallback, false if a tap raced a stale/out-of-alignment observation. */
@@ -137,6 +166,7 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
     }
 
     @Synchronized fun isAnalyzing(selection: Long) = running?.frame?.selectionId == selection
+    @Synchronized fun coolingDown() = SystemClock.uptimeMillis() < retryAfter
     @Synchronized fun clear() {
         advice = null
         heldSince = -1L
@@ -147,5 +177,8 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
     }
     @Synchronized override fun close() { closed = true; running = null; advice = null; engine.close() }
 
-    private companion object { const val HOLD_MS = 450L }
+    private companion object {
+        const val HOLD_MS = 450L
+        const val RETRY_MS = 15_000L
+    }
 }
