@@ -1,0 +1,36 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Per-machine tools and real-device test evidence (may contain private images/logs).
+/scripts/android.local.psd1
+/artifacts/
+/app/build/
+__pycache__/
+*.pyc
+
+# Local reference packages, delivery materials, and development credentials.
+/third_party/
+/*.zip
+/AICamera-Cloud-Delivery-Plan.*
+/docs/plans/
+/docs/archive/*.zip
+/.idea/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+**/node_modules/

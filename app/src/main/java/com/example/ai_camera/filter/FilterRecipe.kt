@@ -1,0 +1,43 @@
+package com.example.ai_camera.filter
+
+/** Immutable value: every construction and copy normalizes its public inputs. */
+class FilterRecipe(
+    val presetId: FilterPresetId,
+    intensity: Float = 1f,
+    exposure: Float = 0f,
+    contrast: Float = 0f,
+    saturation: Float = 0f,
+    temperature: Float = 0f,
+    tint: Float = 0f,
+    val lutAssetPath: String? = null,
+    val version: Int = 1,
+    val useColorMatrix: Boolean = false,
+) {
+    val intensity = if (intensity.isFinite()) intensity.coerceIn(0f, 1f) else 0f
+    val exposure = safe(exposure, -2f, 2f)
+    val contrast = safe(contrast, -1f, 1f)
+    val saturation = safe(saturation, -1f, 1f)
+    val temperature = safe(temperature, -1f, 1f)
+    val tint = safe(tint, -1f, 1f)
+    val isNoOp: Boolean get() = presetId == FilterPresetId.NATURAL || intensity == 0f
+
+    fun copy(presetId: FilterPresetId = this.presetId, intensity: Float = this.intensity,
+             exposure: Float = this.exposure, contrast: Float = this.contrast,
+             saturation: Float = this.saturation, temperature: Float = this.temperature,
+             tint: Float = this.tint, lutAssetPath: String? = this.lutAssetPath,
+             version: Int = this.version, useColorMatrix: Boolean = this.useColorMatrix) = FilterRecipe(presetId, intensity, exposure, contrast,
+        saturation, temperature, tint, lutAssetPath, version, useColorMatrix)
+
+    override fun equals(other: Any?) = other is FilterRecipe && presetId == other.presetId &&
+        intensity == other.intensity && exposure == other.exposure && contrast == other.contrast &&
+        saturation == other.saturation && temperature == other.temperature && tint == other.tint &&
+        lutAssetPath == other.lutAssetPath && version == other.version && useColorMatrix == other.useColorMatrix
+    override fun hashCode(): Int = listOf(presetId, intensity, exposure, contrast, saturation,
+        temperature, tint, lutAssetPath, version, useColorMatrix).hashCode()
+    override fun toString() = "FilterRecipe($presetId,intensity=$intensity,version=$version)"
+
+    companion object {
+        private fun safe(value: Float, min: Float, max: Float) =
+            if (value.isFinite()) value.coerceIn(min, max) else 0f
+    }
+}

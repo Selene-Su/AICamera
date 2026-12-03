@@ -1,0 +1,123 @@
+{
+  "fixtures": [
+    {
+      "imageAsset": "models/adaptive_lut/reference_rgb256.png",
+      "pytorchWeights": [
+        1.3755228519439697,
+        0.7045289278030396,
+        -1.2124607563018799
+      ],
+      "maximumWeightError": 0.002,
+      "lutSamples": [
+        {
+          "inputRgb": [
+            0,
+            0,
+            0
+          ],
+          "outputRgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "inputRgb": [
+            255,
+            255,
+            255
+          ],
+          "outputRgb": [
+            252,
+            253,
+            254
+          ]
+        },
+        {
+          "inputRgb": [
+            255,
+            0,
+            0
+          ],
+          "outputRgb": [
+            220,
+            0,
+            0
+          ]
+        },
+        {
+          "inputRgb": [
+            0,
+            255,
+            0
+          ],
+          "outputRgb": [
+            14,
+            235,
+            10
+          ]
+        },
+        {
+          "inputRgb": [
+            0,
+            0,
+            255
+          ],
+          "outputRgb": [
+            21,
+            14,
+            218
+          ]
+        },
+        {
+          "inputRgb": [
+            210,
+            145,
+            105
+          ],
+          "outputRgb": [
+            214,
+            156,
+            102
+          ]
+        },
+        {
+          "inputRgb": [
+            25,
+            80,
+            190
+          ],
+          "outputRgb": [
+            4,
+            76,
+            192
+          ]
+        },
+        {
+          "inputRgb": [
+            50,
+            160,
+            70
+          ],
+          "outputRgb": [
+            22,
+            170,
+            48
+          ]
+        },
+        {
+          "inputRgb": [
+            127,
+            127,
+            127
+          ],
+          "outputRgb": [
+            144,
+            145,
+            145
+          ]
+        }
+      ]
+    }
+  ]
+}

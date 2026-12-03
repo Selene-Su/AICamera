@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_natural">原片</string>
+    <string name="filter_clear">清透</string>
+    <string name="filter_warm_light">暖光</string>
+    <string name="filter_soft_portrait">柔和</string>
+    <string name="filter_vivid_landscape">鲜艳</string>
+    <string name="filter_soft_film">胶片</string>
+    <string name="filter_positive">正片</string>
+    <string name="filter_negative">负片</string>
+    <string name="filter_muted_natural">自然</string>
+    <string name="filter_mono">黑白</string>
+    <string name="filter_percent">%1$d%%</string>
+    <string name="filter_selected">✓ %1$s</string>
+    <string name="filter_recommended">%1$s · 推荐</string>
+    <string name="filter_reason_unreliable">画面变化较快或输入不可靠，暂不自动改变色调。</string>
+    <string name="filter_reason_clear">画面对比度或饱和度偏低，适度增强层次。</string>
+    <string name="filter_reason_cool">画面偏冷，适合轻微增加暖色。</string>
+    <string name="filter_reason_portrait">人物画面，降低对比度并柔化高光。</string>
+    <string name="filter_reason_landscape">风景画面，适度增加饱和度与层次。</string>
+    <string name="filter_reason_film">柔和色调候选，可手动选择。</string>
+    <string name="filter_reason_mono">黑白轮廓候选，可手动选择。</string>
+    <string name="filter_reason_natural">保留原始色调。</string>
+    <string name="filter_saved_original">原片已保存</string>
+    <string name="filter_saved_both">原片和处理后的照片已保存</string>
+    <string name="filter_saved_partial">原片已保存，处理后的照片未能保存</string>
+    <string name="filter_save_failed">拍摄未完成，请再拍一次</string>
+    <string name="filter_preview_fallback">增强预览暂不可用，已使用基础滤镜</string>
+    <string name="filter_reason_local_preference">参考本机已拍摄偏好</string>
+    <string name="filter_reason_preference_warmup">可先选择喜欢的效果</string>
+    <string name="filter_reason_model_unavailable">选择喜欢的效果</string>
+    <string name="filter_reason_adaptive_lut_prior">参考当前画面的学习式调色</string>
+</resources>

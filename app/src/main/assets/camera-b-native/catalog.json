@@ -1,0 +1,302 @@
+{
+  "rose_gold": {
+    "name": "玫瑰金",
+    "size": 17,
+    "path": "camera-b-native/rose_gold.rgb",
+    "internal": true
+  },
+  "amber": {
+    "name": "琥珀色",
+    "size": 17,
+    "path": "camera-b-native/amber.rgb",
+    "internal": true
+  },
+  "gold": {
+    "name": "金色",
+    "size": 17,
+    "path": "camera-b-native/gold.rgb",
+    "internal": true
+  },
+  "cool": {
+    "name": "冷调",
+    "size": 17,
+    "path": "camera-b-native/cool.rgb",
+    "internal": true
+  },
+  "neutral": {
+    "name": "中性",
+    "size": 17,
+    "path": "camera-b-native/neutral.rgb",
+    "internal": true
+  },
+  "t3-agfa-apx-100": {
+    "name": "爱克发 APX 100 街头黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-agfa-apx-100.rgb",
+    "internal": false
+  },
+  "t3-fuji-neopan-acros-100": {
+    "name": "富士 100 细腻灰阶",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-neopan-acros-100.rgb",
+    "internal": false
+  },
+  "t3-ilford-hp5-plus-400": {
+    "name": "伊尔福 HP5+ 400 纪实黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-ilford-hp5-plus-400.rgb",
+    "internal": false
+  },
+  "t3-kodak-tri-x-400": {
+    "name": "柯达 400 街拍黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-tri-x-400.rgb",
+    "internal": false
+  },
+  "t3-agfa-vista-100": {
+    "name": "爱克发 100 日光负片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-agfa-vista-100.rgb",
+    "internal": false
+  },
+  "t3-fuji-pro-400h": {
+    "name": "富士 400H 柔调人像",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-pro-400h.rgb",
+    "internal": false
+  },
+  "t3-fuji-superia-400": {
+    "name": "富士 400 街头彩片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-superia-400.rgb",
+    "internal": false
+  },
+  "t3-kodak-colorplus-200": {
+    "name": "柯达 200 旅行负片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-colorplus-200.rgb",
+    "internal": false
+  },
+  "t3-kodak-ektar-100": {
+    "name": "柯达 100 鲜彩负片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-ektar-100.rgb",
+    "internal": false
+  },
+  "t3-kodak-gold-200": {
+    "name": "柯达金 200 暖调负片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-gold-200.rgb",
+    "internal": false
+  },
+  "t3-kodak-portra-400": {
+    "name": "柯达 400 人像负片",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-portra-400.rgb",
+    "internal": false
+  },
+  "t3-kodak-ultra-max-400": {
+    "name": "柯达 400 旅行街景",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-ultra-max-400.rgb",
+    "internal": false
+  },
+  "t3-fuji-astia-100f": {
+    "name": "富士 100F 柔彩反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-astia-100f.rgb",
+    "internal": false
+  },
+  "t3-fuji-fortia-sp-50": {
+    "name": "富士 SP 50 浓彩反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-fortia-sp-50.rgb",
+    "internal": false
+  },
+  "t3-fuji-provia-100f": {
+    "name": "富士 100F 自然反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-provia-100f.rgb",
+    "internal": false
+  },
+  "t3-fuji-sensia-100": {
+    "name": "富士 100 日常反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-sensia-100.rgb",
+    "internal": false
+  },
+  "t3-fuji-velvia-50": {
+    "name": "富士 50 鲜彩风光",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-fuji-velvia-50.rgb",
+    "internal": false
+  },
+  "t3-kodak-ektachrome-100-gx": {
+    "name": "柯达 E100GX 暖调反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-ektachrome-100-gx.rgb",
+    "internal": false
+  },
+  "t3-kodak-elite-chrome-400": {
+    "name": "柯达 400 城市反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-elite-chrome-400.rgb",
+    "internal": false
+  },
+  "t3-kodak-kodachrome-64": {
+    "name": "柯达克罗姆 64 经典反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/t3-kodak-kodachrome-64.rgb",
+    "internal": false
+  },
+  "pd-polaroid-px-70": {
+    "name": "宝丽来 PX-70 即时彩片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-px-70.rgb",
+    "internal": false
+  },
+  "pd-polaroid-px-100uv-cold": {
+    "name": "宝丽来 PX-100UV+ 冷显影",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-px-100uv-cold.rgb",
+    "internal": false
+  },
+  "pd-polaroid-px-680": {
+    "name": "宝丽来 PX-680 旅行快照",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-px-680.rgb",
+    "internal": false
+  },
+  "pd-polaroid-time-zero-expired": {
+    "name": "宝丽来时光零号过期片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-time-zero-expired.rgb",
+    "internal": false
+  },
+  "pd-fuji-fp-100c": {
+    "name": "富士 FP-100C 彩色撕拉片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-fuji-fp-100c.rgb",
+    "internal": false
+  },
+  "pd-fuji-fp-3000b": {
+    "name": "富士 FP-3000B 黑白撕拉片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-fuji-fp-3000b.rgb",
+    "internal": false
+  },
+  "pd-polaroid-665": {
+    "name": "宝丽来 665 黑白即时片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-665.rgb",
+    "internal": false
+  },
+  "pd-polaroid-669": {
+    "name": "宝丽来 669 经典即时彩片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-669.rgb",
+    "internal": false
+  },
+  "pd-polaroid-690": {
+    "name": "宝丽来 690 暮光即时片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-690.rgb",
+    "internal": false
+  },
+  "pd-polaroid-polachrome": {
+    "name": "宝丽来即显幻灯片",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-polaroid-polachrome.rgb",
+    "internal": false
+  },
+  "pd-lomography-x-pro-slide-200": {
+    "name": "乐魔 200 交叉显影",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-lomography-x-pro-slide-200.rgb",
+    "internal": false
+  },
+  "pd-agfa-precisa-100": {
+    "name": "爱克发 100 风光反转",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-agfa-precisa-100.rgb",
+    "internal": false
+  },
+  "pd-fuji-superia-reala-100": {
+    "name": "富士 100 自然日光",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-fuji-superia-reala-100.rgb",
+    "internal": false
+  },
+  "pd-kodak-elite-100-xpro": {
+    "name": "柯达 100 正片负冲",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-kodak-elite-100-xpro.rgb",
+    "internal": false
+  },
+  "pd-agfa-ultra-color-100": {
+    "name": "爱克发绚彩 100",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-agfa-ultra-color-100.rgb",
+    "internal": false
+  },
+  "pd-lomography-redscale-100": {
+    "name": "乐魔红调 100",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-lomography-redscale-100.rgb",
+    "internal": false
+  },
+  "pd-rollei-ortho-25": {
+    "name": "禄来 25 正色黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-rollei-ortho-25.rgb",
+    "internal": false
+  },
+  "pd-kodak-hie-hs-infra": {
+    "name": "柯达 HIE 红外风格黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-kodak-hie-hs-infra.rgb",
+    "internal": false
+  },
+  "pd-kodak-bw-400-cn": {
+    "name": "柯达 BW400CN 染料黑白",
+    "size": 33,
+    "path": "camera-b/assets/luts/pd-kodak-bw-400-cn.rgb",
+    "internal": false
+  },
+  "slay-amber": {
+    "name": "琥珀晚照",
+    "size": 33,
+    "path": "camera-b/assets/luts/slay-amber.rgb",
+    "internal": false
+  },
+  "slay-fade": {
+    "name": "哑光褪色",
+    "size": 33,
+    "path": "camera-b/assets/luts/slay-fade.rgb",
+    "internal": false
+  },
+  "slay-neon": {
+    "name": "青紫霓虹",
+    "size": 33,
+    "path": "camera-b/assets/luts/slay-neon.rgb",
+    "internal": false
+  },
+  "slay-film": {
+    "name": "青影暖肤",
+    "size": 33,
+    "path": "camera-b/assets/luts/slay-film.rgb",
+    "internal": false
+  },
+  "slay-portrait": {
+    "name": "柔光肖像",
+    "size": 33,
+    "path": "camera-b/assets/luts/slay-portrait.rgb",
+    "internal": false
+  },
+  "gpuimage-sepia": {
+    "name": "棕褐旧照",
+    "size": 33,
+    "path": "camera-b-native/gpuimage-sepia.rgb",
+    "internal": false
+  }
+}

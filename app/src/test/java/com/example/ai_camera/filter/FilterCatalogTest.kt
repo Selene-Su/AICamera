@@ -1,0 +1,49 @@
+package com.example.ai_camera.filter
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class FilterCatalogTest {
+    @Test fun catalogContainsEveryUniquePresetAndLegacyMigration() {
+        assertEquals(FilterPresetId.entries.toSet(), FilterCatalog.presets.toSet())
+        assertEquals(FilterPresetId.entries.size, FilterCatalog.presets.size)
+        assertEquals(FilterPresetId.NATURAL, FilterPresetId.fromLegacy("NONE"))
+        assertEquals(FilterPresetId.WARM_LIGHT, FilterPresetId.fromLegacy("WARM"))
+        assertEquals(FilterPresetId.MONO, FilterPresetId.fromLegacy("MONO"))
+        assertEquals(FilterPresetId.NATURAL, FilterPresetId.fromLegacy("bad"))
+    }
+
+    @Test fun allZeroIntensityMatricesAreExactlyIdentity() {
+        FilterCatalog.presets.forEach {
+            assertArrayEquals(FilterCatalog.identityMatrix(), FilterCatalog.matrix(FilterCatalog.recipe(it, 0f)), 0f)
+        }
+    }
+
+    @Test fun allMatricesAreFiniteAndPreserveAlpha() {
+        FilterCatalog.presets.forEach {
+            val matrix = FilterCatalog.matrix(FilterCatalog.recipe(it))
+            assertEquals(20, matrix.size)
+            assertTrue(matrix.all(Float::isFinite))
+            assertArrayEquals(floatArrayOf(0f, 0f, 0f, 1f, 0f), matrix.sliceArray(15..19), 0f)
+        }
+    }
+
+    @Test fun intensityInterpolatesIdentityAndFullPreset() {
+        FilterCatalog.presets.forEach { id ->
+            val full = FilterCatalog.matrix(FilterCatalog.recipe(id))
+            val half = FilterCatalog.matrix(FilterCatalog.recipe(id, .5f))
+            val identity = FilterCatalog.identityMatrix()
+            full.indices.forEach { assertEquals((identity[it] + full[it]) / 2f, half[it], .00001f) }
+        }
+    }
+
+    @Test fun monoChannelsAgreeAndWarmMovesRedAboveBlue() {
+        val mono = FilterCatalog.matrix(FilterCatalog.recipe(FilterPresetId.MONO))
+        val input = floatArrayOf(70f, 150f, 220f)
+        fun output(matrix: FloatArray, row: Int) = (0..2).sumOf { (matrix[row * 5 + it] * input[it]).toDouble() }.toFloat() + matrix[row * 5 + 4]
+        assertEquals(output(mono, 0), output(mono, 1), .0001f)
+        assertEquals(output(mono, 1), output(mono, 2), .0001f)
+        val warm = FilterCatalog.matrix(FilterCatalog.recipe(FilterPresetId.WARM_LIGHT))
+        assertTrue(warm[0] > warm[12])
+    }
+}

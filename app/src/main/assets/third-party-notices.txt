@@ -1,0 +1,59 @@
+AICamera 0.4.0 third-party additions
+
+OpenCV 4.14.0 (org.opencv:opencv)
+Copyright OpenCV contributors.
+Licensed under the Apache License, Version 2.0.
+License text: APACHE-2.0.txt in this assets directory.
+Project and source: https://opencv.org/ and https://github.com/opencv/opencv
+
+OpenCV is used for local feature detection and pyramidal optical flow.
+No image upload or network inference is performed by AICamera.
+
+LiteRT 2.3.0 (com.google.ai.edge.litert:litert, litert-gpu, litert-npu-runtime-qualcomm)
+Copyright Google LLC. Apache License 2.0.
+Source: https://github.com/google-ai-edge/LiteRT/tree/v2.3.0
+
+MediaPipe MobileNetV3-Small image embedding weights
+Source and full provenance: models/mobilenet_v3_small_manifest.json
+Apache License 2.0; license explicitly embedded in model TFLITE_METADATA.
+
+Qualcomm QNN Runtime 2.50.0 (com.qualcomm.qti:qnn-runtime)
+Qualcomm AI Hub Model License; not an Apache-licensed component.
+License: models/QUALCOMM_QNN_LICENSE.pdf
+Notices: models/QUALCOMM_QNN_NOTICE.txt
+Distribution: https://repo.maven.apache.org/maven2/com/qualcomm/qti/qnn-runtime/2.50.0/
+
+NIMA MobileNet aesthetic AVA weights (FP16 conversion)
+Upstream: https://github.com/idealo/image-quality-assessment
+Converted weights: https://huggingface.co/litert-community/NIMA-LiteRT/tree/5e27e756cf38d2e738ee0c7c5d6f1c43f2073038
+License: Apache-2.0 (APACHE-2.0.txt). Converted model file SHA256 is recorded in model registry.
+
+Places365 ResNet18 weights (FP16 conversion)
+Attribution: Bolei Zhou, Agata Lapedriza, Aditya Khosla, Aude Oliva, Antonio Torralba.
+Places: A 10 million Image Database for Scene Recognition, IEEE TPAMI, 2017.
+Upstream project: https://github.com/CSAILVision/places365 and http://places2.csail.mit.edu/
+Pretrained weights: Attribution CC BY, as specified by the upstream README Acknowledgements and License.
+The upstream statement does not specify a CC BY version. MIT in models/places365_LICENSE covers repository code;
+it must not be read as replacing the pretrained-weight attribution condition.
+Conversion: https://huggingface.co/litert-community/Places365-ResNet18-LiteRT/tree/84c7567db15cf832bbeae925a0e53ddc3df9008a
+Changes: fixed-shape standard operators and FP16 weights for LiteRT; see model registry and model card.
+
+Image-Adaptive-3DLUT sRGB pretrained weights
+Author source: https://github.com/HuiZeng/Image-Adaptive-3DLUT/tree/b491f6df64a588864739a157db271e5c848e1805
+Hui Zeng, Jianrui Cai, Lida Li, Zisheng Cao, Lei Zhang.
+Learning Image-adaptive 3D Lookup Tables for High Performance Photo Enhancement in Real-time, IEEE TPAMI, 2022.
+Apache-2.0: models/adaptive_lut/LICENSE.
+AICamera changes: fixed-input NHWC LiteRT classifier; equivalent standard-op InstanceNorm;
+basis tensors reordered to the project LUT layout. Conversion scripts and numeric parity evidence are supplied.
+
+MediaPipe Pose Landmarker Lite (BlazePose GHUM, FP16, bundle version 1)
+Copyright Google LLC. Apache License 2.0, see APACHE-2.0.txt.
+Upstream model card and license: https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite/tree/105f65fd3484e46a25fe517a3722932d4392083c
+Unmodified weights: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+SHA-256: 59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a
+
+Camera B SDK 3.1.0
+The bundled GAIC and NIMA ONNX weights, ONNX Runtime Web 1.22.0, and photographic LUTs run on the device.
+See camera-b/ASSETS.json for the authors, source revisions, licenses and original file checksums.
+Full model and runtime notices are in camera-b/licenses/. LUT license texts are in camera-b/public/licenses/.
+The Android renderer uses the original RGB tables and a generated RGB8 copy of the GPUImage sepia CUBE.

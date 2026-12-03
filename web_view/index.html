@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:,">
+  <title>AICamera · 交互原型</title>
+  <link rel="stylesheet" href="styles.css?v=20261121-hdr-wordmark">
+  <link rel="stylesheet" href="camera-zoom.css?v=20261120-camera-dials">
+  <link rel="stylesheet" href="camera-tools.css?v=20261121-hdr-labels">
+  <link rel="stylesheet" href="camera-ruler.css?v=20261120-beauty-ai">
+  <link rel="stylesheet" href="camera-filters.css?v=20261120-camera-dials">
+  <link rel="stylesheet" href="composition.css?v=20261201-ai-spectrum">
+  <script src="ai-films.js?v=20261201-ai-dock" defer></script>
+  <script src="scene-subjects.js?v=20261121-tap-subject" defer></script>
+  <script src="app.js?v=20261201-cloud-view" defer></script>
+</head>
+<body>
+  <header class="workspace-header">
+    <a class="wordmark" href="index.html">AICamera <span>交互原型</span></a>
+    <nav class="workspace-tabs" aria-label="评审视图"><button data-view="experience" aria-pressed="true">交互体验</button><button data-view="overview" aria-pressed="false">页面一览</button><button data-view="architecture" aria-pressed="false">交互说明</button></nav>
+    <span class="workspace-status">DESIGN PROTOTYPE</span>
+  </header>
+  <main class="workspace" id="experience">
+    <aside class="navigator" aria-label="原型页面"><p class="section-label">体验路径</p><div id="navigation"></div><button class="restart" data-demo="restart"><img src="assets/icons/arrow-counter-clockwise.svg" alt="">从头体验</button><div class="navigator-note">一台完整的相机。<br>需要时，再打开 AI。</div></aside>
+    <section class="device-stage" aria-label="交互式相机原型">
+      <div class="stage-heading"><span id="stage-title">相机 · 照片</span><a id="phone-link" href="?view=phone" target="_blank" rel="noopener" aria-label="打开独立预览"><img src="assets/icons/arrows-out.svg" alt=""></a></div>
+      <div class="device-slot"><div class="camera-app" id="camera-app" data-testid="device-screen"></div></div>
+      <p class="stage-caption">顶部箭头打开快捷设置 · 从倍率上滑调出变焦滚轮</p>
+    </section>
+    <aside class="inspector" aria-label="场景演示">
+      <p class="section-label">当前体验</p><h1 id="inspector-title">打开，就能拍。</h1><p id="inspector-description"></p>
+      <div class="scenario-control"><label for="scene-select">拍摄场景</label><select id="scene-select"><option value="person">露台人像</option><option value="still">窗边静物</option><option value="multi">多个候选主体</option></select></div>
+      <section class="simulation"><div class="section-label">模拟现场 <span>仅用于评审</span></div><div id="simulation-controls"></div></section>
+      <div class="event"><span class="section-label">刚刚发生</span><p id="event-log" role="status">相机已准备好。</p></div>
+      <p class="prototype-note">本原型用示例画面演示相机、端侧 AI 与云端 AI。照片可编辑、导出，视频由示例画面生成。成片与参考保留在本次体验中。</p>
+    </aside>
+  </main>
+  <section id="overview" class="overview" hidden></section><section id="architecture" class="architecture" hidden></section>
+</body>
+</html>

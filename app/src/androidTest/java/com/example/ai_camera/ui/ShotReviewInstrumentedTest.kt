@@ -1,0 +1,237 @@
+package com.example.ai_camera.ui
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
+import android.os.SystemClock
+import android.test.InstrumentationTestCase
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import androidx.lifecycle.ViewModelProvider
+import com.example.ai_camera.ShotReviewActivity
+import com.example.ai_camera.ShotReviewModel
+import com.example.ai_camera.camera.PhotoLook
+import com.example.ai_camera.camera.PhotoStore
+import com.example.ai_camera.filter.FilterCatalog
+import com.example.ai_camera.filter.FilterPresetId
+import org.json.JSONObject
+import java.io.File
+import kotlin.math.abs
+
+@Suppress("DEPRECATION")
+class ShotReviewInstrumentedTest : InstrumentationTestCase() {
+    fun testAlignedShotReviewSelectsFromOriginalAndKeepsOneCopy() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("review-ui-", ".jpg", context.cacheDir)
+        val input = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
+        val uris = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        try {
+            input.eraseColor(Color.rgb(148, 50, 120))
+            source.outputStream().use { check(input.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+            val original = checkNotNull(PhotoStore(context).save(source, FilterCatalog.recipe(FilterPresetId.NATURAL)).originalUri)
+            uris += original
+            val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
+                data = original
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putStringArrayListExtra("ranks", arrayListOf(FilterPresetId.MONO.name))
+                putExtra("rank_strengths", floatArrayOf(.34f))
+                putExtra("rank_color_matrices", booleanArrayOf(false))
+                putExtra("capture_strength", 1f)
+                ShotReviewActivity.attachCameraBLooks(this, JSONObject("""{"recommendedLookId":"amber","looks":[
+                    {"role":"filter","lookId":"amber","config":{"presetId":"amber","paletteX":0.53,"paletteY":0.52,"intensity":0.87}}]}"""))
+            }) as ShotReviewActivity
+            activity = shot
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            fun control(description: String) = all(shot.window.decorView).first { it.contentDescription == description }
+            instrumentation.runOnMainSync {
+                assertEquals(FilterPresetId.NATURAL.name, model.selected)
+                assertEquals(listOf(FilterPresetId.NATURAL.name, FilterPresetId.MONO.name, "amber"), model.candidates)
+                assertEquals(View.GONE, control("保存副本").visibility)
+                control("黑白").performClick()
+            }
+            waitUi { model.ready && model.selected == FilterPresetId.MONO.name }
+            val expected = PhotoStore(context).renderReview(checkNotNull(BitmapFactory.decodeFile(source.path)),
+                FilterCatalog.recipe(FilterPresetId.MONO, .34f), PhotoLook(), watermark = false)
+            try {
+                instrumentation.runOnMainSync {
+                    assertColorNear(checkNotNull(model.image).getPixel(30, 30), expected.getPixel(30, 30))
+                }
+            } finally { expected.recycle() }
+            instrumentation.runOnMainSync {
+                val save = control("保存副本")
+                assertTrue(save.isEnabled)
+                save.performClick()
+                assertFalse(save.isEnabled)
+            }
+            waitUi { model.lastCopy != null }
+            instrumentation.runOnMainSync {
+                uris += checkNotNull(model.lastCopy)
+                assertFalse(control("保存副本").isEnabled)
+                control("原图").performClick()
+            }
+            waitUi { model.ready && model.selected == FilterPresetId.NATURAL.name }
+            instrumentation.runOnMainSync {
+                assertEquals(View.GONE, control("保存副本").visibility)
+                assertTrue((control("继续拍摄") as Button).performClick())
+                assertTrue(shot.isFinishing)
+            }
+            assertTrue(context.contentResolver.openInputStream(original)!!.use { it.readBytes() }.contentEquals(source.readBytes()))
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            input.recycle()
+            source.delete()
+            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    fun testCameraBRendersRecommendedExternalAndBuiltInLooksAndSavesFullSizeCopy() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("sdk-review-", ".jpg", context.cacheDir)
+        val input = Bitmap.createBitmap(1600, 960, Bitmap.Config.ARGB_8888)
+        val uris = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        try {
+            val colors = IntArray(input.width * input.height) { index ->
+                if (index % input.width < input.width / 2) Color.rgb(148, 50, 120) else Color.rgb(25, 180, 210)
+            }
+            input.setPixels(colors, 0, input.width, 0, 0, input.width, input.height)
+            source.outputStream().use { check(input.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            val original = checkNotNull(PhotoStore(context).save(source, FilterCatalog.recipe(FilterPresetId.NATURAL)).originalUri)
+            uris += original
+            val external = "t3-kodak-portra-400"
+            val group = JSONObject("""{
+                "recommendedLookId":"$external", "looks":[
+                  {"role":"original","lookId":"standard","config":{"presetId":"standard","intensity":0,"paletteX":0.5,"paletteY":0.5}},
+                  {"role":"filter","lookId":"$external","config":{"presetId":"standard","lookId":"$external","intensity":0.69,"paletteX":0.72,"paletteY":0.4}},
+                  {"role":"filter","lookId":"amber","config":{"presetId":"amber","intensity":0.87,"paletteX":0.53,"paletteY":0.52}}
+                ]}""")
+            val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
+                data = original
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("format", "PNG")
+                ShotReviewActivity.attachCameraBLooks(this, group)
+            }) as ShotReviewActivity
+            activity = shot
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
+            waitUi { model.ready && model.selected == external }
+            lateinit var preview: Bitmap
+            instrumentation.runOnMainSync {
+                preview = checkNotNull(model.image)
+                assertTrue(preview.width < input.width)
+                // Reference RGB values from the SDK's gradeBytes. JPEG decoding can differ by a few levels.
+                assertColorNear(preview.getPixel(preview.width / 4, preview.height / 2), Color.rgb(192, 39, 136))
+                assertColorNear(preview.getPixel(preview.width * 3 / 4, preview.height / 2), Color.rgb(11, 209, 240))
+                all(shot.window.decorView).first { it.contentDescription == "保存副本" }.performClick()
+            }
+            waitUi { model.lastCopy != null }
+            val copyUri = checkNotNull(model.lastCopy)
+            uris += copyUri
+            val copy = context.contentResolver.openInputStream(copyUri)!!.use { checkNotNull(BitmapFactory.decodeStream(it)) }
+            try {
+                assertEquals(input.width, copy.width)
+                assertEquals(input.height, copy.height)
+                assertEquals(preview.getPixel(preview.width / 4, preview.height / 2), copy.getPixel(copy.width / 4, copy.height / 2))
+                assertEquals(preview.getPixel(preview.width * 3 / 4, preview.height / 2), copy.getPixel(copy.width * 3 / 4, copy.height / 2))
+            } finally { copy.recycle() }
+            instrumentation.runOnMainSync {
+                all(shot.window.decorView).first { it.contentDescription == model.title("amber") }.performClick()
+            }
+            waitUi { model.ready && model.selected == "amber" }
+            instrumentation.runOnMainSync {
+                assertColorNear(checkNotNull(model.image).getPixel(preview.width / 4, preview.height / 2), Color.rgb(145, 41, 89))
+                assertColorNear(checkNotNull(model.image).getPixel(preview.width * 3 / 4, preview.height / 2), Color.rgb(35, 179, 208))
+            }
+            assertTrue(context.contentResolver.openInputStream(original)!!.use { it.readBytes() }.contentEquals(source.readBytes()))
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            input.recycle()
+            source.delete()
+            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    fun testLockedNaturalKeepsCaptureAndShowsUneditedOriginal() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("locked-review-", ".jpg", context.cacheDir)
+        val input = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
+        val uris = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        try {
+            input.eraseColor(Color.rgb(238, 72, 20))
+            source.outputStream().use { check(input.compress(Bitmap.CompressFormat.JPEG, 100, it)) }
+            val result = PhotoStore(context).save(source, FilterCatalog.recipe(FilterPresetId.NATURAL),
+                watermark = true, look = PhotoLook(classic = true))
+            val original = checkNotNull(result.originalUri).also { uris += it }
+            val captured = checkNotNull(result.filteredUri).also { uris += it }
+            val b = JSONObject("""{"recommendedLookId":"amber","looks":[
+                {"role":"filter","lookId":"amber","config":{"presetId":"amber","paletteX":0.53,"paletteY":0.52,"intensity":0.87}}]}""")
+            val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
+                data = original
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("captured", captured.toString())
+                putExtra("classic", true)
+                putExtra("watermark", true)
+                putExtra("capture_filter", FilterPresetId.NATURAL.name)
+                putExtra("capture_filter_locked", true)
+                ShotReviewActivity.attachCameraBLooks(this, b)
+            }) as ShotReviewActivity
+            activity = shot
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            var capturedPixel = 0
+            instrumentation.runOnMainSync {
+                assertEquals("拍摄成片", model.title(model.selected))
+                assertTrue(model.selectedIsStored)
+                capturedPixel = checkNotNull(model.image).getPixel(30, 30)
+                all(shot.window.decorView).first { it.contentDescription == "原图" }.performClick()
+            }
+            waitUi { model.ready && model.selected == FilterPresetId.NATURAL.name }
+            val raw = checkNotNull(BitmapFactory.decodeFile(source.absolutePath))
+            try {
+                instrumentation.runOnMainSync {
+                    val pixel = checkNotNull(model.image).getPixel(30, 30)
+                    assertEquals(raw.getPixel(30, 30), pixel)
+                    assertTrue(capturedPixel != pixel)
+                    assertTrue(model.selectedIsStored)
+                    assertEquals(View.GONE, all(shot.window.decorView).first { it.contentDescription == "保存副本" }.visibility)
+                    assertTrue("amber" in model.candidates)
+                }
+            } finally { raw.recycle() }
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            input.recycle()
+            source.delete()
+            uris.forEach { if (it.scheme == "file") File(checkNotNull(it.path)).delete() else context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    private fun assertColorNear(actual: Int, expected: Int) {
+        val difference = maxOf(abs(Color.red(actual) - Color.red(expected)), abs(Color.green(actual) - Color.green(expected)),
+            abs(Color.blue(actual) - Color.blue(expected)))
+        assertTrue("Actual ${Integer.toHexString(actual)}, expected ${Integer.toHexString(expected)}", difference <= 4)
+    }
+
+    private fun waitUi(predicate: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 15000L
+        while (SystemClock.uptimeMillis() < deadline) {
+            var ok = false
+            instrumentation.runOnMainSync { ok = predicate() }
+            if (ok) return
+            SystemClock.sleep(30L)
+        }
+        fail("Review did not reach the expected state")
+    }
+
+    private fun all(view: View): List<View> = buildList {
+        add(view)
+        if (view is ViewGroup) repeat(view.childCount) { addAll(all(view.getChildAt(it))) }
+    }
+}

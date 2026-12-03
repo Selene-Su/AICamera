@@ -1,0 +1,84 @@
+.camera-films {
+  --film-size: clamp(45px, 14.4cqw, 66px);
+  --film-gap: clamp(9px, 2.85cqw, 14px);
+  position: absolute;
+  z-index: 8;
+  inset: auto 0 0;
+  color: white;
+  text-align: center;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgb(0 0 0 / .19) 66%, rgb(0 0 0 / .35));
+}
+.camera-films h2 {
+  margin: 0 0 clamp(10px, 3.8cqw, 18px);
+  font-size: clamp(13px, 3.6cqw, 16px);
+  line-height: 1.4;
+  font-weight: 550;
+  text-shadow: 0 1px 4px #000a;
+}
+.film-reel {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--film-gap);
+  padding: 6px 0 clamp(8px, 2.7cqw, 13px);
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  user-select: none;
+  pointer-events: auto;
+}
+.film-reel::-webkit-scrollbar { display: none; }
+.film-reel::before, .film-reel::after {
+  content: "";
+  flex: 0 0 calc((100% - var(--film-size)) / 2 - var(--film-gap));
+}
+.film-reel.dragging { scroll-snap-type: none; cursor: grabbing; }
+.film-option {
+  flex: 0 0 var(--film-size);
+  width: var(--film-size);
+  padding: 0;
+  display: grid;
+  justify-items: center;
+  row-gap: clamp(8px, 2.25cqw, 11px);
+  scroll-snap-align: center;
+  color: white;
+  border-radius: 0;
+}
+.film-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 20%;
+}
+.film-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.film-option[aria-pressed="true"] .film-thumb {
+  outline: clamp(2px, .73cqw, 3.5px) solid white;
+  outline-offset: 2.7px;
+}
+.film-ribbon {
+  position: absolute;
+  inset: auto 0 0;
+  padding: .12em 0 .15em;
+  background: rgb(164 69 10 / .87);
+  color: white;
+  font: 600 clamp(8px, 2.5cqw, 11px)/1.25 Arial, sans-serif;
+  letter-spacing: .05em;
+}
+.film-ribbon[data-family="LEICA"] { background: rgb(165 18 23 / .88); }
+.film-ribbon[data-family="MONO"] { background: rgb(45 45 47 / .85); }
+.film-name {
+  font-size: clamp(11px, 2.9cqw, 14px);
+  line-height: 1.35;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000c;
+}

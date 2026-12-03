@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "fps": 25,
+  "frameSize": [480, 640],
+  "scenes": [
+    {
+      "id": "landscape_curve",
+      "scenario": "树冠：从偏左的取景位置沿弧线移镜，轻微放大，对齐后停住",
+      "targetKind": "region",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.535, 0.50],
+      "target": [0.477, 0.4565, 0.116, 0.087],
+      "camera": [[0, 0.40, 0.445, 0.58], [12, 0.40, 0.445, 0.58], [43, 0.535, 0.50, 0.54]],
+      "cameraBezier": {"12": [[0.41, 0.59], [0.52, 0.63]]},
+      "photo": {
+        "file": "originals/landscape.jpg",
+        "title": "Joshua tree at Joshua Tree National Park",
+        "author": "Ciar",
+        "license": "PD-self (worldwide)",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/97/Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+        "dimensions": [2304, 3072],
+        "sha256": "5871cf32c44d3cc78403fd69b22f6145e7fd2454812487a4a44108414b9e9e23"
+      }
+    }
+  ]
+}

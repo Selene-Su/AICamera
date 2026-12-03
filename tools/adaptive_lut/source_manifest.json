@@ -1,0 +1,49 @@
+{
+  "repository": "https://github.com/HuiZeng/Image-Adaptive-3DLUT",
+  "commit": "b491f6df64a588864739a157db271e5c848e1805",
+  "license": "Apache-2.0",
+  "files": {
+    "pretrained_models/sRGB/classifier.pth": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/pretrained_models/sRGB/classifier.pth",
+      "file": "tools/adaptive_lut/source/classifier.pth",
+      "sha256": "bae9865395625ecae58cfe86147e521093bb1e29e7b2544e02adb238b8035021",
+      "sizeBytes": 1083261
+    },
+    "pretrained_models/sRGB/LUTs.pth": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/pretrained_models/sRGB/LUTs.pth",
+      "file": "tools/adaptive_lut/source/LUTs.pth",
+      "sha256": "c1bb2bc4b7239c1a7e96159f5923123ba796b1fceb0b8c3132b423ea825b821a",
+      "sizeBytes": 1294452
+    },
+    "models_x.py": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/models_x.py",
+      "file": "tools/adaptive_lut/source/models_x.py",
+      "sha256": "5553ed2306152ecb31a51951f20388de65b96898ddeb4b9d03dc52bf3aa7ad9e",
+      "sizeBytes": 8474
+    },
+    "demo_eval.py": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/demo_eval.py",
+      "file": "tools/adaptive_lut/source/demo_eval.py",
+      "sha256": "6d41a39d39041a098cccef085571816935955f9bba42810d4059e3d01dce5bcd",
+      "sizeBytes": 2793
+    },
+    "trilinear_cpp/src/trilinear.cpp": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/trilinear_cpp/src/trilinear.cpp",
+      "file": "tools/adaptive_lut/source/trilinear.cpp",
+      "sha256": "5b2b132b625b4bb1ba802213831dcb02e6d4c70b0fffad99f6d3b045da988185",
+      "sizeBytes": 7615
+    },
+    "LICENSE": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/LICENSE",
+      "file": "tools/adaptive_lut/source/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "sizeBytes": 11357
+    },
+    "utils/generate_identity_3DLUT.py": {
+      "url": "https://raw.githubusercontent.com/HuiZeng/Image-Adaptive-3DLUT/b491f6df64a588864739a157db271e5c848e1805/utils/generate_identity_3DLUT.py",
+      "file": "tools/adaptive_lut/source/generate_identity_3DLUT.py",
+      "sha256": "7937c63236eac6603bce25a4cb0da7ee72ae86b58d8651883386aa5f8f1606b1",
+      "sizeBytes": 618
+    }
+  }
+}

@@ -1,0 +1,521 @@
+{
+  "models": {
+    "gaic": {
+      "sha256": "bb116cb351cdf9759b4ac19fc17a691b9f97032eb794cd08ab318e3df04de5e5",
+      "source": "https://github.com/HuiZeng/Grid-Anchor-based-Image-Cropping-Pytorch",
+      "upstream": "journal MobileNetV2",
+      "checkpointSha256": "dd649fdeac59bb586d9f47cbb2fd768584c8d943670247d035260ca8fa6f1d5e",
+      "repositoryLicense": "licenses/gaic-MIT.txt"
+    },
+    "nima": {
+      "sha256": "57307bde8ed6e43c224fd5400e8ad0d5460264e319ad41e8555de34b75a314ba",
+      "source": "https://github.com/idealo/image-quality-assessment",
+      "upstream": "MobileNetV1 AVA aesthetics",
+      "checkpointGitBlob": "003fb321ce92445e41d708144a3656589f9214e7",
+      "repositoryLicense": "licenses/nima-Apache-2.0.txt"
+    }
+  },
+  "luts": [
+    {
+      "id": "t3-agfa-apx-100",
+      "file": "assets/luts/t3-agfa-apx-100.rgb",
+      "sha256": "e6f1ce521191f59d76762e5fa460d0ceb1b287a6cefdb19cd8b0da8c1c35d49c",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Black%20and%20White%20-%20AGFA%20APX%20100.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-neopan-acros-100",
+      "file": "assets/luts/t3-fuji-neopan-acros-100.rgb",
+      "sha256": "56061441be96c9134f03fa18bf404b5e95a80d2fbe19002a04e4fc91452075f7",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Black%20and%20White%20-%20Fuji%20Neopan%20Acros%20100.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-ilford-hp5-plus-400",
+      "file": "assets/luts/t3-ilford-hp5-plus-400.rgb",
+      "sha256": "867ea914e84dd0956d7a53361e2e37fa742bb5028fc00c2b6e31ddd691e14aaa",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Black%20and%20White%20-%20Ilford%20HP5%20Plus%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-tri-x-400",
+      "file": "assets/luts/t3-kodak-tri-x-400.rgb",
+      "sha256": "e5bfd2666ea916837e2694b57b6bca416926fcda914da9883f8d534c7d0c6417",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Black%20and%20White%20-%20Kodak%20Tri-X%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-agfa-vista-100",
+      "file": "assets/luts/t3-agfa-vista-100.rgb",
+      "sha256": "0a189a69d6c2a26e451cbbf3e08b6bea766546e9d717b3c37a42c443251b3843",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Agfa%20Vista%20100.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-pro-400h",
+      "file": "assets/luts/t3-fuji-pro-400h.rgb",
+      "sha256": "68c205458152e4823987c614238cba57748de3c5992f6dda6338262195da22b7",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Fuji%20Pro%20400H.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-superia-400",
+      "file": "assets/luts/t3-fuji-superia-400.rgb",
+      "sha256": "b97f707bea44b03205b793dcaebd012b68393d7d312f4f0cfdf385cfeb3849c4",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Fuji%20Superia%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-colorplus-200",
+      "file": "assets/luts/t3-kodak-colorplus-200.rgb",
+      "sha256": "44147f4a71cf557ec81b16eaf1aac0b53f4036d4e31152c48d3bf0c03989fcee",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Kodak%20ColorPlus%20200.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-ektar-100",
+      "file": "assets/luts/t3-kodak-ektar-100.rgb",
+      "sha256": "05f5cda0a4ff0fea7e0e6e0e13942a7382dd290e426995eb92eecaf236063384",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Kodak%20Ektar%20100.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-gold-200",
+      "file": "assets/luts/t3-kodak-gold-200.rgb",
+      "sha256": "542166a7f7da71e8a3c419eefc9993f26086b12de77722d9bb3e67d92dd6844e",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Kodak%20Gold%20200.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-portra-400",
+      "file": "assets/luts/t3-kodak-portra-400.rgb",
+      "sha256": "8da4e1d5fd6c63f91d19f9bddbeeee4b927e3097acc6ed8c6f1e8962a9aeef93",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Kodak%20Portra%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-ultra-max-400",
+      "file": "assets/luts/t3-kodak-ultra-max-400.rgb",
+      "sha256": "c6b233e812d292c119ba0b58196706f84d50a40ddb0788ec1170bbdb566b206d",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Negative%20-%20Kodak%20Ultra%20Max%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-astia-100f",
+      "file": "assets/luts/t3-fuji-astia-100f.rgb",
+      "sha256": "29bccaea86de648428979142966eaaab1144014cc5b1fc6cb5e15581dd423570",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Fuji%20Astia%20100F.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-fortia-sp-50",
+      "file": "assets/luts/t3-fuji-fortia-sp-50.rgb",
+      "sha256": "f8e9b40fe4f69b21b4f61818dbeead5c3309768b96de36524355d76e73263bbc",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Fuji%20Fortia%20SP%2050.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-provia-100f",
+      "file": "assets/luts/t3-fuji-provia-100f.rgb",
+      "sha256": "1afab6393e9f5a3f13059160926494488b2bfdbfce681f9864aaa3505b67795d",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Fuji%20Provia%20100F.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-sensia-100",
+      "file": "assets/luts/t3-fuji-sensia-100.rgb",
+      "sha256": "45500e53fad128cfcce8190e1036ff27379eac223dc7630d0be0c4131633c480",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Fuji%20Sensia%20100.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-fuji-velvia-50",
+      "file": "assets/luts/t3-fuji-velvia-50.rgb",
+      "sha256": "71e3e2ba0f42d411fa95a7eb10a31395a27a4655a35adfe6eb6c5f4ca2ba6104",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Fuji%20Velvia%2050.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-ektachrome-100-gx",
+      "file": "assets/luts/t3-kodak-ektachrome-100-gx.rgb",
+      "sha256": "a20960ebcba8070659666fb692cf4d8a68d3df07df72b1293aa446652bd52028",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Kodak%20Ektachrome%20100%20GX.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-elite-chrome-400",
+      "file": "assets/luts/t3-kodak-elite-chrome-400.rgb",
+      "sha256": "ac19bd2a7b07ea4e502077e5fac1ad5e774a1568ef18978802c68e31931fdf65",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Kodak%20Elite%20Chrome%20400.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "t3-kodak-kodachrome-64",
+      "file": "assets/luts/t3-kodak-kodachrome-64.rgb",
+      "sha256": "b7648f94a179ff64484cb757317cc715857a21dbaa66a9e8842b4d065b6be2cf",
+      "author": "João Almeida",
+      "upstream": "https://github.com/t3mujinpack/t3mujinpack/blob/0b421f3e25209ed78253d1724a29cc6255c5e7fe/haldcluts/t3mujinpack%20-%20Color%20Slide%20-%20Kodak%20Kodakchrome%2064.png",
+      "revision": "0b421f3e25209ed78253d1724a29cc6255c5e7fe",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "MIT",
+      "licenseFile": "public/licenses/t3mujinpack-MIT.txt"
+    },
+    {
+      "id": "pd-polaroid-px-70",
+      "file": "assets/luts/pd-polaroid-px-70.rgb",
+      "sha256": "eba9cdf4ceaa71eaffcb0fc3d98256dbd03da8ba5a862dfd445407e7f944398f",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_consumer/polaroid_px-70.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-px-100uv-cold",
+      "file": "assets/luts/pd-polaroid-px-100uv-cold.rgb",
+      "sha256": "c9884e9f6ccb536181f05d52f1761127795777caaa704e906593d5933deb28f0",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_consumer/polaroid_px-100uv%2B_cold.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-px-680",
+      "file": "assets/luts/pd-polaroid-px-680.rgb",
+      "sha256": "eb2b973567236503e3d72fd798fb892f2643487c0697aa3fe0c50188afa32c96",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_consumer/polaroid_px-680.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-time-zero-expired",
+      "file": "assets/luts/pd-polaroid-time-zero-expired.rgb",
+      "sha256": "6dfbc4c671043793cdae9cbbb1e32945fab626216906b95a41bcf19134145dbd",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_consumer/polaroid_time_zero_(expired).png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-fuji-fp-100c",
+      "file": "assets/luts/pd-fuji-fp-100c.rgb",
+      "sha256": "5bcb237e053b4dfc9d3d7b648d6ed05226a0b8347c4fcda0487292d8a44ca17b",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_pro/fuji_fp-100c.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-fuji-fp-3000b",
+      "file": "assets/luts/pd-fuji-fp-3000b.rgb",
+      "sha256": "03e3e00980d82af4461dd4c32b4df61394895b4ad07fc8585095b5b6309c0741",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_pro/fuji_fp-3000b.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-665",
+      "file": "assets/luts/pd-polaroid-665.rgb",
+      "sha256": "3de4da34ceb60e7974d00ff8fdf92a3c7f0842b2a9bb5ccf3d03252f92985aef",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_pro/polaroid_665.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-669",
+      "file": "assets/luts/pd-polaroid-669.rgb",
+      "sha256": "4378476d046a6a5fc594f472e925cd13dbb5037833fe22d5d07bd656266e4a91",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_pro/polaroid_669.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-690",
+      "file": "assets/luts/pd-polaroid-690.rgb",
+      "sha256": "f590b2e7b9535e21bcb216c4a6db2515c6ba4699f0810fed33400c1dfc11b68e",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/instant_pro/polaroid_690.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-polaroid-polachrome",
+      "file": "assets/luts/pd-polaroid-polachrome.rgb",
+      "sha256": "ea637e9ec7121964526f2690da73f3ac55a87e9c19c0a9a47e1b3ba452053b0c",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/colorslide/polaroid_polachrome.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-lomography-x-pro-slide-200",
+      "file": "assets/luts/pd-lomography-x-pro-slide-200.rgb",
+      "sha256": "b5021b69e8acce3f7611aee4a47e6d4283e772d9d39a71b39e16b6aebcc1653f",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/colorslide/lomography_x-pro_slide_200.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-agfa-precisa-100",
+      "file": "assets/luts/pd-agfa-precisa-100.rgb",
+      "sha256": "accc48a5f71b5655fba6d6076268fdb8b41e3d680b902a77c2f047d796311ebb",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/colorslide/agfa_precisa_100.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-fuji-superia-reala-100",
+      "file": "assets/luts/pd-fuji-superia-reala-100.rgb",
+      "sha256": "7a51be39ee008ab9a83178bfe009276beff0942754f7201c34d83af88af90a9d",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/negative_color/fuji_superia_reala_100.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-kodak-elite-100-xpro",
+      "file": "assets/luts/pd-kodak-elite-100-xpro.rgb",
+      "sha256": "64ef0657522fcee2f109a479ec04be6e62f82a179152db1caa5f2879b2773e4b",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/negative_color/kodak_elite_100_xpro.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-agfa-ultra-color-100",
+      "file": "assets/luts/pd-agfa-ultra-color-100.rgb",
+      "sha256": "126801a157cb5e9ac8da5c62d3ad23ae28b2b8a1009d187195bbb2425adbd4f4",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/negative_color/agfa_ultra_color_100.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-lomography-redscale-100",
+      "file": "assets/luts/pd-lomography-redscale-100.rgb",
+      "sha256": "50e78d503c003bcf3defbb3c71a66497ba86a435baa9ce174bc6040961d959b4",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/negative_color/lomography_redscale_100.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-rollei-ortho-25",
+      "file": "assets/luts/pd-rollei-ortho-25.rgb",
+      "sha256": "2767cc416a86efb6daa7e367b81118ed89b3172ac1a0fb42823d84d27216601a",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/bw/rollei_ortho_25.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-kodak-hie-hs-infra",
+      "file": "assets/luts/pd-kodak-hie-hs-infra.rgb",
+      "sha256": "6c38a7a7f3732a6d25927e08bfa4ab8693b39ba349664fd864f3c0078e91469f",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/bw/kodak_hie_(hs_infra).png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "pd-kodak-bw-400-cn",
+      "file": "assets/luts/pd-kodak-bw-400-cn.rgb",
+      "sha256": "1107ca8462510e5b4c7663f2d29f574dce1ddd2d7487a23e96325d3db7b50713",
+      "author": "Pat David",
+      "upstream": "https://github.com/NatronGitHub/clut/blob/af7b50d4caf6244fb6895a647f5b6a84efe7931a/bw/kodak_bw_400_cn.png",
+      "revision": "af7b50d4caf6244fb6895a647f5b6a84efe7931a",
+      "modifications": "Trilinearly resampled the original Hald PNG to a 33³ sRGB display LUT and quantized to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-SA-4.0",
+      "licenseFile": "public/licenses/Pat-David-CC-BY-SA-4.0.txt"
+    },
+    {
+      "id": "slay-amber",
+      "file": "assets/luts/slay-amber.rgb",
+      "sha256": "1b295a72f9bb3b978a50c75563398bd7e31abc561eabea8d7e104ae78b847337",
+      "author": "slay",
+      "upstream": "https://github.com/slaycamera/luts/blob/a1709044efe115640dde1dee17d4185fc059af0d/luts/slay-01-amber.cube",
+      "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+      "modifications": "Quantized the original 33³ display LUT to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-4.0",
+      "licenseFile": "public/licenses/slay-CC-BY-4.0.txt"
+    },
+    {
+      "id": "slay-fade",
+      "file": "assets/luts/slay-fade.rgb",
+      "sha256": "6440ee86e28ffc43ddaba954cc84c19b90638be7838692b4a72e77a73386fbcd",
+      "author": "slay",
+      "upstream": "https://github.com/slaycamera/luts/blob/a1709044efe115640dde1dee17d4185fc059af0d/luts/slay-02-fade.cube",
+      "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+      "modifications": "Quantized the original 33³ display LUT to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-4.0",
+      "licenseFile": "public/licenses/slay-CC-BY-4.0.txt"
+    },
+    {
+      "id": "slay-neon",
+      "file": "assets/luts/slay-neon.rgb",
+      "sha256": "766df7fa10a6dd9ce911ef30936d08257c337b504d77a2651ea94c13b4dfe0d2",
+      "author": "slay",
+      "upstream": "https://github.com/slaycamera/luts/blob/a1709044efe115640dde1dee17d4185fc059af0d/luts/slay-03-neon.cube",
+      "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+      "modifications": "Quantized the original 33³ display LUT to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-4.0",
+      "licenseFile": "public/licenses/slay-CC-BY-4.0.txt"
+    },
+    {
+      "id": "slay-film",
+      "file": "assets/luts/slay-film.rgb",
+      "sha256": "7e11ade757d77159d0210e59639648338727c7b7fefaa876b80d240bcd9868f1",
+      "author": "slay",
+      "upstream": "https://github.com/slaycamera/luts/blob/a1709044efe115640dde1dee17d4185fc059af0d/luts/slay-04-film.cube",
+      "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+      "modifications": "Quantized the original 33³ display LUT to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-4.0",
+      "licenseFile": "public/licenses/slay-CC-BY-4.0.txt"
+    },
+    {
+      "id": "slay-portrait",
+      "file": "assets/luts/slay-portrait.rgb",
+      "sha256": "c2036366359a40827d55177ce6156033044816fec79cc0009d6caf847bf00258",
+      "author": "slay",
+      "upstream": "https://github.com/slaycamera/luts/blob/a1709044efe115640dde1dee17d4185fc059af0d/luts/slay-05-portrait.cube",
+      "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+      "modifications": "Quantized the original 33³ display LUT to RGB8, red index fastest. Chinese descriptions and default blend are project curation.",
+      "license": "CC-BY-4.0",
+      "licenseFile": "public/licenses/slay-CC-BY-4.0.txt"
+    },
+    {
+      "id": "gpuimage-sepia",
+      "file": "assets/luts/gpuimage-sepia.cube",
+      "sha256": "941f4bc37f37656a43c8a5d54305ab250d99b6a9eb9191e7cf52c5318d271ff5",
+      "author": "Brad Larson and GPUImage contributors",
+      "upstream": "https://github.com/BradLarson/GPUImage/blob/167b0389bc6e9dc4bb0121550f91d8d5d6412c53/framework/Source/GPUImageSepiaFilter.m",
+      "revision": "167b0389bc6e9dc4bb0121550f91d8d5d6412c53",
+      "modifications": "项目按原始 GPUImage 颜色矩阵生成 33³ sRGB .cube，红轴最快，节点限制在 SDR 输出范围。",
+      "license": "BSD-3-Clause",
+      "licenseFile": "public/licenses/gpuimage-bsd-3-clause.txt"
+    }
+  ],
+  "onnxruntime": {
+    "version": "1.22.0",
+    "source": "https://www.npmjs.com/package/onnxruntime-web/v/1.22.0",
+    "license": "licenses/onnxruntime-MIT.txt",
+    "thirdPartyNotices": "licenses/onnxruntime-third-party.txt"
+  }
+}

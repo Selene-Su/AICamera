@@ -1,0 +1,7 @@
+grace_hopper.jpg
+Download: https://storage.googleapis.com/download.tensorflow.org/example_images/grace_hopper.jpg
+Official use: https://www.tensorflow.org/tutorials/images/transfer_learning_with_hub
+SHA256: a8ca6d734765703b09728ab47fe59f473d93ae3967fc24c7c0288c3c7adb7130
+Credit: US Navy. Public-domain official portrait of Grace Hopper.
+License source: https://commons.wikimedia.org/wiki/File:Grace_Hopper.jpg
+This image is only bundled in the device-test APK and is never user-facing app content.

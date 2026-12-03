@@ -1,0 +1,114 @@
+/* The selected value stays over the shutter axis while the graduated tape moves. */
+.camera-ruler {
+  --ruler-pitch: calc(100cqw / 33);
+  --ruler-bottom: clamp(6px, 2.55cqw, 11px);
+  --ruler-label-top: clamp(3px, 1.95cqw, 9px);
+  position: relative;
+  flex: 0 0 var(--mode-height);
+  height: var(--mode-height);
+  width: 100%;
+  color: white;
+  background: #000;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ruler-input,
+.ruler-window,
+.ruler-labels,
+.ruler-tape {
+  position: absolute;
+  inset: 0;
+}
+.ruler-input {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: -3px;
+}
+.ruler-input:active { cursor: grabbing; }
+.ruler-input > * { pointer-events: none; }
+.ruler-window {
+  mask-image: linear-gradient(to right, transparent 1%, black 12%, black 94%, transparent);
+}
+.ev-ruler .ruler-window,
+.beauty-ruler .ruler-window {
+  mask-image: linear-gradient(to right, transparent 17%, black 28%, black 94%, transparent);
+}
+.ruler-tape {
+  left: 50%;
+  right: auto;
+  width: 0;
+  transform: translateX(calc(var(--ruler-offset) * var(--ruler-pitch)));
+}
+.ruler-tick,
+.ruler-labels span {
+  position: absolute;
+  left: calc(var(--mark) * var(--ruler-pitch));
+  transform: translateX(-50%);
+}
+.ruler-tick,
+.ruler-index {
+  bottom: var(--ruler-bottom);
+  width: 1.5px;
+  height: clamp(9px, 3cqw, 14px);
+  border-radius: 2px;
+  background: #929292;
+}
+.ruler-tick.major { background: #fff; }
+.ruler-index {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: clamp(19px, 6cqw, 26px);
+  width: 2px;
+  background: var(--camera-gold);
+}
+.ruler-labels {
+  mask-image: linear-gradient(to right, black calc(50% - 26px), transparent calc(50% - 15px), transparent calc(50% + 15px), black calc(50% + 26px));
+}
+.ruler-labels span,
+.ruler-readout {
+  top: var(--ruler-label-top);
+  line-height: 1.15;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.ruler-labels span {
+  margin-top: 3px;
+  font-size: clamp(10px, 2.65cqw, 12px);
+  color: #909090;
+}
+.ruler-readout {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(14px, 3.8cqw, 17px);
+}
+.ruler-reset {
+  position: absolute;
+  left: 4.6%;
+  top: 62%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.ruler-reset::before {
+  content: "";
+  position: absolute;
+  width: clamp(32px, 9.2cqw, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #222;
+}
+.ruler-reset svg {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  opacity: 1;
+}
+.camera .ruler-reset:disabled { opacity: 1; }
+.camera .ruler-reset:disabled svg { opacity: .33; }

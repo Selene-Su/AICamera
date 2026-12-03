@@ -1,0 +1,11 @@
+{
+  "terminal.integrated.defaultProfile.linux": "bash",
+  "files.watcherExclude": {
+    "**/.migration/**": true,
+    "**/artifacts/**": true
+  },
+  "search.exclude": {
+    "**/.migration/**": true,
+    "**/artifacts/**": true
+  }
+}

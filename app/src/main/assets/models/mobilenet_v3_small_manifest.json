@@ -1,0 +1,50 @@
+{
+  "modelId": "mobilenet_v3_small_embedding_v1",
+  "name": "MediaPipe MobileNetV3-Small image embedder",
+  "file": "models/mobilenet_v3_small_embedding.tflite",
+  "sha256": "b3ad0401a3585ca765e3796c71204b512c9d7907cf3bad6b292f595afaed9d3f",
+  "bytes": 4117670,
+  "source": "https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite",
+  "documentation": "https://developers.google.com/edge/mediapipe/solutions/vision/image_embedder",
+  "license": "Apache-2.0",
+  "licenseEvidence": "Embedded TFLITE_METADATA: Apache License. Version 2.0 http://www.apache.org/licenses/LICENSE-2.0.",
+  "input": {
+    "name": "serving_default_inputs:0",
+    "shape": [
+      1,
+      224,
+      224,
+      3
+    ],
+    "dtype": "FLOAT32",
+    "color": "RGB SDR sRGB",
+    "normalization": "byte / 255.0; embedded normalization mean=0 std=255; model expects [0,1]"
+  },
+  "output": {
+    "name": "StatefulPartitionedCall:0",
+    "shape": [
+      1,
+      1024
+    ],
+    "postprocessing": "L2 normalization before cosine association"
+  },
+  "operators": {
+    "total": 110,
+    "CONV_2D": 42,
+    "MUL": 19,
+    "HARD_SWISH": 19,
+    "DEPTHWISE_CONV_2D": 11,
+    "MEAN": 9,
+    "ADD": 6,
+    "AVERAGE_POOL_2D": 2,
+    "SUB": 1,
+    "RESHAPE": 1
+  },
+  "limitations": "Generic ImageNet appearance features; not a trained person-ReID or identity-verification system. Same-class ambiguity must be rejected by the track manager.",
+  "modified": true,
+  "downloadedAt": "2026-11-16",
+  "upstreamSha256": "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40",
+  "adaptation": "All negative Tensor.shape_signature entries fixed to the preexisting concrete Tensor.shape. No operator, weight, constant or metadata buffer modified.",
+  "adaptationEdits": 307,
+  "adaptationBufferCount": 225
+}

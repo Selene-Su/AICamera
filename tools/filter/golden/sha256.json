@@ -1,0 +1,18 @@
+{
+  "app/src/main/assets/filters/filter_catalog.json": "13724d6f3307686cad75b9b6de52b001155265945e0fb5162f33c3ada2986e13",
+  "app/src/main/assets/filters/filter_matrices.properties": "ddbe588bfdd95303d1fe9b58927b4155f65b91f03a81f0e249164999383e82fb",
+  "app/src/main/assets/filters/luts/clear_n16.png": "beab30c9a42961a6267d28d6b418cde56ac32e3130f43ecd5f5af99e202bb2cf",
+  "app/src/main/assets/filters/luts/identity_n16.png": "3cfa0768840b249ca712f576394f95c81e7bac39c50b91a75ecee92d62757462",
+  "app/src/main/assets/filters/luts/mono_n16.png": "c176243fe7f2f7f69b5028c49b34925e31cad02733ac27da911e627f223f3ac3",
+  "app/src/main/assets/filters/luts/muted_natural_n16.png": "7a20ac48ab734c1b98bb94b17193067e4a9512a79dca80b38e9f4a8bd37bf53a",
+  "app/src/main/assets/filters/luts/negative_film_n16.png": "3389e348fe405b75e1d74d4934442a77da6568d4745345db2c40369bfadaaf3d",
+  "app/src/main/assets/filters/luts/positive_film_n16.png": "3ee399043f385e9fd0da0d44283260ba68b35bac88d64fdbf08d0c1330d8bf87",
+  "app/src/main/assets/filters/luts/soft_film_n16.png": "94589492c6c7798d7915f8b08b80ba06a6fe4f94078514f3976bae8580da6061",
+  "app/src/main/assets/filters/luts/soft_portrait_n16.png": "430178d6d76d21f2debeed09a5cdecc043bb93de23e4f1c60a727b66cc75ea52",
+  "app/src/main/assets/filters/luts/vivid_landscape_n16.png": "9ffde2343a1635d02848457dbf2a6ea3ba70858552ea3067dddc23158cc42f31",
+  "app/src/main/assets/filters/luts/warm_light_n16.png": "1cf2801a7b927d9cd5fe4815d78d33265b05ed4afbdabd24a4a82b1ba5dee316",
+  "tools/filter/golden/grayscale.png": "b5d19a0b61503b4a93ff72fccdcffc66e2bd310d875b1c8b9925c0b074de8f8d",
+  "tools/filter/golden/highlight_shadow.png": "57d3f7c25c0d80cd609cd92ad2c15d44c5c563e1db9f76447f6060713abb0479",
+  "tools/filter/golden/rgb_blocks.png": "46a2344b630dde76759332f3d2b8044dd300d340366e17237fc741bcb56f868b",
+  "tools/filter/golden/skin_approximation.png": "0c1507fb75db797d95debd094f9c9a8bf4fd07242209816aae6ffe3e0a9e2bdc"
+}

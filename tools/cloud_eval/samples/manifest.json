@@ -1,0 +1,510 @@
+[
+  {
+    "id": "landscape",
+    "source": "https://commons.wikimedia.org/wiki/File:Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+    "author": "Ciar",
+    "license": "PD-self (worldwide)",
+    "license_url": "https://commons.wikimedia.org/wiki/Template:PD-self",
+    "subject_label": "tree branches",
+    "subject_box": [
+      0.477,
+      0.4565,
+      0.593,
+      0.5435
+    ],
+    "anchor": [
+      0.535,
+      0.5
+    ],
+    "legacy_label": "object",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "c314f5d07f8012bf2b0f972982fd16717550b23593ec634727c1194c01df618d"
+  },
+  {
+    "id": "architecture",
+    "source": "https://commons.wikimedia.org/wiki/File:Washington_Monument_WAMO_1390.jpg",
+    "author": "National Park Service Digital Image Archives",
+    "license": "PD-USGov-NPS (United States public domain)",
+    "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS",
+    "subject_label": "Washington Monument",
+    "subject_box": [
+      0.17579,
+      0.72825,
+      0.2741,
+      0.80175
+    ],
+    "anchor": [
+      0.22495,
+      0.765
+    ],
+    "legacy_label": "object",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "3b35f9aa84272e667a5f21d65141629f2355ee6e6cd9aef820c6752ffae7c79e"
+  },
+  {
+    "id": "portrait",
+    "source": "https://commons.wikimedia.org/wiki/File:Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_(jsc2026e035015_alt).jpg",
+    "author": "NASA Johnson Space Center / Bill Stafford",
+    "license": "PD-NASA (United States public domain)",
+    "license_url": "https://commons.wikimedia.org/wiki/Template:PD-NASA",
+    "subject_label": "person",
+    "subject_box": [
+      0.339,
+      0.057,
+      0.659,
+      0.945
+    ],
+    "anchor": [
+      0.486,
+      0.345
+    ],
+    "legacy_label": "person",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "4181d58d1c45b8c6854f800479290db7a0dd0ce32e075fd754d83fa2a2daf7e1"
+  },
+  {
+    "id": "still_life",
+    "source": "https://commons.wikimedia.org/wiki/File:Coffee_and_white_saucer.jpg",
+    "author": "Douglas Perkins",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "subject_label": "cup",
+    "subject_box": [
+      0.063,
+      0.233,
+      0.785,
+      0.653
+    ],
+    "anchor": [
+      0.5,
+      0.397
+    ],
+    "legacy_label": "object",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "e7dc8710f8bd887a4fc6a87742f81c86303a271c265250ec09100ddb86499273"
+  },
+  {
+    "id": "low_texture",
+    "source": "https://commons.wikimedia.org/wiki/File:Calm_seascape_with_blue_sky_background.jpg",
+    "author": "jurek d. (Jerzy Durczak)",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "subject_label": "sky region",
+    "subject_box": [
+      0.46732,
+      0.32688,
+      0.53268,
+      0.41399
+    ],
+    "anchor": [
+      0.5,
+      0.37043
+    ],
+    "legacy_label": "object",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "972ead6dec321a1cd87507c2fffca9ced6212edc6f054ff46bd61a8f6c0473f0"
+  },
+  {
+    "id": "similar_objects",
+    "source": "https://commons.wikimedia.org/wiki/File:Two_apples_(29234068141).jpg",
+    "author": "freestocks.org",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "subject_label": "apple",
+    "subject_box": [
+      0.10338,
+      0.3424,
+      0.43465,
+      0.83498
+    ],
+    "anchor": [
+      0.26901,
+      0.59069
+    ],
+    "legacy_label": "object",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "fdb9ec456bc1bf97f919fd772ceb0c8d0299bbc627af02c3d8c916a4d3e6f6d1"
+  },
+  {
+    "id": "brown-bear",
+    "title": "Brown bear",
+    "source": "https://commons.wikimedia.org/wiki/File:2010-kodiak-bear-1.jpg",
+    "author": "Yathin S Krishnappa",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/2010-kodiak-bear-1.jpg/1280px-2010-kodiak-bear-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "bear",
+    "subject_box": [
+      0.1169,
+      0.10012,
+      0.81549,
+      0.86101
+    ],
+    "anchor": [
+      0.68028,
+      0.21025
+    ],
+    "legacy_label": "animal",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "6ff529c32f449cdf60c985ed8669f50de3211469a0402dd88faafc7d0c0d01f2"
+  },
+  {
+    "id": "bicycle",
+    "title": "Bicycle",
+    "source": "https://commons.wikimedia.org/wiki/File:Left_side_of_Flying_Pigeon.jpg",
+    "author": "齐健 from Peking, People's Republic of China",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Left_side_of_Flying_Pigeon.jpg/1280px-Left_side_of_Flying_Pigeon.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "bicycle",
+    "subject_box": [
+      0,
+      0.05506,
+      1,
+      0.95112
+    ],
+    "anchor": [
+      0.65775,
+      0.35041
+    ],
+    "legacy_label": "object",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "2738189bd759369db865f0f3da2f699e0553a1a738c5cbf6f70b90c4931d7fbd"
+  },
+  {
+    "id": "golden-retriever",
+    "title": "Golden Retriever",
+    "source": "https://commons.wikimedia.org/wiki/File:Golden_Retriever_Dukedestiny01_drvd.jpg",
+    "author": "Dukedestiny01.jpg: \"Janneke Vreugdenhil\"\nderivative work: Anka Friedrich ([[User talk:Ankaaswe\nTrix Friedrich|talk]])",
+    "license": "Public domain",
+    "license_url": "",
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/b/bd/Golden_Retriever_Dukedestiny01_drvd.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "subject_label": "dog",
+    "subject_box": [
+      0.032,
+      0.01554,
+      0.98,
+      0.96339
+    ],
+    "anchor": [
+      0.82,
+      0.15245
+    ],
+    "legacy_label": "animal",
+    "size": [
+      652,
+      489
+    ],
+    "sha256": "18cbbc9de5c4ec86f3783b0990ef4968aa1c26829341408f9590f64479effdac"
+  },
+  {
+    "id": "great-grey-owl",
+    "title": "Great grey owl",
+    "source": "https://commons.wikimedia.org/wiki/File:%D0%91%D0%BE%D1%80%D0%BE%D0%B4%D0%B0%D1%82%D0%B0%D1%8F_%D0%BD%D0%B5%D1%8F%D1%81%D1%8B%D1%82%D1%8C_(Strix_nebulosa,_m),_%D0%91%D0%BE%D1%82%D0%B0%D0%BD%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9_%D1%81%D0%B0%D0%B4.jpg",
+    "author": "Dion Art",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/%D0%91%D0%BE%D1%80%D0%BE%D0%B4%D0%B0%D1%82%D0%B0%D1%8F_%D0%BD%D0%B5%D1%8F%D1%81%D1%8B%D1%82%D1%8C_%28Strix_nebulosa%2C_m%29%2C_%D0%91%D0%BE%D1%82%D0%B0%D0%BD%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9_%D1%81%D0%B0%D0%B4.jpg/1280px-%D0%91%D0%BE%D1%80%D0%BE%D0%B4%D0%B0%D1%82%D0%B0%D1%8F_%D0%BD%D0%B5%D1%8F%D1%81%D1%8B%D1%82%D1%8C_%28Strix_nebulosa%2C_m%29%2C_%D0%91%D0%BE%D1%82%D0%B0%D0%BD%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9_%D1%81%D0%B0%D0%B4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "owl",
+    "subject_box": [
+      0.17667,
+      0.105,
+      0.69198,
+      0.93
+    ],
+    "anchor": [
+      0.5101,
+      0.252
+    ],
+    "legacy_label": "animal",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "c2a4ec10262078c331579b1ee79e8f2d63e875dca813248385295e8bfd0a3fde"
+  },
+  {
+    "id": "hagia-sophia",
+    "title": "Hagia Sophia",
+    "source": "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_(228968325).jpeg",
+    "author": "Adli Wahid",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Hagia_Sophia_%28228968325%29.jpeg/1280px-Hagia_Sophia_%28228968325%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "mosque",
+    "subject_box": [
+      0.02372,
+      0.11,
+      1,
+      0.843
+    ],
+    "anchor": [
+      0.54837,
+      0.45
+    ],
+    "legacy_label": "object",
+    "size": [
+      1032,
+      774
+    ],
+    "sha256": "63abb125d83bd5f494c5007e8796cf5f42594923cdb5e60cd260b00e84b9dee8"
+  },
+  {
+    "id": "hot-air-balloon",
+    "title": "Hot air balloon",
+    "source": "https://commons.wikimedia.org/wiki/File:2006_Ojiya_balloon_festival_011.jpg",
+    "author": "Kropsoq",
+    "license": "CC BY-SA 3.0",
+    "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/2006_Ojiya_balloon_festival_011.jpg/1280px-2006_Ojiya_balloon_festival_011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "balloon",
+    "subject_box": [
+      0.04192,
+      0,
+      0.94605,
+      0.8788
+    ],
+    "anchor": [
+      0.52005,
+      0.72049
+    ],
+    "legacy_label": "object",
+    "size": [
+      849,
+      1132
+    ],
+    "sha256": "4a45846bca4721d94ab3ae22dc50c39d6d5d9b25a8788eb2e103dc4267ceda8d"
+  },
+  {
+    "id": "iga-wi-tek",
+    "title": "Iga Świątek",
+    "source": "https://commons.wikimedia.org/wiki/File:Iga_Swiatek_2023_Cropped_%2B_Retouched.jpg",
+    "author": "Hameltion",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/9/98/Iga_Swiatek_2023_Cropped_%2B_Retouched.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "subject_label": "person",
+    "subject_box": [
+      0,
+      0.012,
+      1,
+      0.99
+    ],
+    "anchor": [
+      0.4155,
+      0.2
+    ],
+    "legacy_label": "person",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "731431d5876b2921d2a2b52c3191a73f59c1840fc7f515b56d4145c6311a21a8"
+  },
+  {
+    "id": "keel-billed-toucan",
+    "title": "Keel-billed toucan",
+    "source": "https://commons.wikimedia.org/wiki/File:Keel-billed_toucan_(Ramphastos_sulfuratus_sulfuratus)_on_foxtail_palm_(Wodyetia_bifurcata)_Cayo.jpg",
+    "author": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Keel-billed_toucan_%28Ramphastos_sulfuratus_sulfuratus%29_on_foxtail_palm_%28Wodyetia_bifurcata%29_Cayo.jpg/1280px-Keel-billed_toucan_%28Ramphastos_sulfuratus_sulfuratus%29_on_foxtail_palm_%28Wodyetia_bifurcata%29_Cayo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "toucan",
+    "subject_box": [
+      0.07634,
+      0.22526,
+      0.93042,
+      0.80394
+    ],
+    "anchor": [
+      0.31746,
+      0.3394
+    ],
+    "legacy_label": "animal",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "0a98ceb89bbc7fdbc5bdb3c9af5766336beefa2e71605eb3646cc05f8d18ad1d"
+  },
+  {
+    "id": "mallard",
+    "title": "Mallard",
+    "source": "https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_male_female_quadrat.jpg",
+    "author": "This picture was realized by Richard Bartz by using a Canon EF 70-300mm f/4-5.6 IS USM Lens",
+    "license": "CC BY-SA 2.5",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Anas_platyrhynchos_male_female_quadrat.jpg/1280px-Anas_platyrhynchos_male_female_quadrat.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "foreground drake",
+    "subject_box": [
+      0.20667,
+      0.287,
+      0.93733,
+      0.841
+    ],
+    "anchor": [
+      0.74933,
+      0.372
+    ],
+    "legacy_label": "animal",
+    "size": [
+      960,
+      1280
+    ],
+    "sha256": "91a2c1aa8410120d1d5b539e2c10776e09ada2e45825bf815d62be605985e575"
+  },
+  {
+    "id": "moraine-lake",
+    "title": "Moraine Lake",
+    "source": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+    "author": "Gorgo",
+    "license": "Public domain",
+    "license_url": "",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Moraine_Lake_17092005.jpg/1280px-Moraine_Lake_17092005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "mountains reflected in lake",
+    "subject_box": [
+      0.01,
+      0.11,
+      0.78,
+      0.54
+    ],
+    "anchor": [
+      0.54,
+      0.23
+    ],
+    "legacy_label": "object",
+    "size": [
+      1280,
+      960
+    ],
+    "sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1"
+  },
+  {
+    "id": "red-panda",
+    "title": "Red panda",
+    "source": "https://commons.wikimedia.org/wiki/File:Red_Panda_(24986761703).jpg",
+    "author": "Mathias Appel",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Red_Panda_%2824986761703%29.jpg/1280px-Red_Panda_%2824986761703%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "red panda",
+    "subject_box": [
+      0,
+      0.17924,
+      0.82227,
+      0.85484
+    ],
+    "anchor": [
+      0.67589,
+      0.32559
+    ],
+    "legacy_label": "animal",
+    "size": [
+      1128,
+      846
+    ],
+    "sha256": "97493ebdc650fa184fcdb204100edf3c522f5dba67f543b67714f7484e07e3c3"
+  },
+  {
+    "id": "rock-climbing",
+    "title": "Rock climbing",
+    "source": "https://commons.wikimedia.org/wiki/File:Crack_climbing_in_Indian_Creek,_Utah.jpg",
+    "author": "Crystal",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Crack_climbing_in_Indian_Creek%2C_Utah.jpg/1280px-Crack_climbing_in_Indian_Creek%2C_Utah.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "person",
+    "subject_box": [
+      0.73656,
+      0.3417,
+      0.91397,
+      0.56219
+    ],
+    "anchor": [
+      0.8408,
+      0.40276
+    ],
+    "legacy_label": "person",
+    "size": [
+      849,
+      1132
+    ],
+    "sha256": "7dbda6cc089452acf9cb66ef1ce4de988151c1edad92a67847cba055f6760134"
+  },
+  {
+    "id": "scarlet-macaw",
+    "title": "Scarlet macaw",
+    "source": "https://commons.wikimedia.org/wiki/File:Scarlet_macaw_(Ara_macao_cyanopterus)_Copan.jpg",
+    "author": "Charles J. Sharp",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg/1280px-Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "subject_label": "macaw",
+    "subject_box": [
+      0.16648,
+      0.17721,
+      0.91239,
+      0.79293
+    ],
+    "anchor": [
+      0.26563,
+      0.24128
+    ],
+    "legacy_label": "animal",
+    "size": [
+      1136,
+      852
+    ],
+    "sha256": "6800d18bbd10d6181fe3d7b4f1b0a2c36c522d386fe11b558f1b7e2332473c13"
+  },
+  {
+    "id": "violin",
+    "title": "Violin",
+    "source": "https://commons.wikimedia.org/wiki/File:Violin_VL100.png",
+    "author": "Just plain Bill",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Violin_VL100.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "subject_label": "front view of violin",
+    "subject_box": [
+      0.08512,
+      0.0434,
+      0.52675,
+      0.96991
+    ],
+    "anchor": [
+      0.30143,
+      0.41686
+    ],
+    "legacy_label": "object",
+    "size": [
+      699,
+      932
+    ],
+    "sha256": "4917fe4ffa39aa9d5eeebec56a89d196809f60b3dc10a6496b4da3473f53cc1f"
+  }
+]

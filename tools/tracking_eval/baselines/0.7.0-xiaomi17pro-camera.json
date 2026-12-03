@@ -1,0 +1,1902 @@
+{
+  "scoringVersion": 1,
+  "rules": {
+    "iouThreshold": 0.5,
+    "distractorIouMargin": 0.05,
+    "initialLockWindowMs": 1000,
+    "confirmationFrames": 3,
+    "driftFailureDiagonal": 0.05
+  },
+  "fixtureSha256": "92c8079acadaff18feb6a54bc42c2c61043e9de20a1315b4889c939e63fdc062",
+  "modes": {
+    "step": {
+      "metrics": {
+        "selectedFrames": 412,
+        "visibleFrames": 377,
+        "hiddenFrames": 35,
+        "missingPredictionFrames": 0,
+        "scheduler": {
+          "reportedFrames": 412,
+          "droppedFrames": 0
+        },
+        "initialLock": {
+          "successes": 6,
+          "attempts": 6,
+          "rate": 1.0,
+          "timeMs": {
+            "samples": 6,
+            "mean": 100.0,
+            "p50": 80,
+            "p95": 120,
+            "max": 120
+          }
+        },
+        "visibleIou": {
+          "samples": 377,
+          "mean": 0.6786706725134433,
+          "p50": 0.8926228224450409,
+          "p95": 0.9997555597248666,
+          "max": 0.9999996166667381
+        },
+        "centerErrorDiagonal": {
+          "samples": 277,
+          "mean": 0.007838723329498573,
+          "p50": 0.003451245334376823,
+          "p95": 0.029395266091898308,
+          "max": 0.044376405348143584
+        },
+        "driftDiagonal": {
+          "samples": 277,
+          "mean": 0.002946908808283902,
+          "p50": 1.4449304484859678e-07,
+          "p95": 0.012089755757369182,
+          "max": 0.0329646598350699
+        },
+        "jitterDiagonal": {
+          "samples": 259,
+          "mean": 0.001983816390305894,
+          "p50": 3.9758049497746436e-07,
+          "p95": 0.011330138552431637,
+          "max": 0.014042719039480877
+        },
+        "visibleLossRate": 0.26525198938992045,
+        "visibleMissRate": 0.26525198938992045,
+        "hiddenActiveRate": 0.0,
+        "wrongTargetFrames": 0,
+        "wrongTargetEpisodes": 0,
+        "identityChanges": 0,
+        "recovery": {
+          "successes": 2,
+          "attempts": 5,
+          "rate": 0.4,
+          "timeMs": {
+            "samples": 2,
+            "mean": 660.0,
+            "p50": 560,
+            "p95": 760,
+            "max": 760
+          }
+        },
+        "latencyMs": {
+          "samples": 277,
+          "mean": 27.593112729241877,
+          "p50": 10.925364,
+          "p95": 18.508802,
+          "max": 1440.96401
+        },
+        "failureFrames": 100,
+        "failureCounts": {
+          "visible_lost": 100
+        }
+      },
+      "sequences": {
+        "landscape_pan": {
+          "scenario": "自然风景：平移取景对齐树冠枝杈",
+          "fixtureSha256": "f8317c71ae8bb6ba05af4b380b5e94a09568c8c2ccb6b9a979f67c6cc711009a",
+          "predictionSha256": "25f2e2e463011206124c468885b07e72ff64e394c01c569fae49ed8e25c80198",
+          "source": {
+            "file": "originals/landscape.jpg",
+            "title": "Joshua tree at Joshua Tree National Park",
+            "author": "Ciar",
+            "license": "PD-self (worldwide)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/97/Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+            "dimensions": [
+              2304,
+              3072
+            ],
+            "sha256": "5871cf32c44d3cc78403fd69b22f6145e7fd2454812487a4a44108414b9e9e23"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "landscape_pan",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1802.63026,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 64,
+              "ingressedFrames": 64,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 32,
+              "detectorStartedFrames": 32,
+              "detectorGeometryFrames": 32,
+              "flowSubmittedFrames": 64,
+              "flowResultFrames": 63
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 64,
+            "visibleFrames": 64,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 64,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 64,
+              "mean": 0.8853540336113115,
+              "p50": 0.9566922307339781,
+              "p95": 0.9999996166667381,
+              "max": 0.9999996166667381
+            },
+            "centerErrorDiagonal": {
+              "samples": 63,
+              "mean": 0.004835750911781381,
+              "p50": 0.0012337464739564426,
+              "p95": 0.013670076386951783,
+              "max": 0.013833135951784765
+            },
+            "driftDiagonal": {
+              "samples": 63,
+              "mean": 0.004835756755423028,
+              "p50": 0.001233759338746873,
+              "p95": 0.013670089805822547,
+              "max": 0.013833149331720057
+            },
+            "jitterDiagonal": {
+              "samples": 61,
+              "mean": 4.763795004765568e-05,
+              "p50": 3.965458742694466e-05,
+              "p95": 0.00014438910779210088,
+              "max": 0.0002380224843501609
+            },
+            "visibleLossRate": 0.015625,
+            "visibleMissRate": 0.015625,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 63,
+              "mean": 11.283701968253968,
+              "p50": 11.356927,
+              "p95": 16.026823,
+              "max": 19.102292
+            },
+            "failureFrames": 1,
+            "failureCounts": {
+              "visible_lost": 1
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/step/landscape_pan.mp4",
+            "frames": "frames/step/landscape_pan.jsonl",
+            "failures": "failures/step/landscape_pan"
+          }
+        },
+        "architecture_zoom_jitter": {
+          "scenario": "建筑：以华盛顿纪念碑塔身基部为关注区域，缩窗放大并叠加细微手抖",
+          "fixtureSha256": "9e5e9d50ea9887f493f80382d12a8efa1e72559b4d0e58ba0bd09457fe02fc79",
+          "predictionSha256": "680721c2bce71d5e463ab17fb7593895853464757afc661086873af62f7181fe",
+          "source": {
+            "file": "originals/architecture.jpg",
+            "title": "Washington Monument WAMO 1390",
+            "author": "National Park Service Digital Image Archives",
+            "license": "PD-USGov-NPS (United States public domain)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Washington_Monument_WAMO_1390.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/17/Washington_Monument_WAMO_1390.jpg",
+            "dimensions": [
+              3078,
+              3925
+            ],
+            "sha256": "4a4dddb24a277b1aa5df4eb4390e839b6c4b35d81d4f533f8d1ffe1653367413"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "architecture_zoom_jitter",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1427.37151,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 72,
+              "ingressedFrames": 72,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 36,
+              "detectorStartedFrames": 36,
+              "detectorGeometryFrames": 36,
+              "flowSubmittedFrames": 72,
+              "flowResultFrames": 71
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 72,
+            "visibleFrames": 72,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 72,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 72,
+              "mean": 0.9005007557246822,
+              "p50": 0.9014549940438201,
+              "p95": 0.9971116002091609,
+              "max": 0.9971116002091609
+            },
+            "centerErrorDiagonal": {
+              "samples": 71,
+              "mean": 0.005505647441054936,
+              "p50": 0.0064180583170089876,
+              "p95": 0.010313782003875014,
+              "max": 0.010837100323930366
+            },
+            "driftDiagonal": {
+              "samples": 71,
+              "mean": 0.005505646991040936,
+              "p50": 0.006418052477904788,
+              "p95": 0.010313786531420028,
+              "max": 0.010837105733843123
+            },
+            "jitterDiagonal": {
+              "samples": 69,
+              "mean": 0.007197055454031047,
+              "p50": 0.007811865986138006,
+              "p95": 0.013701770929706772,
+              "max": 0.014042719039480877
+            },
+            "visibleLossRate": 0.013888888888888888,
+            "visibleMissRate": 0.013888888888888888,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 71,
+              "mean": 12.08581281690141,
+              "p50": 11.854062,
+              "p95": 19.232448,
+              "max": 25.764323
+            },
+            "failureFrames": 1,
+            "failureCounts": {
+              "visible_lost": 1
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/step/architecture_zoom_jitter.mp4",
+            "frames": "frames/step/architecture_zoom_jitter.jsonl",
+            "failures": "failures/step/architecture_zoom_jitter"
+          }
+        },
+        "portrait_static": {
+          "scenario": "人物：NASA 站姿全身像，固定取景作为控制组",
+          "fixtureSha256": "116c6f773eaaa4d5d4805f78252e38cadd0268c275abb01f18a1cdbd007fd88b",
+          "predictionSha256": "2e1963b37bb843eacd047ea8aba16701d283a42a72c0537ee34469155e18efd0",
+          "source": {
+            "file": "originals/portrait.jpg",
+            "title": "Astronaut Jessica Watkins poses for an official portrait in a blue flight suit",
+            "author": "NASA Johnson Space Center / Bill Stafford",
+            "license": "PD-NASA (United States public domain)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-NASA",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_(jsc2026e035015_alt).jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/25/Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_%28jsc2026e035015_alt%29.jpg",
+            "dimensions": [
+              6343,
+              8457
+            ],
+            "sha256": "35b78b9571f420c80d0b33bd3d2ee2f3b4f5de47e8f4beb82ed743b56351a27e"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "portrait_static",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1462.866093,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 54,
+              "ingressedFrames": 54,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 27,
+              "detectorStartedFrames": 27,
+              "detectorGeometryFrames": 27,
+              "flowSubmittedFrames": 54,
+              "flowResultFrames": 53
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 54,
+            "visibleFrames": 54,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 54,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 54,
+              "mean": 0.9668023407099213,
+              "p50": 0.9668023407099213,
+              "p95": 0.9668023407099213,
+              "max": 0.9668023407099213
+            },
+            "centerErrorDiagonal": {
+              "samples": 54,
+              "mean": 0.003451245334376823,
+              "p50": 0.003451245334376823,
+              "p95": 0.003451245334376823,
+              "max": 0.003451245334376823
+            },
+            "driftDiagonal": {
+              "samples": 54,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "jitterDiagonal": {
+              "samples": 52,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "visibleLossRate": 0.0,
+            "visibleMissRate": 0.0,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 54,
+              "mean": 34.97568664814815,
+              "p50": 8.144792,
+              "p95": 12.394114,
+              "max": 1440.96401
+            },
+            "failureFrames": 0,
+            "failureCounts": {}
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/step/portrait_static.mp4",
+            "frames": "frames/step/portrait_static.jsonl",
+            "failures": null
+          }
+        },
+        "still_life_occlusion": {
+          "scenario": "静物：咖啡杯经受可控局部遮挡、完全遮挡及再次出现",
+          "fixtureSha256": "82ed1414b3bed9d6f30ad27b6b3c892685ff21829274f5c656aac80ce50c1af1",
+          "predictionSha256": "2448720d0c0fed905d8a1a9f638e71bc11116a568f9dac4a7b444da40c975c20",
+          "source": {
+            "file": "originals/still_life.jpg",
+            "title": "Coffee and white saucer",
+            "author": "Douglas Perkins",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee_and_white_saucer.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/62/Coffee_and_white_saucer.jpg",
+            "dimensions": [
+              1836,
+              2448
+            ],
+            "sha256": "c732e465b7c1cba7bfd8e803d9f886a68cb88661a1c3ec1f881c6121a17d9e9f"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "still_life_occlusion",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1456.007603,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 78,
+              "ingressedFrames": 78,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 39,
+              "detectorStartedFrames": 39,
+              "detectorGeometryFrames": 39,
+              "flowSubmittedFrames": 78,
+              "flowResultFrames": 37
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 78,
+            "visibleFrames": 61,
+            "hiddenFrames": 17,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 78,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 61,
+              "mean": 0.6096069756001515,
+              "p50": 0.9785795508467973,
+              "p95": 0.9785795508467973,
+              "max": 0.9785814354586088
+            },
+            "centerErrorDiagonal": {
+              "samples": 38,
+              "mean": 0.0027279510867177967,
+              "p50": 0.0027279569528968414,
+              "p95": 0.0027279569528968414,
+              "max": 0.0027279569528968414
+            },
+            "driftDiagonal": {
+              "samples": 38,
+              "mean": 6.2346132321323165e-09,
+              "p50": 0.0,
+              "p95": 6.9971422758583e-08,
+              "max": 1.4449304484859678e-07
+            },
+            "jitterDiagonal": {
+              "samples": 34,
+              "mean": 1.9365306515425474e-09,
+              "p50": 0.0,
+              "p95": 1.2682271067279653e-08,
+              "max": 4.1934353478144335e-08
+            },
+            "visibleLossRate": 0.3770491803278688,
+            "visibleMissRate": 0.3770491803278688,
+            "hiddenActiveRate": 0.0,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 1,
+              "attempts": 2,
+              "rate": 0.5,
+              "timeMs": {
+                "samples": 1,
+                "mean": 760.0,
+                "p50": 760,
+                "p95": 760,
+                "max": 760
+              }
+            },
+            "latencyMs": {
+              "samples": 38,
+              "mean": 50.74585244736842,
+              "p50": 13.187917,
+              "p95": 72.025365,
+              "max": 1434.57026
+            },
+            "failureFrames": 23,
+            "failureCounts": {
+              "visible_lost": 23
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 16,
+              "confirmationFrame": null,
+              "timeMs": null
+            },
+            {
+              "startFrame": 39,
+              "confirmationFrame": 58,
+              "timeMs": 760
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/step/still_life_occlusion.mp4",
+            "frames": "frames/step/still_life_occlusion.jsonl",
+            "failures": "failures/step/still_life_occlusion"
+          }
+        },
+        "low_texture_sky": {
+          "scenario": "低纹理：在取景窗口内点选无云天空区域，并加入轻微抖动",
+          "fixtureSha256": "1947278eb6e5bb63ffe9efcfbe4d6ec15c85e5a442969bab202299a1163cf445",
+          "predictionSha256": "3c1c3454d53c0ffd8c9ba6baef7ede013f6b73915045f02ae4fc5aa2cf06677f",
+          "source": {
+            "file": "originals/low_texture.jpg",
+            "title": "Calm seascape with blue sky background",
+            "author": "jurek d. (Jerzy Durczak)",
+            "license": "CC-BY-4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Calm_seascape_with_blue_sky_background.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Calm_seascape_with_blue_sky_background.jpg",
+            "dimensions": [
+              6240,
+              4160
+            ],
+            "sha256": "0d9bbdb5fe0ae6602a34a11b542f8fa1d520aa1ada6c16c8fea4ccdfcf1f05ab"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "low_texture_sky",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1458.284947,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 64,
+              "ingressedFrames": 64,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 32,
+              "detectorStartedFrames": 32,
+              "detectorGeometryFrames": 32,
+              "flowSubmittedFrames": 64,
+              "flowResultFrames": 14
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 64,
+            "visibleFrames": 64,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 64,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 64,
+              "mean": 0.18408342316664358,
+              "p50": 0.0,
+              "p95": 0.9997555597248666,
+              "max": 0.9997555597248666
+            },
+            "centerErrorDiagonal": {
+              "samples": 12,
+              "mean": 0.0009787858672509098,
+              "p50": 2.4738633737991954e-08,
+              "p95": 0.005943164972327176,
+              "max": 0.005943164972327176
+            },
+            "driftDiagonal": {
+              "samples": 12,
+              "mean": 0.000978765061577723,
+              "p50": 0.0,
+              "p95": 0.005943163210330361,
+              "max": 0.005943163210330361
+            },
+            "jitterDiagonal": {
+              "samples": 8,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "visibleLossRate": 0.8125,
+            "visibleMissRate": 0.8125,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 1,
+              "rate": 0.0,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 12,
+              "mean": 25.213741166666665,
+              "p50": 8.365052,
+              "p95": 116.596145,
+              "max": 116.596145
+            },
+            "failureFrames": 52,
+            "failureCounts": {
+              "visible_lost": 52
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 11,
+              "confirmationFrame": null,
+              "timeMs": null
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/step/low_texture_sky.mp4",
+            "frames": "frames/step/low_texture_sky.jsonl",
+            "failures": "failures/step/low_texture_sky"
+          }
+        },
+        "similar_objects_exit_return": {
+          "scenario": "相似物体：点选红苹果，移动取景使同类绿苹果进入、红苹果出画，再移回原主体",
+          "fixtureSha256": "4fa1d45a6df1266610bf4db535d12e495715abc9e99cf1ae5e71e2b4d3b68032",
+          "predictionSha256": "fa37885142a90553eaab05ba22e2cb9555316f438b47743e1ed8e538256bdbd5",
+          "source": {
+            "file": "originals/similar_objects.jpg",
+            "title": "Two apples (29234068141)",
+            "author": "freestocks.org",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Two_apples_(29234068141).jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/58/Two_apples_%2829234068141%29.jpg",
+            "dimensions": [
+              4524,
+              3016
+            ],
+            "sha256": "78d47d2d485c90d545ee4ca9bc6210aa4a1c7a7ed6a0b74e7642b322b414d66f"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "similar_objects_exit_return",
+            "fps": 25,
+            "mode": "step",
+            "setupMs": 1441.438332,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 80,
+              "ingressedFrames": 80,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 40,
+              "detectorStartedFrames": 40,
+              "detectorGeometryFrames": 40,
+              "flowSubmittedFrames": 80,
+              "flowResultFrames": 38
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 80,
+            "visibleFrames": 62,
+            "hiddenFrames": 18,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 80,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 62,
+              "mean": 0.5352490319622076,
+              "p50": 0.8494782452722992,
+              "p95": 0.8642434521330311,
+              "max": 0.8642434521330311
+            },
+            "centerErrorDiagonal": {
+              "samples": 39,
+              "mean": 0.030102519660393384,
+              "p50": 0.029395266091898308,
+              "p95": 0.03661049642266088,
+              "max": 0.044376405348143584
+            },
+            "driftDiagonal": {
+              "samples": 39,
+              "mean": 0.0027947361611499514,
+              "p50": 9.139997137858478e-05,
+              "p95": 0.021583986224875097,
+              "max": 0.0329646598350699
+            },
+            "jitterDiagonal": {
+              "samples": 35,
+              "mean": 0.00040873251331814973,
+              "p50": 5.442229690151156e-06,
+              "p95": 0.0023856174360121266,
+              "max": 0.005057754802250137
+            },
+            "visibleLossRate": 0.3709677419354839,
+            "visibleMissRate": 0.3709677419354839,
+            "hiddenActiveRate": 0.0,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 1,
+              "attempts": 2,
+              "rate": 0.5,
+              "timeMs": {
+                "samples": 1,
+                "mean": 560.0,
+                "p50": 560,
+                "p95": 560,
+                "max": 560
+              }
+            },
+            "latencyMs": {
+              "samples": 39,
+              "mean": 50.12133143589743,
+              "p50": 13.582031,
+              "p95": 67.549479,
+              "max": 1422.552864
+            },
+            "failureFrames": 23,
+            "failureCounts": {
+              "visible_lost": 23
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 17,
+              "confirmationFrame": null,
+              "timeMs": null
+            },
+            {
+              "startFrame": 46,
+              "confirmationFrame": 60,
+              "timeMs": 560
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/step/similar_objects_exit_return.mp4",
+            "frames": "frames/step/similar_objects_exit_return.jsonl",
+            "failures": "failures/step/similar_objects_exit_return"
+          }
+        }
+      },
+      "replayDiagnostics": {
+        "setupMs": {
+          "samples": 6,
+          "min": 1427.37151,
+          "max": 1802.63026
+        },
+        "sourceFrameCounts": {
+          "detectorSubmittedFrames": {
+            "count": 206,
+            "sourceFrames": 412
+          },
+          "detectorStartedFrames": {
+            "count": 206,
+            "sourceFrames": 412
+          },
+          "flowResultFrames": {
+            "count": 276,
+            "sourceFrames": 412
+          }
+        }
+      }
+    },
+    "realtime": {
+      "metrics": {
+        "selectedFrames": 412,
+        "visibleFrames": 377,
+        "hiddenFrames": 35,
+        "missingPredictionFrames": 0,
+        "scheduler": {
+          "reportedFrames": 412,
+          "droppedFrames": 0
+        },
+        "initialLock": {
+          "successes": 6,
+          "attempts": 6,
+          "rate": 1.0,
+          "timeMs": {
+            "samples": 6,
+            "mean": 100.0,
+            "p50": 80,
+            "p95": 120,
+            "max": 120
+          }
+        },
+        "visibleIou": {
+          "samples": 377,
+          "mean": 0.6740774896247267,
+          "p50": 0.8931402715707653,
+          "p95": 0.9997555597248666,
+          "max": 0.9999996166667381
+        },
+        "centerErrorDiagonal": {
+          "samples": 275,
+          "mean": 0.007763213947329894,
+          "p50": 0.003451245334376823,
+          "p95": 0.029395266091898308,
+          "max": 0.044376405348143584
+        },
+        "driftDiagonal": {
+          "samples": 275,
+          "mean": 0.00294264263243404,
+          "p50": 1.2731708446438188e-07,
+          "p95": 0.012089755757369182,
+          "max": 0.0329646598350699
+        },
+        "jitterDiagonal": {
+          "samples": 258,
+          "mean": 0.001971902111341182,
+          "p50": 3.3377986761458414e-07,
+          "p95": 0.011330138552431637,
+          "max": 0.014042719039480877
+        },
+        "visibleLossRate": 0.27055702917771884,
+        "visibleMissRate": 0.27055702917771884,
+        "hiddenActiveRate": 0.0,
+        "wrongTargetFrames": 0,
+        "wrongTargetEpisodes": 0,
+        "identityChanges": 0,
+        "recovery": {
+          "successes": 2,
+          "attempts": 5,
+          "rate": 0.4,
+          "timeMs": {
+            "samples": 2,
+            "mean": 700.0,
+            "p50": 600,
+            "p95": 800,
+            "max": 800
+          }
+        },
+        "latencyMs": {
+          "samples": 275,
+          "mean": 27.9310252,
+          "p50": 10.648437,
+          "p95": 23.574114,
+          "max": 1487.661978
+        },
+        "failureFrames": 102,
+        "failureCounts": {
+          "visible_lost": 102
+        }
+      },
+      "sequences": {
+        "landscape_pan": {
+          "scenario": "自然风景：平移取景对齐树冠枝杈",
+          "fixtureSha256": "f8317c71ae8bb6ba05af4b380b5e94a09568c8c2ccb6b9a979f67c6cc711009a",
+          "predictionSha256": "3314d34d73a9f1fec21c4afc187c3f6fe434c2a30bbd53b84fc62e07b640decc",
+          "source": {
+            "file": "originals/landscape.jpg",
+            "title": "Joshua tree at Joshua Tree National Park",
+            "author": "Ciar",
+            "license": "PD-self (worldwide)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/97/Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+            "dimensions": [
+              2304,
+              3072
+            ],
+            "sha256": "5871cf32c44d3cc78403fd69b22f6145e7fd2454812487a4a44108414b9e9e23"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "landscape_pan",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1549.523072,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 64,
+              "ingressedFrames": 64,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 32,
+              "detectorStartedFrames": 32,
+              "detectorGeometryFrames": 32,
+              "flowSubmittedFrames": 64,
+              "flowResultFrames": 63
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 64,
+            "visibleFrames": 64,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 64,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 64,
+              "mean": 0.8853540336113115,
+              "p50": 0.9566922307339781,
+              "p95": 0.9999996166667381,
+              "max": 0.9999996166667381
+            },
+            "centerErrorDiagonal": {
+              "samples": 63,
+              "mean": 0.004835750911781381,
+              "p50": 0.0012337464739564426,
+              "p95": 0.013670076386951783,
+              "max": 0.013833135951784765
+            },
+            "driftDiagonal": {
+              "samples": 63,
+              "mean": 0.004835756755423028,
+              "p50": 0.001233759338746873,
+              "p95": 0.013670089805822547,
+              "max": 0.013833149331720057
+            },
+            "jitterDiagonal": {
+              "samples": 61,
+              "mean": 4.763795004765568e-05,
+              "p50": 3.965458742694466e-05,
+              "p95": 0.00014438910779210088,
+              "max": 0.0002380224843501609
+            },
+            "visibleLossRate": 0.015625,
+            "visibleMissRate": 0.015625,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 63,
+              "mean": 11.907304904761904,
+              "p50": 11.163333,
+              "p95": 21.58349,
+              "max": 25.026927
+            },
+            "failureFrames": 1,
+            "failureCounts": {
+              "visible_lost": 1
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/realtime/landscape_pan.mp4",
+            "frames": "frames/realtime/landscape_pan.jsonl",
+            "failures": "failures/realtime/landscape_pan"
+          }
+        },
+        "architecture_zoom_jitter": {
+          "scenario": "建筑：以华盛顿纪念碑塔身基部为关注区域，缩窗放大并叠加细微手抖",
+          "fixtureSha256": "9e5e9d50ea9887f493f80382d12a8efa1e72559b4d0e58ba0bd09457fe02fc79",
+          "predictionSha256": "c9b9db37f7ebed2053a25779da0d6c44ec4060432c6a5b6c4e4a3d203a2c6f01",
+          "source": {
+            "file": "originals/architecture.jpg",
+            "title": "Washington Monument WAMO 1390",
+            "author": "National Park Service Digital Image Archives",
+            "license": "PD-USGov-NPS (United States public domain)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Washington_Monument_WAMO_1390.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/17/Washington_Monument_WAMO_1390.jpg",
+            "dimensions": [
+              3078,
+              3925
+            ],
+            "sha256": "4a4dddb24a277b1aa5df4eb4390e839b6c4b35d81d4f533f8d1ffe1653367413"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "architecture_zoom_jitter",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1462.544948,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 72,
+              "ingressedFrames": 72,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 36,
+              "detectorStartedFrames": 35,
+              "detectorGeometryFrames": 35,
+              "flowSubmittedFrames": 72,
+              "flowResultFrames": 71
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 72,
+            "visibleFrames": 72,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 72,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 72,
+              "mean": 0.9005007557246822,
+              "p50": 0.9014549940438201,
+              "p95": 0.9971116002091609,
+              "max": 0.9971116002091609
+            },
+            "centerErrorDiagonal": {
+              "samples": 71,
+              "mean": 0.005505647441054936,
+              "p50": 0.0064180583170089876,
+              "p95": 0.010313782003875014,
+              "max": 0.010837100323930366
+            },
+            "driftDiagonal": {
+              "samples": 71,
+              "mean": 0.005505646991040936,
+              "p50": 0.006418052477904788,
+              "p95": 0.010313786531420028,
+              "max": 0.010837105733843123
+            },
+            "jitterDiagonal": {
+              "samples": 69,
+              "mean": 0.007197055454031047,
+              "p50": 0.007811865986138006,
+              "p95": 0.013701770929706772,
+              "max": 0.014042719039480877
+            },
+            "visibleLossRate": 0.013888888888888888,
+            "visibleMissRate": 0.013888888888888888,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 71,
+              "mean": 9.81401190140845,
+              "p50": 8.24651,
+              "p95": 19.308229,
+              "max": 28.77198
+            },
+            "failureFrames": 1,
+            "failureCounts": {
+              "visible_lost": 1
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/realtime/architecture_zoom_jitter.mp4",
+            "frames": "frames/realtime/architecture_zoom_jitter.jsonl",
+            "failures": "failures/realtime/architecture_zoom_jitter"
+          }
+        },
+        "portrait_static": {
+          "scenario": "人物：NASA 站姿全身像，固定取景作为控制组",
+          "fixtureSha256": "116c6f773eaaa4d5d4805f78252e38cadd0268c275abb01f18a1cdbd007fd88b",
+          "predictionSha256": "258a07ae07280274d19ab595fb8a5b7a433c6b61c3b6293835fbb0a6868e3a5e",
+          "source": {
+            "file": "originals/portrait.jpg",
+            "title": "Astronaut Jessica Watkins poses for an official portrait in a blue flight suit",
+            "author": "NASA Johnson Space Center / Bill Stafford",
+            "license": "PD-NASA (United States public domain)",
+            "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-NASA",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_(jsc2026e035015_alt).jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/25/Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_%28jsc2026e035015_alt%29.jpg",
+            "dimensions": [
+              6343,
+              8457
+            ],
+            "sha256": "35b78b9571f420c80d0b33bd3d2ee2f3b4f5de47e8f4beb82ed743b56351a27e"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "portrait_static",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1496.310833,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 54,
+              "ingressedFrames": 54,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 27,
+              "detectorStartedFrames": 27,
+              "detectorGeometryFrames": 27,
+              "flowSubmittedFrames": 54,
+              "flowResultFrames": 53
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 54,
+            "visibleFrames": 54,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 54,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 54,
+              "mean": 0.9668023407099213,
+              "p50": 0.9668023407099213,
+              "p95": 0.9668023407099213,
+              "max": 0.9668023407099213
+            },
+            "centerErrorDiagonal": {
+              "samples": 54,
+              "mean": 0.003451245334376823,
+              "p50": 0.003451245334376823,
+              "p95": 0.003451245334376823,
+              "max": 0.003451245334376823
+            },
+            "driftDiagonal": {
+              "samples": 54,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "jitterDiagonal": {
+              "samples": 52,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "visibleLossRate": 0.0,
+            "visibleMissRate": 0.0,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 0,
+              "rate": null,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 54,
+              "mean": 38.95048992592592,
+              "p50": 11.870156,
+              "p95": 20.62625,
+              "max": 1474.087083
+            },
+            "failureFrames": 0,
+            "failureCounts": {}
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [],
+          "artifacts": {
+            "replay": "replay/realtime/portrait_static.mp4",
+            "frames": "frames/realtime/portrait_static.jsonl",
+            "failures": null
+          }
+        },
+        "still_life_occlusion": {
+          "scenario": "静物：咖啡杯经受可控局部遮挡、完全遮挡及再次出现",
+          "fixtureSha256": "82ed1414b3bed9d6f30ad27b6b3c892685ff21829274f5c656aac80ce50c1af1",
+          "predictionSha256": "eb475526148cb5eb0f8787d67638be9f43722476cf0af81492fa5757c2a7d5f5",
+          "source": {
+            "file": "originals/still_life.jpg",
+            "title": "Coffee and white saucer",
+            "author": "Douglas Perkins",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee_and_white_saucer.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/62/Coffee_and_white_saucer.jpg",
+            "dimensions": [
+              1836,
+              2448
+            ],
+            "sha256": "c732e465b7c1cba7bfd8e803d9f886a68cb88661a1c3ec1f881c6121a17d9e9f"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "still_life_occlusion",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1440.742812,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 78,
+              "ingressedFrames": 78,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 39,
+              "detectorStartedFrames": 39,
+              "detectorGeometryFrames": 39,
+              "flowSubmittedFrames": 78,
+              "flowResultFrames": 38
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 78,
+            "visibleFrames": 61,
+            "hiddenFrames": 17,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 78,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 61,
+              "mean": 0.6096070114105723,
+              "p50": 0.9785795508467973,
+              "p95": 0.9785797068359087,
+              "max": 0.9785817352824606
+            },
+            "centerErrorDiagonal": {
+              "samples": 38,
+              "mean": 0.0027279478730794083,
+              "p50": 0.0027279569528968414,
+              "p95": 0.0027279569528968414,
+              "max": 0.0027279569528968414
+            },
+            "driftDiagonal": {
+              "samples": 38,
+              "mean": 9.58506282330026e-09,
+              "p50": 0.0,
+              "p95": 1.2731708446438188e-07,
+              "max": 1.4449304484859678e-07
+            },
+            "jitterDiagonal": {
+              "samples": 34,
+              "mean": 3.5376791377191074e-09,
+              "p50": 0.0,
+              "p95": 4.1934353478144335e-08,
+              "max": 5.443904853000303e-08
+            },
+            "visibleLossRate": 0.3770491803278688,
+            "visibleMissRate": 0.3770491803278688,
+            "hiddenActiveRate": 0.0,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 1,
+              "attempts": 2,
+              "rate": 0.5,
+              "timeMs": {
+                "samples": 1,
+                "mean": 800.0,
+                "p50": 800,
+                "p95": 800,
+                "max": 800
+              }
+            },
+            "latencyMs": {
+              "samples": 38,
+              "mean": 50.60105134210526,
+              "p50": 11.347656,
+              "p95": 33.867031,
+              "max": 1421.334271
+            },
+            "failureFrames": 23,
+            "failureCounts": {
+              "visible_lost": 23
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 17,
+              "confirmationFrame": null,
+              "timeMs": null
+            },
+            {
+              "startFrame": 39,
+              "confirmationFrame": 59,
+              "timeMs": 800
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/realtime/still_life_occlusion.mp4",
+            "frames": "frames/realtime/still_life_occlusion.jsonl",
+            "failures": "failures/realtime/still_life_occlusion"
+          }
+        },
+        "low_texture_sky": {
+          "scenario": "低纹理：在取景窗口内点选无云天空区域，并加入轻微抖动",
+          "fixtureSha256": "1947278eb6e5bb63ffe9efcfbe4d6ec15c85e5a442969bab202299a1163cf445",
+          "predictionSha256": "e36c2b456749cd402abf50c4ded1b4a5e272abdfd49313a6bbb3ced46989b15b",
+          "source": {
+            "file": "originals/low_texture.jpg",
+            "title": "Calm seascape with blue sky background",
+            "author": "jurek d. (Jerzy Durczak)",
+            "license": "CC-BY-4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Calm_seascape_with_blue_sky_background.jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Calm_seascape_with_blue_sky_background.jpg",
+            "dimensions": [
+              6240,
+              4160
+            ],
+            "sha256": "0d9bbdb5fe0ae6602a34a11b542f8fa1d520aa1ada6c16c8fea4ccdfcf1f05ab"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "low_texture_sky",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1438.78276,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_REGION",
+            "schedule": {
+              "inputFrames": 64,
+              "ingressedFrames": 64,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 32,
+              "detectorStartedFrames": 32,
+              "detectorGeometryFrames": 32,
+              "flowSubmittedFrames": 64,
+              "flowResultFrames": 14
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 64,
+            "visibleFrames": 64,
+            "hiddenFrames": 0,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 64,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 120.0,
+                "p50": 120,
+                "p95": 120,
+                "max": 120
+              }
+            },
+            "visibleIou": {
+              "samples": 64,
+              "mean": 0.1704058736743331,
+              "p50": 0.0,
+              "p95": 0.9997555597248666,
+              "max": 0.9997555597248666
+            },
+            "centerErrorDiagonal": {
+              "samples": 11,
+              "mean": 0.0004277493282430368,
+              "p50": 2.4738633737991954e-08,
+              "p95": 0.0047049952243360255,
+              "max": 0.0047049952243360255
+            },
+            "driftDiagonal": {
+              "samples": 11,
+              "mean": 0.00042772690709605156,
+              "p50": 0.0,
+              "p95": 0.004704995978056567,
+              "max": 0.004704995978056567
+            },
+            "jitterDiagonal": {
+              "samples": 8,
+              "mean": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "visibleLossRate": 0.828125,
+            "visibleMissRate": 0.828125,
+            "hiddenActiveRate": null,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 0,
+              "attempts": 1,
+              "rate": 0.0,
+              "timeMs": {
+                "samples": 0,
+                "mean": null,
+                "p50": null,
+                "p95": null,
+                "max": null
+              }
+            },
+            "latencyMs": {
+              "samples": 11,
+              "mean": 22.550170454545455,
+              "p50": 12.195208,
+              "p95": 121.156563,
+              "max": 121.156563
+            },
+            "failureFrames": 53,
+            "failureCounts": {
+              "visible_lost": 53
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 120,
+            "confirmationFrame": 3
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 11,
+              "confirmationFrame": null,
+              "timeMs": null
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/realtime/low_texture_sky.mp4",
+            "frames": "frames/realtime/low_texture_sky.jsonl",
+            "failures": "failures/realtime/low_texture_sky"
+          }
+        },
+        "similar_objects_exit_return": {
+          "scenario": "相似物体：点选红苹果，移动取景使同类绿苹果进入、红苹果出画，再移回原主体",
+          "fixtureSha256": "4fa1d45a6df1266610bf4db535d12e495715abc9e99cf1ae5e71e2b4d3b68032",
+          "predictionSha256": "31fb75fe9d48c592efb00d85382e9c8fb04cfef30bf9eee63f597236606f7729",
+          "source": {
+            "file": "originals/similar_objects.jpg",
+            "title": "Two apples (29234068141)",
+            "author": "freestocks.org",
+            "license": "CC0-1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "sourceUrl": "https://commons.wikimedia.org/wiki/File:Two_apples_(29234068141).jpg",
+            "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/58/Two_apples_%2829234068141%29.jpg",
+            "dimensions": [
+              4524,
+              3016
+            ],
+            "sha256": "78d47d2d485c90d545ee4ca9bc6210aa4a1c7a7ed6a0b74e7642b322b414d66f"
+          },
+          "predictionMetadata": {
+            "schemaVersion": 1,
+            "sequenceId": "similar_objects_exit_return",
+            "fps": 25,
+            "mode": "realtime",
+            "setupMs": 1504.53177,
+            "detectorBackend": "GPU",
+            "initialTargetOrigin": "USER_OBJECT",
+            "schedule": {
+              "inputFrames": 80,
+              "ingressedFrames": 80,
+              "scheduleDroppedFrames": 0,
+              "detectorSubmittedFrames": 40,
+              "detectorStartedFrames": 40,
+              "detectorGeometryFrames": 40,
+              "flowSubmittedFrames": 80,
+              "flowResultFrames": 38
+            },
+            "runtimeErrors": [],
+            "sourceSnapshotSha256": "6f82fd763ced715e2b883e44b10bda6c029fa3cc1827dfb0f67c8d16fb73b539",
+            "appVersion": "0.7.0",
+            "device": {
+              "model": "25098PN5AC",
+              "api": 37
+            }
+          },
+          "metrics": {
+            "selectedFrames": 80,
+            "visibleFrames": 62,
+            "hiddenFrames": 18,
+            "missingPredictionFrames": 0,
+            "scheduler": {
+              "reportedFrames": 80,
+              "droppedFrames": 0
+            },
+            "initialLock": {
+              "successes": 1,
+              "attempts": 1,
+              "rate": 1.0,
+              "timeMs": {
+                "samples": 1,
+                "mean": 80.0,
+                "p50": 80,
+                "p95": 80,
+                "max": 80
+              }
+            },
+            "visibleIou": {
+              "samples": 62,
+              "mean": 0.5214382421884346,
+              "p50": 0.8444604871966225,
+              "p95": 0.8642434521330311,
+              "max": 0.8642434521330311
+            },
+            "centerErrorDiagonal": {
+              "samples": 38,
+              "mean": 0.030120948681961947,
+              "p50": 0.029395266091898308,
+              "p95": 0.03661049642266088,
+              "max": 0.044376405348143584
+            },
+            "driftDiagonal": {
+              "samples": 38,
+              "mean": 0.0028675724145621026,
+              "p50": 9.139997137858478e-05,
+              "p95": 0.021583986224875097,
+              "max": 0.0329646598350699
+            },
+            "jitterDiagonal": {
+              "samples": 34,
+              "mean": 0.0002719965636436795,
+              "p50": 3.526509074125161e-06,
+              "p95": 0.0017825208800003607,
+              "max": 0.0023856174360121266
+            },
+            "visibleLossRate": 0.3870967741935484,
+            "visibleMissRate": 0.3870967741935484,
+            "hiddenActiveRate": 0.0,
+            "wrongTargetFrames": 0,
+            "wrongTargetEpisodes": 0,
+            "identityChanges": 0,
+            "recovery": {
+              "successes": 1,
+              "attempts": 2,
+              "rate": 0.5,
+              "timeMs": {
+                "samples": 1,
+                "mean": 600.0,
+                "p50": 600,
+                "p95": 600,
+                "max": 600
+              }
+            },
+            "latencyMs": {
+              "samples": 38,
+              "mean": 51.57522615789474,
+              "p50": 12.693438,
+              "p95": 24.251563,
+              "max": 1487.661978
+            },
+            "failureFrames": 24,
+            "failureCounts": {
+              "visible_lost": 24
+            }
+          },
+          "initialLockEvent": {
+            "success": true,
+            "timeMs": 80,
+            "confirmationFrame": 2
+          },
+          "recoveryEvents": [
+            {
+              "startFrame": 17,
+              "confirmationFrame": null,
+              "timeMs": null
+            },
+            {
+              "startFrame": 46,
+              "confirmationFrame": 61,
+              "timeMs": 600
+            }
+          ],
+          "artifacts": {
+            "replay": "replay/realtime/similar_objects_exit_return.mp4",
+            "frames": "frames/realtime/similar_objects_exit_return.jsonl",
+            "failures": "failures/realtime/similar_objects_exit_return"
+          }
+        }
+      },
+      "replayDiagnostics": {
+        "setupMs": {
+          "samples": 6,
+          "min": 1438.78276,
+          "max": 1549.523072
+        },
+        "sourceFrameCounts": {
+          "detectorSubmittedFrames": {
+            "count": 206,
+            "sourceFrames": 412
+          },
+          "detectorStartedFrames": {
+            "count": 205,
+            "sourceFrames": 412
+          },
+          "flowResultFrames": {
+            "count": 277,
+            "sourceFrames": 412
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "device": "25098PN5AC",
+    "fingerprint": "Xiaomi/pandora/pandora:17/CP2A.260605.016/OS4.0.6.0.XBLCNXM:user/release-keys",
+    "appSha256": "fdde264284f459fab02a6beaf02e1cb698b1a0ba18eadeb5388d781e96e0298a",
+    "testSha256": "3ad657425929c7ac8b8bef09c60eed23e63b2f7b000dcfdb5cc6ff804082d1b4",
+    "buildDirectory": "/home/ccq/projects/AICamera/artifacts/fixed-docker/20261130-140732-140240",
+    "startedUtc": "2026-11-30T06:27:52.049507+00:00",
+    "deviceIdSha256": "f46a0d4f925c6b5acc04bc69fe597222b16c31cee799c8c0f2c1f712af3e415c"
+  }
+}

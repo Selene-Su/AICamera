@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "fps": 25,
+  "frameSize": [480, 640],
+  "scenes": [
+    {
+      "id": "landscape_pan",
+      "scenario": "自然风景：平移取景对齐树冠枝杈",
+      "targetKind": "region",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.535, 0.50],
+      "target": [0.477, 0.4565, 0.116, 0.087],
+      "camera": [[0, 0.40, 0.445, 0.58], [12, 0.40, 0.445, 0.58], [43, 0.535, 0.50, 0.58]],
+      "photo": {
+        "file": "originals/landscape.jpg",
+        "title": "Joshua tree at Joshua Tree National Park",
+        "author": "Ciar",
+        "license": "PD-self (worldwide)",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/9/97/Joshua_tree_at_Joshua_Tree_National_Park.jpg",
+        "dimensions": [2304, 3072],
+        "sha256": "5871cf32c44d3cc78403fd69b22f6145e7fd2454812487a4a44108414b9e9e23"
+      }
+    },
+    {
+      "id": "architecture_zoom_jitter",
+      "scenario": "建筑：以华盛顿纪念碑塔身基部为关注区域，缩窗放大并叠加细微手抖",
+      "targetKind": "region",
+      "frameCount": 72,
+      "tapFrame": 0,
+      "tap": [0.237, 0.765],
+      "target": [0.190, 0.72825, 0.094, 0.0735],
+      "camera": [[0, 0.29, 0.735, 0.49], [12, 0.29, 0.735, 0.49], [48, 0.254, 0.750, 0.32]],
+      "jitter": [0.005, 0.004, 12],
+      "photo": {
+        "file": "originals/architecture.jpg",
+        "title": "Washington Monument WAMO 1390",
+        "author": "National Park Service Digital Image Archives",
+        "license": "PD-USGov-NPS (United States public domain)",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Washington_Monument_WAMO_1390.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/1/17/Washington_Monument_WAMO_1390.jpg",
+        "dimensions": [3078, 3925],
+        "sha256": "4a4dddb24a277b1aa5df4eb4390e839b6c4b35d81d4f533f8d1ffe1653367413"
+      }
+    },
+    {
+      "id": "portrait_static",
+      "scenario": "人物：NASA 站姿全身像，固定取景作为控制组",
+      "targetKind": "person",
+      "frameCount": 54,
+      "tapFrame": 0,
+      "tap": [0.486, 0.345],
+      "target": [0.339, 0.057, 0.320, 0.888],
+      "camera": [[0, 0.5, 0.5, 0.98]],
+      "photo": {
+        "file": "originals/portrait.jpg",
+        "title": "Astronaut Jessica Watkins poses for an official portrait in a blue flight suit",
+        "author": "NASA Johnson Space Center / Bill Stafford",
+        "license": "PD-NASA (United States public domain)",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-NASA",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_(jsc2026e035015_alt).jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/2/25/Astronaut_Jessica_Watkins_poses_for_an_official_portrait_in_a_blue_flight_suit_%28jsc2026e035015_alt%29.jpg",
+        "dimensions": [6343, 8457],
+        "sha256": "35b78b9571f420c80d0b33bd3d2ee2f3b4f5de47e8f4beb82ed743b56351a27e"
+      }
+    },
+    {
+      "id": "still_life_occlusion",
+      "scenario": "静物：咖啡杯经受可控局部遮挡、完全遮挡及再次出现",
+      "targetKind": "cup",
+      "frameCount": 78,
+      "tapFrame": 0,
+      "tap": [0.50, 0.397],
+      "target": [0.063, 0.233, 0.722, 0.42],
+      "camera": [[0, 0.5, 0.5, 0.96]],
+      "occluder": [[0, -0.84, 0.17, 0.84, 0.55], [12, -0.84, 0.17, 0.84, 0.55], [24, 0.025, 0.17, 0.84, 0.55], [37, 0.025, 0.17, 0.84, 0.55], [53, 1.0, 0.17, 0.84, 0.55]],
+      "photo": {
+        "file": "originals/still_life.jpg",
+        "title": "Coffee and white saucer",
+        "author": "Douglas Perkins",
+        "license": "CC0-1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee_and_white_saucer.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/62/Coffee_and_white_saucer.jpg",
+        "dimensions": [1836, 2448],
+        "sha256": "c732e465b7c1cba7bfd8e803d9f886a68cb88661a1c3ec1f881c6121a17d9e9f"
+      }
+    },
+    {
+      "id": "low_texture_sky",
+      "scenario": "低纹理：在取景窗口内点选无云天空区域，并加入轻微抖动",
+      "targetKind": "weak_texture_region",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.5, 0.37],
+      "target": [0.471, 0.3265, 0.058, 0.087],
+      "camera": [[0, 0.5, 0.38, 0.58]],
+      "jitter": [0.003, 0.004, 10],
+      "photo": {
+        "file": "originals/low_texture.jpg",
+        "title": "Calm seascape with blue sky background",
+        "author": "jurek d. (Jerzy Durczak)",
+        "license": "CC-BY-4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Calm_seascape_with_blue_sky_background.jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/6/6b/Calm_seascape_with_blue_sky_background.jpg",
+        "dimensions": [6240, 4160],
+        "sha256": "0d9bbdb5fe0ae6602a34a11b542f8fa1d520aa1ada6c16c8fea4ccdfcf1f05ab"
+      }
+    },
+    {
+      "id": "similar_objects_exit_return",
+      "scenario": "相似物体：点选红苹果，移动取景使同类绿苹果进入、红苹果出画，再移回原主体",
+      "targetKind": "apple",
+      "frameCount": 80,
+      "tapFrame": 0,
+      "tap": [0.295, 0.59],
+      "target": [0.148, 0.342, 0.294, 0.492],
+      "distractors": [[0.521, 0.398, 0.292, 0.437]],
+      "camera": [[0, 0.29, 0.59, 0.78], [12, 0.29, 0.59, 0.78], [30, 0.647, 0.59, 0.71], [43, 0.647, 0.59, 0.71], [60, 0.29, 0.59, 0.78]],
+      "photo": {
+        "file": "originals/similar_objects.jpg",
+        "title": "Two apples (29234068141)",
+        "author": "freestocks.org",
+        "license": "CC0-1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Two_apples_(29234068141).jpg",
+        "downloadUrl": "https://upload.wikimedia.org/wikipedia/commons/5/58/Two_apples_%2829234068141%29.jpg",
+        "dimensions": [4524, 3016],
+        "sha256": "78d47d2d485c90d545ee4ca9bc6210aa4a1c7a7ed6a0b74e7642b322b414d66f"
+      }
+    }
+  ]
+}

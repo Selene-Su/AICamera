@@ -1,0 +1,255 @@
+package com.example.ai_camera.tracking
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.test.InstrumentationTestCase
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageInfo
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.impl.TagBundle
+import androidx.camera.core.impl.utils.ExifData
+import com.example.ai_camera.BuildConfig
+import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
+import org.json.JSONObject
+import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToLong
+
+@Suppress("DEPRECATION")
+class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
+    fun testReplaySequence() {
+        val args = (instrumentation as CompatibilityTestRunner).replayArguments
+        val input = args.getString("replayManifest") ?: return // Explicit opt-in in the host runner.
+        val context = instrumentation.targetContext
+        val roots = listOfNotNull(context.filesDir, context.getExternalFilesDir(null)).map { it.canonicalFile }
+        val manifest = checkedFile(roots, File(input))
+        val output = checkedFile(roots, File(requireNotNull(args.getString("replayOutput"))))
+        require(manifest != output) { "Replay output must be distinct from its manifest" }
+        val mode = requireNotNull(args.getString("replayMode"))
+        require(mode == "step" || mode == "realtime")
+        val realtime = mode == "realtime"
+        val sequence = ReplaySequence.read(manifest)
+        val cloud = args.getString("cloudReplayBackend")?.let { endpoint ->
+            require(!realtime) { "Cloud replay uses step mode so the HTTP call cannot age the input frames" }
+            CloudReplayGuidance(endpoint, sequence.id)
+        }
+        val wallOrigin = SystemClock.elapsedRealtimeNanos()
+        TrackingReplayPipeline(context, sequence, mode, wallOrigin, cloud).use { pipeline ->
+            val first = sequence.frames.first()
+            val setupStartedNs = SystemClock.elapsedRealtimeNanos()
+            decode(first).use { image ->
+                pipeline.feed(first, image, force = true)
+                pipeline.awaitIdle()
+                ui { pipeline.tapFirst(first, image.getWidth(), image.getHeight()) }
+                pipeline.awaitIdle()
+            }
+            val playbackStartNs = SystemClock.elapsedRealtimeNanos()
+            pipeline.beginPlayback(playbackStartNs)
+            val setupMs = elapsedMs(setupStartedNs, playbackStartNs)
+            ui { pipeline.sample(first, playbackStartNs, first.timestampMs) }
+            for (index in 1 until sequence.frames.size) {
+                val frame = sequence.frames[index]
+                val durationMs = sequence.frameDurationMs(index)
+                val targetNs = playbackStartNs + (frame.timestampMs - first.timestampMs) * NS_PER_MS
+                val endNs = targetNs + durationMs * NS_PER_MS
+                decode(frame).use { image ->
+                    if (realtime) {
+                        sleepUntil(targetNs)
+                        if (index > 1) ui { pipeline.sample(sequence.frames[index - 1], targetNs, frame.timestampMs) }
+                    }
+                    val ingressNs = SystemClock.elapsedRealtimeNanos()
+                    frame.scheduledAtNs = if (realtime) targetNs else ingressNs
+                    if (realtime && ingressNs >= endNs) {
+                        frame.scheduleDropped = true
+                    } else {
+                        pipeline.feed(frame, image)
+                    }
+                }
+                if (!realtime) {
+                    pipeline.awaitIdle()
+                    if (cloud != null) {
+                        ui { pipeline.cloudReference(frame) }?.let(cloud::request)
+                    }
+                    val cutoff = SystemClock.elapsedRealtimeNanos()
+                    ui { pipeline.sample(frame, cutoff, frame.timestampMs) }
+                } else if (index == sequence.frames.lastIndex) {
+                    sleepUntil(endNs)
+                    ui { pipeline.sample(frame, endNs, frame.timestampMs + durationMs) }
+                }
+            }
+            pipeline.awaitIdle()
+            val report = pipeline.report(setupMs).put("sourceSnapshotSha256", BuildConfig.SOURCE_SNAPSHOT_SHA256)
+                .put("appVersion", BuildConfig.VERSION_NAME)
+                .put("device", JSONObject().put("model", Build.MODEL).put("api", Build.VERSION.SDK_INT))
+            output.parentFile?.mkdirs()
+            output.writeText(report.toString(2))
+        }
+    }
+
+    private fun decode(frame: ReplayFrame): ReplayImage {
+        val started = SystemClock.elapsedRealtimeNanos()
+        val bitmap = checkNotNull(BitmapFactory.decodeFile(frame.path.path)) { "Cannot decode ${frame.path.name}" }
+        return try {
+            ReplayImage(bitmap, frame.sensorTimestampNs).also {
+                frame.decodeMs = elapsedMs(started, SystemClock.elapsedRealtimeNanos())
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun sleepUntil(deadlineNs: Long) {
+        while (true) {
+            val remaining = deadlineNs - SystemClock.elapsedRealtimeNanos()
+            if (remaining <= 0) return
+            TimeUnit.NANOSECONDS.sleep(remaining)
+        }
+    }
+
+    private fun <T> ui(action: () -> T): T {
+        val task = FutureTask(action)
+        instrumentation.runOnMainSync(task)
+        return task.get()
+    }
+}
+
+private fun checkedFile(roots: List<File>, file: File): File {
+    val canonical = file.canonicalFile
+    require(roots.any { canonical.path.startsWith(it.path + File.separator) }) { "Replay file outside its allowed directories" }
+    return canonical
+}
+
+internal class ReplaySequence(
+    val id: String,
+    val fps: Double,
+    val tapX: Float,
+    val tapY: Float,
+    val frames: List<ReplayFrame>
+) {
+    fun frameDurationMs(index: Int): Long = frames.getOrNull(index + 1)?.let { it.timestampMs - frames[index].timestampMs }
+        ?: (1000.0 / fps).roundToLong().coerceAtLeast(1)
+
+    companion object {
+        fun read(file: File): ReplaySequence {
+            val manifest = JSONObject(file.readText())
+            val id = manifest.getString("sequenceId")
+            val fps = manifest.getDouble("fps")
+            require(id.isNotBlank() && fps.isFinite() && fps in 1.0..240.0) { "Invalid sequenceId or fps" }
+            val tap = manifest.getJSONObject("tap")
+            require(tap.getInt("frameIndex") == 0) { "Replay accepts exactly one tap on the first frame" }
+            val x = tap.getDouble("x").toFloat()
+            val y = tap.getDouble("y").toFloat()
+            require(x in 0f..1f && y in 0f..1f) { "Tap coordinates must be normalized" }
+            val entries = manifest.getJSONArray("frames")
+            require(entries.length() > 0) { "The replay has no input frames" }
+            val directory = checkNotNull(file.parentFile)
+            var previousMs = -1L
+            val frames = List(entries.length()) { index ->
+                val entry = entries.getJSONObject(index)
+                val timestampMs = entry.getLong("timestampMs")
+                require(timestampMs > previousMs && timestampMs <= Long.MAX_VALUE / NS_PER_MS - 1) {
+                    "Frame timestamps must be nonnegative and strictly increasing"
+                }
+                previousMs = timestampMs
+                val value = entry.getString("path")
+                val path = File(value).let { if (it.isAbsolute) it else File(directory, value) }
+                val zoom = entry.optDouble("zoomRatio", 1.0).toFloat()
+                require(zoom in .5f..5f) { "Replay zoom outside the configured range" }
+                ReplayFrame(index, timestampMs, checkedFile(listOf(directory), path), zoom)
+            }
+            return ReplaySequence(id, fps, x, y, frames)
+        }
+    }
+}
+
+internal class ReplayFrame(val index: Int, val timestampMs: Long, val path: File, val zoom: Float = 1f) {
+    val sensorTimestampNs: Long get() = (timestampMs + 1) * NS_PER_MS
+    var scheduledAtNs = 0L
+    var ingressAtNs = 0L
+    var decodeMs = 0.0
+    var scheduleDropped = false
+    var flowSubmitted = false
+    var detectorSubmitted = false
+    var detectorStartedAtNs = 0L
+    var detectorFinishedAtNs = 0L
+    var detectorBoxCount: Int? = null
+    var flowResultAtNs = 0L
+    var flowReason: String? = null
+    lateinit var snapshot: JSONObject
+
+    fun json(wallOrigin: Long) = snapshot.apply {
+        fun event(time: Long): Any = if (time == 0L) JSONObject.NULL else elapsedMs(wallOrigin, time)
+        put("frameIndex", index)
+        put("timestampMs", timestampMs)
+        put("scheduledAtMs", event(scheduledAtNs))
+        put("ingressAtMs", event(ingressAtNs))
+        put("ingressLatenessMs", if (ingressAtNs == 0L) JSONObject.NULL else elapsedMs(scheduledAtNs, ingressAtNs))
+        put("decodeMs", decodeMs)
+        put("scheduleDropped", scheduleDropped)
+        put("flowSubmitted", flowSubmitted)
+        put("flowResultAtMs", event(flowResultAtNs))
+        put("flowReason", flowReason ?: JSONObject.NULL)
+        put("detectorSubmitted", detectorSubmitted)
+        put("detectorStartedAtMs", event(detectorStartedAtNs))
+        put("detectorFinishedAtMs", event(detectorFinishedAtNs))
+        put("detectorBoxCount", detectorBoxCount ?: JSONObject.NULL)
+    }
+}
+
+internal const val NS_PER_MS = 1_000_000L
+internal fun elapsedMs(start: Long, end: Long) = (end - start) / NS_PER_MS.toDouble()
+
+/** Upright RGB video frames enter the exact same ImageProxy conversion as the camera. */
+@SuppressLint("RestrictedApi")
+internal class ReplayImage(bitmap: Bitmap, private val timestampNs: Long) : ImageProxy, AutoCloseable {
+    private val imageWidth = bitmap.width
+    private val imageHeight = bitmap.height
+    private val crop = Rect(0, 0, imageWidth, imageHeight)
+    private val info = object : ImageInfo {
+        override fun getTimestamp() = timestampNs
+        override fun getRotationDegrees() = 0
+        override fun getSensorToBufferTransformMatrix() = Matrix()
+        override fun getTagBundle() = TagBundle.emptyBundle()
+        override fun populateExifData(builder: ExifData.Builder) = Unit
+    }
+    private val rgba = ByteArray(Math.multiplyExact(Math.multiplyExact(imageWidth, imageHeight), 4))
+    private val plane = object : ImageProxy.PlaneProxy {
+        override fun getRowStride() = imageWidth * 4
+        override fun getPixelStride() = 4
+        override fun getBuffer() = ByteBuffer.wrap(rgba)
+    }
+
+    init {
+        val pixels = IntArray(imageWidth)
+        for (y in 0 until imageHeight) {
+            bitmap.getPixels(pixels, 0, imageWidth, 0, y, imageWidth, 1)
+            for (x in pixels.indices) {
+                val pixel = pixels[x]
+                val offset = (y * imageWidth + x) * 4
+                rgba[offset] = (pixel ushr 16).toByte()
+                rgba[offset + 1] = (pixel ushr 8).toByte()
+                rgba[offset + 2] = pixel.toByte()
+                rgba[offset + 3] = 0xff.toByte()
+            }
+        }
+    }
+
+    override fun getWidth() = imageWidth
+    override fun getHeight() = imageHeight
+    override fun getCropRect() = Rect(crop)
+    override fun setCropRect(rect: Rect?) { crop.set(rect ?: Rect(0, 0, imageWidth, imageHeight)) }
+    override fun getFormat() = PixelFormat.RGBA_8888
+    override fun getPlanes(): Array<ImageProxy.PlaneProxy> = arrayOf(plane)
+    override fun getImageInfo() = info
+    @ExperimentalGetImage
+    override fun getImage(): android.media.Image? = null
+    override fun close() = Unit
+}

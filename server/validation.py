@@ -1,0 +1,116 @@
+"""Input validation shared by the HTTP boundary and the model-output boundary."""
+import base64
+import binascii
+import hashlib
+import io
+import math
+import re
+
+from PIL import Image, UnidentifiedImageError
+
+
+class Invalid(ValueError):
+    pass
+
+
+class ModelError(RuntimeError):
+    def __init__(self, message, reason_code="INVALID_MODEL_OUTPUT"):
+        super().__init__(message)
+        self.reason_code = reason_code
+
+
+class StalePlan(Exception):
+    def __init__(self, message, reason_code="PLAN_STALE"):
+        super().__init__(message)
+        self.reason_code = reason_code
+
+
+def object_value(value, name):
+    if not isinstance(value, dict):
+        raise Invalid(f"{name} must be an object")
+    return value
+
+
+def string(value, name, limit=320):
+    if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit:
+        raise Invalid(f"invalid {name}")
+    return value.strip()
+
+
+def identifier(value, name):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", value):
+        raise Invalid(f"invalid {name}")
+    return value
+
+
+def number(value, name):
+    if type(value) not in (int, float):
+        raise Invalid(f"{name} must be finite")
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise Invalid(f"{name} must be finite") from exc
+    if not math.isfinite(result):
+        raise Invalid(f"{name} must be finite")
+    return result
+
+
+def array(value, name, low, high):
+    if not isinstance(value, list) or not low <= len(value) <= high:
+        raise Invalid(f"{name} needs {low} to {high} items")
+    return value
+
+
+def coords(value, name, count):
+    numbers = [number(v, name) for v in array(value, name, count, count)]
+    if any(v < 0 or v > 1 for v in numbers):
+        raise Invalid(f"{name} must be inside the normalized frame")
+    return numbers
+
+
+def rectangle(value, name):
+    l, t, r, b = coords(value, name, 4)
+    if l >= r or t >= b:
+        raise Invalid(f"{name} must have positive area")
+    return [l, t, r, b]
+
+
+def rectangles(value, name):
+    return [rectangle(v, name) for v in array(value, name, 0, 8)]
+
+
+def choice(value, name, values):
+    if value not in values:
+        raise Invalid(f"invalid {name}")
+    return value
+
+
+def binding(body):
+    return {name: identifier(body.get(name), name)
+            for name in ("subject_id", "reference_frame_id", "geometry_version")}
+
+
+def sha256_value(value, name):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
+        raise Invalid(f"invalid {name}")
+    return value
+
+
+def decode_frame(encoded, expected_sha256=None):
+    if not isinstance(encoded, str) or not 0 < len(encoded) <= 8 * 1024 * 1024:
+        raise Invalid("invalid image_jpeg size")
+    try:
+        contents = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise Invalid("invalid JPEG base64") from exc
+    if expected_sha256 is not None and hashlib.sha256(contents).hexdigest() != expected_sha256:
+        raise Invalid("trial JPEG fingerprint differs from its pixels")
+    try:
+        with Image.open(io.BytesIO(contents)) as source:
+            if source.format != "JPEG" or source.width * source.height > 16_000_000:
+                raise Invalid("expected a JPEG of at most 16 megapixels")
+            if source.getexif().get(274, 1) != 1:
+                raise Invalid("JPEG pixels must already be upright")
+            return source.convert("RGB")
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as error:
+        raise Invalid("invalid JPEG image") from error

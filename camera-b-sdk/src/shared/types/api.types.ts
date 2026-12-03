@@ -1,0 +1,60 @@
+import type { NormalizedRect } from './image.types'
+import type { AspectRatio, ZoomCapabilities } from './composition.types'
+import type { FilterConfig } from './filter.types'
+
+export interface PhotoRequest {
+  schemaVersion: '3.0'
+  frameId: string
+  timestampMs: number
+  image: {width: number; height: number; orientation: 'upright'; colorSpace: 'sRGB'; zoomRatio: 1} & ZoomCapabilities
+  subject: {trackId: string; label: string; bbox: NormalizedRect}
+}
+
+export interface RecommendedLook {
+  lookId: string
+  role: 'original' | 'filter'
+  /** Expected NIMA score of these rendered pixels, 1–10. Null when unavailable. */
+  lookScore: number | null
+  config: FilterConfig
+}
+
+export interface RecommendedComposition {
+  id: string
+  /** Zoom command relative to the unchanged 1× source camera. */
+  zoomRatio: number
+  /** Predicted centered field of view for previewing on the original 1× frame. */
+  crop: NormalizedRect
+  /** Same-frame composition score of the ungraded zoom preview, 0–100. */
+  compositionScore: number | null
+  reason: string
+  recommendedLookId: string
+  looks: RecommendedLook[]
+}
+
+export interface PhotoRecommendations {
+  schemaVersion: '3.0'
+  sourceFrameId: string
+  status: 'ok'
+  aspectRatio: AspectRatio
+  recommendedCompositionId: string
+  compositions: RecommendedComposition[]
+}
+
+export interface PhotoAnalysisFailure {
+  schemaVersion: '3.0'
+  sourceFrameId: string | null
+  status: 'invalid_input' | 'analysis_failed'
+  recommendedCompositionId: null
+  compositions: []
+  reason: string
+}
+
+export type BPhotoResponse = PhotoRecommendations | PhotoAnalysisFailure
+
+/** Existing internal framing-engine input and historical experiment format. */
+export interface BRequest {
+  schemaVersion: '1.0'
+  frameId: string
+  image: { width: number; height: number; orientation: string; zoomRatio: number; colorSpace: string }
+  subject: { trackId: string; label: string; bbox: NormalizedRect; coordinateSpace: 'normalized-oriented-image' }
+}

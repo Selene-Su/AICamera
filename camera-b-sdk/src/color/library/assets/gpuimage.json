@@ -1,0 +1,39 @@
+[
+  {
+    "id": "gpuimage-sepia",
+    "name": "棕褐旧照",
+    "englishName": "GPUImage Sepia",
+    "category": "Retro",
+    "description": "把画面转为棕褐色单色调，亮部带有旧相纸般的暖意。",
+    "source": "BradLarson/GPUImage",
+    "sourceName": "GPUImage",
+    "author": "Brad Larson and GPUImage contributors",
+    "sourceUrl": "https://github.com/BradLarson/GPUImage/blob/167b0389bc6e9dc4bb0121550f91d8d5d6412c53/framework/Source/GPUImageSepiaFilter.m",
+    "license": "BSD-3-Clause",
+    "licenseUrl": "https://github.com/BradLarson/GPUImage/blob/167b0389bc6e9dc4bb0121550f91d8d5d6412c53/License.txt",
+    "licenseFile": "licenses/gpuimage-bsd-3-clause.txt",
+    "revision": "167b0389bc6e9dc4bb0121550f91d8d5d6412c53",
+    "upstreamPath": "framework/Source/GPUImageSepiaFilter.m",
+    "upstreamSha256": "5b7ffc259a8cb6e5de37b93c10a8d851baa52f94775433df7fcaa6fc655acf37",
+    "processedSha256": "941f4bc37f37656a43c8a5d54305ab250d99b6a9eb9191e7cf52c5318d271ff5",
+    "assetFormat": "cube",
+    "assetPath": "data/gpuimage-sepia.cube",
+    "size": 33,
+    "defaultIntensity": 1,
+    "tags": [
+      "棕褐",
+      "老照片",
+      "暖调单色"
+    ],
+    "recommendedScenes": [
+      "街景",
+      "建筑",
+      "静物"
+    ],
+    "supportedColorSpaces": [
+      "sRGB"
+    ],
+    "previewImage": "/filter-previews/gpuimage-sepia.webp",
+    "modifications": "项目按原始 GPUImage 颜色矩阵生成 33³ sRGB .cube，红轴最快，节点限制在 SDR 输出范围。"
+  }
+]

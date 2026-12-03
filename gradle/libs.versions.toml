@@ -1,0 +1,33 @@
+[versions]
+agp = "9.5.0"
+activity = "1.13.0"
+camerax = "1.6.2"
+exifinterface = "1.4.2"
+mediapipe = "1.0.0"
+junit = "4.13.2"
+desugar = "2.1.5"
+opencv = "4.14.0"
+cameraMedia3 = "1.0.0-alpha04"
+media3 = "1.11.1"
+litert = "2.3.0"
+qnn = "2.50.0"
+
+[libraries]
+desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
+androidx-activity = { module = "androidx.activity:activity", version.ref = "activity" }
+androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
+mediapipe-vision = { module = "com.google.mediapipe:tasks-vision", version.ref = "mediapipe" }
+opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
+junit = { module = "junit:junit", version.ref = "junit" }
+androidx-camera-media3 = { module = "androidx.camera.media3:media3-effect", version.ref = "cameraMedia3" }
+androidx-media3-effect = { module = "androidx.media3:media3-effect", version.ref = "media3" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
+litert-qnn = { module = "com.google.ai.edge.litert:litert-npu-runtime-qualcomm", version.ref = "litert" }
+qnn-runtime = { module = "com.qualcomm.qti:qnn-runtime", version.ref = "qnn" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

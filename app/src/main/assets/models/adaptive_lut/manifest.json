@@ -1,0 +1,60 @@
+{
+  "upstreamCommit": "b491f6df64a588864739a157db271e5c848e1805",
+  "license": "Apache-2.0",
+  "frameworks": {
+    "torch": "2.8.0+cpu",
+    "tensorflow": "2.20.0",
+    "numpy": "2.2.6"
+  },
+  "input": {
+    "shape": [
+      1,
+      256,
+      256,
+      3
+    ],
+    "layout": "NHWC",
+    "dtype": "float32",
+    "range": [
+      0,
+      1
+    ],
+    "resize": "full image bilinear to 256x256; no normalization"
+  },
+  "output": {
+    "shape": [
+      1,
+      3
+    ],
+    "meaning": "3 unconstrained basis coefficients; no softmax"
+  },
+  "parameters": 270083,
+  "operatorCount": 53,
+  "operatorHistogram": {
+    "ADD": 8,
+    "CONV_2D": 6,
+    "LEAKY_RELU": 5,
+    "MEAN": 8,
+    "MUL": 8,
+    "PAD": 5,
+    "RESHAPE": 1,
+    "RSQRT": 4,
+    "SQUARED_DIFFERENCE": 4,
+    "SUB": 4
+  },
+  "modelSha256": "cc015e871ee8927a134cc57eaf5ad7c2105cf7ca31be8bd0ffc190ab97b8274f",
+  "modelBytes": 1089984,
+  "basisSha256": "56bea1d629377fd8313bb993ee6a74a31d6d552a9d27ada6f350053432a8bd68",
+  "basisBytes": 1293752,
+  "basisLayout": "ALUT + little endian uint32(version=1,bases=3,size=33,channels=3), then f32[basis,R,G,B,channel]",
+  "maxAbsTorchVsLiteRt": 0.004191398620605469,
+  "formalCasesPassed": true,
+  "formalMaxAbsTorchVsLiteRt": 5.245208740234375e-06,
+  "degenerateInputPolicy": "Uniform grayscale fixtures are diagnostic only; reject nearly black/flat camera inputs before prior ranking because chained InstanceNorm amplifies backend rounding.",
+  "scope": "numerical conversion only; scene quality and device acceleration require separate validation",
+  "upstreamRepository": "https://github.com/HuiZeng/Image-Adaptive-3DLUT",
+  "sourceWeightSha256": {
+    "pretrained_models/sRGB/classifier.pth": "bae9865395625ecae58cfe86147e521093bb1e29e7b2544e02adb238b8035021",
+    "pretrained_models/sRGB/LUTs.pth": "c1bb2bc4b7239c1a7e96159f5923123ba796b1fceb0b8c3132b423ea825b821a"
+  }
+}
