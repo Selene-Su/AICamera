@@ -1,9 +1,9 @@
 import json
 import unittest
 
-from server.composition import Reference, covers, plan
+from server.composition import Reference, covers, parse_assessment, plan
 from server.tests.test_service import assessment, decision, photo_request
-from server.validation import Invalid
+from server.validation import Invalid, ModelError
 
 
 def selected_region():
@@ -31,6 +31,17 @@ def identified(box=None):
 
 
 class CompositionDeliveryTests(unittest.TestCase):
+    def test_animal_labels_use_object_geometry(self):
+        for label in ("animal", "pet"):
+            with self.subTest(label=label):
+                response = assessment(shot=label) | {"subject_kind": label}
+                parsed = parse_assessment(response)
+                self.assertEqual(parsed["subject_kind"], "object")
+                self.assertEqual(parsed["proposals"][0]["shot_type"], "object")
+                self.assertEqual(parsed["proposals"][0]["crop_rect"], response["proposals"][0]["crop_rect"])
+        with self.assertRaises(ModelError):
+            parse_assessment(assessment() | {"subject_kind": "unknown"})
+
     def test_long_subject_description_does_not_discard_valid_geometry(self):
         proposed = identified()
         description = "The warm object occupies the upper left and has a textured surface. " * 8

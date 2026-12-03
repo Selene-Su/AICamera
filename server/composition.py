@@ -94,6 +94,7 @@ PLANNING_PROMPT = """你为相机用户规划取景。干净全图用于观察�
 如果无法确认框内内容，subject_context.scope 返回 uncertain。不要猜精确的机位移动距离。
 只返回一个 JSON 对象，包含 decision（keep/refine/need_reframe）、scene（原图整体描述）、subject_kind（person/object/scene）、
 head_box（人物完整可见头部，否则 null）和 subject_context。
+动物属于 object；例如猫或狗的 subject_kind 和 shot_type 均填 object，物种名称写进 description。
 所有面向用户的文字用简短中文。scene、description、intent、reason 和每项 expression 均使用一句话，最多 60 字。
 subject_context 包含 description（可见的框内主体）、scope（whole/part/uncertain）、subject_box（识别到的主体框）、
 intent（若用户未写明则保守推断）、required_regions（需要保留的主体关键位置框）、expression（一两种构图表达）。
@@ -113,12 +114,17 @@ COMPARE_PROMPT = """逐张比较真实裁图。主体和意图已在 subject_con
 元数据："""
 
 
+def _model_kind(value, field, allowed):
+    # Some model responses repeat the detector's animal label in these geometry fields.
+    return choice("object" if value in ("animal", "pet") else value, field, allowed)
+
+
 def parse_assessment(value):
     try:
         object_value(value, "planning output")
         decision = choice(value.get("decision"), "decision", DECISIONS)
         scene = _model_text(value.get("scene"), "scene", 500)
-        kind = choice(value.get("subject_kind"), "subject_kind", ("person", "object", "scene"))
+        kind = _model_kind(value.get("subject_kind"), "subject_kind", ("person", "object", "scene"))
         head = value.get("head_box")
         if head is not None:
             head = rectangle(head, "head_box")
@@ -126,7 +132,7 @@ def parse_assessment(value):
         for index, item in enumerate(array(value.get("proposals"), "proposals", 0, 3)):
             try:
                 object_value(item, "proposal")
-                shot = choice(item.get("shot_type"), "shot_type", PERSON_SHOTS + ("object", "scene"))
+                shot = _model_kind(item.get("shot_type"), "shot_type", PERSON_SHOTS + ("object", "scene"))
                 proposals.append({"index": index, "crop_rect": rectangle(item.get("crop_rect"), "crop_rect"),
                                   "shot_type": shot,
                                   "required_regions": rectangles(item.get("required_regions"), "required_regions")})

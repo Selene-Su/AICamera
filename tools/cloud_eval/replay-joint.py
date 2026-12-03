@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 from threading import Thread
+from time import perf_counter_ns
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -22,12 +23,17 @@ def recorder(output):
             if self.path not in ("/v1/composition", "/v1/composition/select"):
                 self.send_error(404)
                 return
+            read_started = perf_counter_ns()
             data = self.rfile.read(int(self.headers["Content-Length"]))
+            body_read_ms = (perf_counter_ns() - read_started) / 1e6
             body = json.loads(data)
             if body.get("subject_id") != "public-coffee":
                 self.send_error(400)
                 return
             select = self.path.endswith("/select")
+            with (output / "ingress.jsonl").open("a") as log:
+                log.write(json.dumps({"path": self.path, "request_body_bytes": len(data),
+                                      "relay_body_read_ms": round(body_read_ms, 3)}) + "\n")
             if select:
                 files = []
                 for item in body["candidates"]:
