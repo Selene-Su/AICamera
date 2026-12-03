@@ -71,6 +71,35 @@ class ViewportCropInstrumentedTest : AndroidTestCase() {
         }
     }
 
+    fun testDownsampleAveragesTheUprightCropWithPaddingAndMirror() {
+        val crop = Rect(1, 0, 5, 4)
+        for (degrees in listOf(0, 90, 180, 270)) for (mirror in listOf(false, true)) {
+            val raw = croppedFrame(crop, degrees, pixelStride = 5, start = 3)
+            try {
+                val gray = GrayFrame.copyFrom(raw, mirror, 0L, 1, 1L, targetWidth = 2)
+                assertEquals(2, gray.width)
+                assertEquals(2, gray.height)
+                fun sourceValue(u: Int, v: Int): Int {
+                    val (sx, sy) = when (degrees) {
+                        90 -> v to (3 - u)
+                        180 -> (3 - u) to (3 - v)
+                        270 -> (3 - v) to u
+                        else -> u to v
+                    }
+                    return (crop.top + sy) * 16 + crop.left + sx
+                }
+                for (y in 0..1) for (x in 0..1) {
+                    val left = 2 * if (mirror) 1 - x else x
+                    val top = 2 * y
+                    // A 2×2 footprint contributes its four corners; its center floors to (1,1).
+                    val sum = sourceValue(left, top) + sourceValue(left + 1, top) +
+                        sourceValue(left, top + 1) + 2 * sourceValue(left + 1, top + 1)
+                    assertEquals((sum + 2) / 5, gray.pixels[y * 2 + x].toInt() and 255)
+                }
+            } finally { raw.close() }
+        }
+    }
+
     @android.annotation.SuppressLint("RestrictedApi")
     private fun croppedFrame(crop: Rect, rotation: Int = 90, pixelStride: Int = 4, start: Int = 0): ImageProxy {
         val info = object : ImageInfo {

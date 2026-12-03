@@ -42,22 +42,50 @@ data class GrayFrame(val pixels: ByteArray, val width: Int, val height: Int,
                 270 -> rowStride to -pixelStride
                 else -> pixelStride to rowStride
             }
-            val columns = IntArray(width) { x ->
-                val u = if (mirror) width - 1 - x else x
-                ((u.toLong() * rotatedWidth / width).toInt()) * stepX
-            }
             var dst = 0
-            for (y in 0 until height) {
-                val row = origin + (y.toLong() * rotatedHeight / height).toInt() * stepY
-                for (x in columns.indices) {
-                    val rgba = buffer.getInt(row + columns[x])
-                    val r = rgba and 255
-                    val g = (rgba ushr 8) and 255
-                    val b = (rgba ushr 16) and 255
-                    pixels[dst++] = ((77 * r + 150 * g + 29 * b + 128) shr 8).toByte()
+            if (rotatedWidth == width) {
+                val dx = if (mirror) -stepX else stepX
+                val first = if (mirror) origin + (width - 1) * stepX else origin
+                for (y in 0 until height) {
+                    var at = first + y * stepY
+                    for (x in 0 until width) {
+                        pixels[dst++] = luma(buffer.getInt(at)).toByte()
+                        at += dx
+                    }
+                }
+            } else {
+                // Single-pixel decimation aliases rock, foliage and other fine textures during
+                // slow pans. Average four outer samples and the center of each source footprint.
+                fun columns(phase: Int) = IntArray(width) { x ->
+                    val u = if (mirror) width - 1 - x else x
+                    samplePosition(u, rotatedWidth, width, phase) * stepX
+                }
+                val left = columns(1)
+                val middle = columns(3)
+                val right = columns(5)
+                for (y in 0 until height) {
+                    val top = origin + samplePosition(y, rotatedHeight, height, 1) * stepY
+                    val center = origin + samplePosition(y, rotatedHeight, height, 3) * stepY
+                    val bottom = origin + samplePosition(y, rotatedHeight, height, 5) * stepY
+                    for (x in 0 until width) {
+                        val sum = luma(buffer.getInt(top + left[x])) + luma(buffer.getInt(top + right[x])) +
+                            luma(buffer.getInt(bottom + left[x])) + luma(buffer.getInt(bottom + right[x])) +
+                            luma(buffer.getInt(center + middle[x]))
+                        pixels[dst++] = ((sum + 2) / 5).toByte()
+                    }
                 }
             }
             return GrayFrame(pixels, width, height, image.imageInfo.timestamp, appUptimeMs, epoch, cameraSessionId, frameId, zoomRatio)
+        }
+
+        private fun samplePosition(index: Int, sourceSize: Int, outputSize: Int, phase: Int) =
+            ((6L * index + phase) * sourceSize / (6L * outputSize)).toInt()
+
+        private fun luma(rgba: Int): Int {
+            val r = rgba and 255
+            val g = (rgba ushr 8) and 255
+            val b = (rgba ushr 16) and 255
+            return (77 * r + 150 * g + 29 * b + 128) shr 8
         }
     }
 }
