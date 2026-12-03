@@ -220,10 +220,10 @@ def cloud_windows(directory):
     return windows
 
 
-def score_virtual_centers(result, windows):
+def score_virtual_centers(result, windows, plan_key="cloud"):
     # Compare with the known synthetic camera trajectory after pulling device results.
     # Only the per-frame optical scale was shared with the on-device tracker.
-    summary = result["cloud"]
+    summary = result[plan_key]
     if summary["referenceCrop"] is None:
         return {"projectedFrames": 0}
     l, t, r, b = summary["referenceCrop"]
@@ -231,17 +231,19 @@ def score_virtual_centers(result, windows):
     sx, sy = x + w * (l+r)/2, y + h * (t+b)/2
     errors = []
     for frame, (x, y, w, h) in zip(result["frames"], windows, strict=True):
-        center = frame["cloud"]["virtualCenter"]
+        center = frame[plan_key]["virtualCenter"]
         if center is not None:
             expected = [(sx-x)/w, (sy-y)/h]
             errors.append(math.dist(center, expected))
-            frame["cloud"]["expectedCenterHost"] = expected
-            frame["cloud"]["centerErrorHost"] = errors[-1]
+            frame[plan_key]["expectedCenterHost"] = expected
+            frame[plan_key]["centerErrorHost"] = errors[-1]
+    phases = [frame[plan_key].get("phase") for frame in result["frames"]]
     return {"projectedFrames": len(errors), "maxCenterError": max(errors, default=None),
-            "rmsCenterError": math.sqrt(sum(e*e for e in errors)/len(errors)) if errors else None}
+            "rmsCenterError": math.sqrt(sum(e*e for e in errors)/len(errors)) if errors else None,
+            "alignedFrames": phases.count("ALIGNED"), "finalPhase": phases[-1] if phases else None}
 
 
-def replay(fixtures, run, modes, serial, token, cloud_backend=None, initial_zoom=None):
+def replay(fixtures, run, modes, serial, token, cloud_backend=None, initial_zoom=None, device_composition=False):
     base = f"/sdcard/Android/data/{PACKAGE}/files/tracking-replay-{token}"
     env = dict(os.environ, AICAMERA_SERIAL=serial, AICAMERA_TEST_TIMEOUT_SECONDS="300")
     failures = []
@@ -271,6 +273,8 @@ def replay(fixtures, run, modes, serial, token, cloud_backend=None, initial_zoom
                 partial = log.with_suffix(".partial.json")
                 try:
                     extra = ["-e", "cloudReplayBackend", cloud_backend] if cloud_backend else []
+                    if device_composition:
+                        extra = ["-e", "deviceComposition", "true"]
                     checked([ROOT / "scripts/run-device-tests.sh", TEST, str(log),
                              "-e", "replayManifest", remote + "/manifest.json",
                              "-e", "replayOutput", output, "-e", "replayMode", mode, *extra], env=env)
@@ -280,15 +284,16 @@ def replay(fixtures, run, modes, serial, token, cloud_backend=None, initial_zoom
                             or data.get("mode") != mode or not isinstance(data.get("frames"), list) or len(data["frames"]) != count
                             or [f.get("frameIndex") for f in data["frames"] if isinstance(f, dict)] != list(range(count))):
                         raise ValueError(f"Incomplete or mismatched device result for {seq}/{mode}")
-                    if cloud_backend:
-                        cloud = data.get("cloud")
-                        if not isinstance(cloud, dict) or "failure" not in cloud:
-                            raise ValueError("Installed instrumentation does not support cloud replay")
-                        if cloud["failure"] is not None:
-                            raise ValueError(f"Cloud planning failed: {cloud['failure']}")
-                        if cloud.get("planningRequests") != 1 or not cloud.get("planId"):
-                            raise ValueError("Cloud replay finished without a returned plan")
-                        cloud["geometryScore"] = score_virtual_centers(data, windows)
+                    if cloud_backend or device_composition:
+                        key = "cloud" if cloud_backend else "deviceComposition"
+                        plan = data.get(key)
+                        if not isinstance(plan, dict) or "failure" not in plan:
+                            raise ValueError(f"Installed instrumentation does not support {key} replay")
+                        if plan["failure"] is not None:
+                            raise ValueError(f"{key} planning failed: {plan['failure']}")
+                        if plan.get("planningRequests") != 1 or not plan.get("planId"):
+                            raise ValueError(f"{key} replay finished without a returned plan")
+                        plan["geometryScore"] = score_virtual_centers(data, windows, key)
                         save(partial, data)
                     local = run / "predictions" / mode / f"{seq}.json"
                     local.parent.mkdir(parents=True, exist_ok=True)
@@ -331,7 +336,10 @@ def main():
     parser.add_argument("--build-dir", type=Path, help="use an existing instrumented build, skip compilation")
     parser.add_argument("--app-apk", type=Path, help="override the app APK (USB: ARM64 benchmark, emulator: debug)")
     parser.add_argument("--mode", choices=["step", "realtime", "both"], default="both")
-    parser.add_argument("--cloud-backend", help="step mode: request one real plan on the first stable exact frame;"
+    planning = parser.add_mutually_exclusive_group()
+    planning.add_argument("--device-composition", action="store_true",
+                          help="step mode: run the APK's B SDK on the first stable 1× frame and track its best crop")
+    planning.add_argument("--cloud-backend", help="step mode: request one real plan on the first stable exact frame;"
                         " URL must be reachable from Android, e.g. http://127.0.0.1:8787 via adb reverse")
     parser.add_argument("--initial-zoom", "--cloud-initial-zoom", type=float,
                         help="send actual rendered zoom changes to either replay using --overview fixtures")
@@ -342,7 +350,9 @@ def main():
     if args.cloud_backend and (args.mode != "step" or not
         re.fullmatch(r"https?://[A-Za-z0-9.:-]+(?:/[A-Za-z0-9_./-]*)?", args.cloud_backend)):
         parser.error("cloud replay requires --mode step and a backend http(s) URL")
-    if args.cloud_backend and args.initial_zoom is None:
+    if args.device_composition and (args.mode != "step" or args.initial_zoom not in (None, 1)):
+        parser.error("device composition requires --mode step and an initial 1× view")
+    if (args.cloud_backend or args.device_composition) and args.initial_zoom is None:
         args.initial_zoom = 1.0
     token = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8]
     run = (args.run_dir or ARTIFACTS / "runs" / token).resolve()
@@ -352,6 +362,8 @@ def main():
     meta = {"startedUtc": datetime.now(timezone.utc).isoformat(), "modes": modes, "status": "running"}
     if args.initial_zoom is not None:
         meta["initialZoom"] = args.initial_zoom
+    if args.device_composition:
+        meta["deviceComposition"] = True
     if args.cloud_backend:
         meta["cloudInitialZoom"] = args.initial_zoom
     try:
@@ -374,7 +386,7 @@ def main():
             save(run / "run.json", meta)
             meta["wakeEventsUtc"] = []
             with replay_wakelock(serial, meta["wakeEventsUtc"]):
-                failures = replay(fixtures, run, modes, serial, token, args.cloud_backend, args.initial_zoom)
+                failures = replay(fixtures, run, modes, serial, token, args.cloud_backend, args.initial_zoom, args.device_composition)
         meta["instrumentationFailures"] = failures
         save(run / "run.json", meta)
         options = ["--allow-incomplete"] if failures else []

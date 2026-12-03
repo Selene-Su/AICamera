@@ -68,7 +68,12 @@ def viewport(scene, frame, source_size, output_size):
     width = height * source_height / source_width * output_width / output_height
     x, y = cx - width / 2, cy - height / 2
     if min(x, y) < 0 or max(x + width, y + height) > 1:
-        raise ValueError(f"{scene['id']} frame {frame}: crop leaves the source photo")
+        # Interpolation at a touching edge can leave the image by a floating-point ulp.
+        if min(x, y) < -1e-12 or max(x + width, y + height) > 1 + 1e-12:
+            raise ValueError(f"{scene['id']} frame {frame}: crop leaves the source photo")
+        width, height = min(1., width), min(1., height)
+        x = max(0., min(x, 1. - width))
+        y = max(0., min(y, 1. - height))
     return (x, y, width, height)
 
 
@@ -239,9 +244,11 @@ def render_sequence(destination, config, scene, image, scale, overview=False):
     if tap is None:
         raise ValueError(f"{scene['id']}: tap frame is unavailable")
     write_json(input_dir / "manifest.json", {"sequenceId": scene["id"], "fps": fps, "frames": inputs, "tap": tap})
-    write_json(sequence / "truth.json", {"schemaVersion": 1, "sequenceId": scene["id"], "fps": fps,
-                                        "scenario": scene["scenario"], "targetKind": scene["targetKind"],
-                                        "frames": truth})
+    annotations = {"schemaVersion": 1, "sequenceId": scene["id"], "fps": fps,
+                   "scenario": scene["scenario"], "targetKind": scene["targetKind"], "frames": truth}
+    if "expectedLabel" in scene:
+        annotations["expectedLabel"] = scene["expectedLabel"]
+    write_json(sequence / "truth.json", annotations)
     if overview:
         if __package__:
             from .overview import write_overview

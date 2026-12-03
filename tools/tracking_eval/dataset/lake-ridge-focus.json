@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "fps": 25,
+  "frameSize": [640, 480],
+  "scenes": [
+    {
+      "id": "lake_ridge",
+      "scenario": "莫雷恩湖：点选上方山岩纹理，检查偏心构图建议",
+      "targetKind": "region",
+      "frameCount": 48,
+      "tapFrame": 0,
+      "tap": [0.573, 0.3905],
+      "target": [0.5292, 0.3321, 0.0876, 0.1168],
+      "camera": [[0, 0.5, 0.5, 0.73], [14, 0.5, 0.5, 0.73], [36, 0.46, 0.47, 0.64]],
+      "cameraBezier": {"14": [[0.489, 0.481], [0.478, 0.472]]},
+      "photo": {
+        "file": "../../cloud_eval/samples/moraine-lake.jpg",
+        "title": "Moraine Lake",
+        "author": "Gorgo",
+        "license": "Public domain",
+        "licenseUrl": "",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+        "dimensions": [1280, 960],
+        "sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1"
+      }
+    }
+  ]
+}

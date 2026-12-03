@@ -15,7 +15,9 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.impl.TagBundle
 import androidx.camera.core.impl.utils.ExifData
 import com.example.ai_camera.BuildConfig
+import com.example.ai_camera.camerab.CameraBEngine
 import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
@@ -37,12 +39,15 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
         require(mode == "step" || mode == "realtime")
         val realtime = mode == "realtime"
         val sequence = ReplaySequence.read(manifest)
-        val cloud = args.getString("cloudReplayBackend")?.let { endpoint ->
-            require(!realtime) { "Cloud replay uses step mode so the HTTP call cannot age the input frames" }
-            CloudReplayGuidance(endpoint, sequence.id)
-        }
+        val endpoint = args.getString("cloudReplayBackend")
+        val device = args.getString("deviceComposition") == "true"
+        require(endpoint == null || !device)
+        val composition = if (endpoint != null || device) {
+            require(!realtime) { "Use step mode to freeze source time during composition analysis" }
+            ReplayCompositionGuidance(endpoint, sequence.id, if (device) CameraBEngine(context) else null)
+        } else null
         val wallOrigin = SystemClock.elapsedRealtimeNanos()
-        TrackingReplayPipeline(context, sequence, mode, wallOrigin, cloud).use { pipeline ->
+        TrackingReplayPipeline(context, sequence, mode, wallOrigin, composition).use { pipeline ->
             val first = sequence.frames.first()
             val setupStartedNs = SystemClock.elapsedRealtimeNanos()
             decode(first).use { image ->
@@ -75,8 +80,8 @@ class TrackingReplayInstrumentedTest : InstrumentationTestCase() {
                 }
                 if (!realtime) {
                     pipeline.awaitIdle()
-                    if (cloud != null) {
-                        ui { pipeline.cloudReference(frame) }?.let(cloud::request)
+                    if (composition != null) {
+                        ui { pipeline.compositionReference(frame) }?.let(composition::request)
                     }
                     val cutoff = SystemClock.elapsedRealtimeNanos()
                     ui { pipeline.sample(frame, cutoff, frame.timestampMs) }
@@ -180,7 +185,7 @@ internal class ReplayFrame(val index: Int, val timestampMs: Long, val path: File
     var detectorSubmitted = false
     var detectorStartedAtNs = 0L
     var detectorFinishedAtNs = 0L
-    var detectorBoxCount: Int? = null
+    var detections: JSONArray? = null
     var flowResultAtNs = 0L
     var flowReason: String? = null
     lateinit var snapshot: JSONObject
@@ -200,7 +205,8 @@ internal class ReplayFrame(val index: Int, val timestampMs: Long, val path: File
         put("detectorSubmitted", detectorSubmitted)
         put("detectorStartedAtMs", event(detectorStartedAtNs))
         put("detectorFinishedAtMs", event(detectorFinishedAtNs))
-        put("detectorBoxCount", detectorBoxCount ?: JSONObject.NULL)
+        put("detectorBoxCount", detections?.length() ?: JSONObject.NULL)
+        put("detections", detections ?: JSONObject.NULL)
     }
 }
 

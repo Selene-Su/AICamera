@@ -30,7 +30,7 @@ internal class TrackingReplayPipeline(
     private val sequence: ReplaySequence,
     private val mode: String,
     private val wallOriginNs: Long,
-    private val cloud: CloudReplayGuidance? = null,
+    private val composition: ReplayCompositionGuidance? = null,
 ) : AutoCloseable {
     private data class Reading(val state: GuidanceState?, val availableNs: Long, val stage: String)
 
@@ -75,7 +75,11 @@ internal class TrackingReplayPipeline(
 
     private val detector = CameraFrameAnalyzer(context,
         onFrame = { frame ->
-            bySensorTime[frame.sensorTimestampNs]?.detectorBoxCount = frame.objects.size
+            bySensorTime[frame.sensorTimestampNs]?.detections = JSONArray(frame.objects.map { detection ->
+                val box = detection.box
+                JSONObject().put("label", detection.label).put("score", detection.score.toDouble())
+                    .put("bbox", JSONArray(listOf(box.left, box.top, box.width, box.height)))
+            })
             geometryDelivery.post(frame)
         },
         onStatus = {},
@@ -256,10 +260,10 @@ internal class TrackingReplayPipeline(
 
     private fun zoom(timestampNs: Long) = bySensorTime[timestampNs]?.zoom ?: 1f
 
-    fun cloudReference(frame: ReplayFrame): CloudReplayGuidance.Reference? {
+    fun compositionReference(frame: ReplayFrame): ReplayCompositionGuidance.Reference? {
         val state = current?.takeIf { it.trackingStatus == TrackingStatus.TRACKING &&
             it.identityUncertainty == null && it.hasRecentObservation(sourceMs(frame.timestampMs)) }
-        return cloud?.select(frame, tracker.observedAnchorAt(frame.sensorTimestampNs, seedId), state)
+        return composition?.select(frame, tracker.observedAnchorAt(frame.sensorTimestampNs, seedId), state)
     }
 
     fun sample(record: ReplayFrame, cutoffNs: Long, timestampMs: Long) {
@@ -273,8 +277,10 @@ internal class TrackingReplayPipeline(
         val newObservation = reliable && observed != null && observed.sensorTimestampNs != lastReportedObservation
         if (newObservation) lastReportedObservation = observed?.sensorTimestampNs
         val box = state?.target?.box?.takeIf { reliable }
-        val cloudSample = cloud?.sample(record, if (reliable) tracker.observedAnchorAt(record.sensorTimestampNs, seedId) else null, state)
-        val presentation = cloudSample?.first ?: presenter.present(modelAdvice.reduce(state, null, now), null, now)
+        val planSample = composition?.sample(record, if (reliable) tracker.observedAnchorAt(record.sensorTimestampNs, seedId) else null, state)
+        val presentation = planSample?.first ?: presenter.present(
+            modelAdvice.reduce(state, null, now, keepSubjectPlacement = true),
+            null, now, keepSubjectPlacement = true)
         record.snapshot = JSONObject()
             .put("bbox", box?.let { JSONArray(listOf(it.left, it.top, it.width, it.height)) } ?: JSONObject.NULL)
             .put("trackId", state?.trackId ?: JSONObject.NULL)
@@ -290,7 +296,7 @@ internal class TrackingReplayPipeline(
             .put("latencyMs", if (newObservation && reading != null && observed != null) {
                 elapsedMs(observed.ingressAtNs, reading.availableNs)
             } else JSONObject.NULL)
-        cloudSample?.let { record.snapshot.put("cloud", it.second) }
+        planSample?.let { record.snapshot.put(checkNotNull(composition).reportKey, it.second) }
     }
 
     fun report(setupMs: Double): JSONObject {
@@ -305,11 +311,11 @@ internal class TrackingReplayPipeline(
                 .put("scheduleDroppedFrames", frames.count { it.scheduleDropped })
                 .put("detectorSubmittedFrames", frames.count { it.detectorSubmitted })
                 .put("detectorStartedFrames", frames.count { it.detectorStartedAtNs != 0L })
-                .put("detectorGeometryFrames", frames.count { it.detectorBoxCount != null })
+                .put("detectorGeometryFrames", frames.count { it.detections != null })
                 .put("flowSubmittedFrames", frames.count { it.flowSubmitted })
                 .put("flowResultFrames", frames.count { it.flowResultAtNs != 0L }))
             .put("runtimeErrors", JSONArray(unavailable))
-            .also { result -> cloud?.let { result.put("cloud", it.report()) } }
+            .also { result -> composition?.let { result.put(it.reportKey, it.report()) } }
     }
 
     fun awaitIdle() {
@@ -335,6 +341,7 @@ internal class TrackingReplayPipeline(
     } else logicalNowMs
 
     override fun close() {
+        composition?.close()
         dispatcher.close()
         tracker.close()
         detectorWorker.submit { detector.close() }

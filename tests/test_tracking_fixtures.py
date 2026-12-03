@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -43,6 +44,38 @@ class TrackingFixturesTest(unittest.TestCase):
         for position, target in zip(center(last), self.scene["tap"]):
             self.assertAlmostEqual(position, target)
 
+    def test_custom_photo_windows_share_endpoints_and_keep_class_on_host(self):
+        from tools.tracking_eval.photo_motion import photo_dataset
+        image_path = self.dataset.parents[2] / "cloud_eval/samples/moraine-lake.jpg"
+        config = photo_dataset(image_path, [64, 96, 864, 576], [250, 200, 960, 640],
+                               [500, 320, 560, 380], "bird", tap=[543, 346])
+        line, curve = config["scenes"]
+        self.assertEqual(config["frameSize"], [800, 480])
+        def view(scene, i):
+            return fixtures.viewport(scene, i, (1280, 960), config["frameSize"])
+        for i in (0, 14, 46, 63):
+            for a, b in zip(view(line, i), view(curve, i)):
+                self.assertAlmostEqual(a, b)
+        self.assertNotEqual(view(line, 30), view(curve, 30))
+        # The requested final box uses a different aspect. The fixed-aspect
+        # renderer contains it in the final viewport while preserving its center.
+        x, y, w, h = view(curve, 63)
+        self.assertLessEqual(x, 250 / 1280)
+        self.assertGreaterEqual(x + w, 960 / 1280)
+        self.assertAlmostEqual((x + w / 2) * 1280, 605)
+        self.assertAlmostEqual((y + h / 2) * 960, 420)
+        config["frameSize"] = [100, 60]
+        curve["frameCount"] = 1
+        image = fixtures.np.zeros((960, 1280, 3), dtype="uint8")
+        with tempfile.TemporaryDirectory() as tmp:
+            fixtures.render_sequence(Path(tmp), config, curve, image, 1)
+            seq = Path(tmp) / curve["id"]
+            self.assertEqual(json.loads((seq / "truth.json").read_text())["expectedLabel"], "bird")
+            inputs = json.loads((seq / "input/manifest.json").read_text())
+            self.assertEqual(set(inputs), {"sequenceId", "fps", "tap", "frames"})
+            self.assertAlmostEqual(inputs["tap"]["x"], (543 - 64) / 800)
+            self.assertAlmostEqual(inputs["tap"]["y"], (346 - 96) / 480)
+
     def test_projected_ground_truth_matches_pixels_on_curve(self):
         self.config["frameSize"] = [160, 160]
         self.scene.update(frameCount=5, camera=[[0, .4, .5, .6], [4, .6, .5, .5]],
@@ -67,6 +100,46 @@ class TrackingFixturesTest(unittest.TestCase):
                 self.assertTrue(expected["visible"])
                 self.assertEqual(set(frame), {"path", "timestampMs"})
             self.assertAlmostEqual(inputs["tap"]["x"], 2/3)
+
+    def test_followed_plan_projects_crop_and_preserves_the_initial_feed(self):
+        from PIL import Image
+        from tools.tracking_eval.evaluate import load_fixtures
+        from tools.tracking_eval.follow_plan import follow_run, verify_opening
+        from tools.tracking_eval.photo_motion import photo_dataset
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            photo = root / "source.png"
+            Image.effect_noise((120, 90), 20).convert("RGB").save(photo)
+            config = photo_dataset(photo, (12, 9, 96, 72), (24, 18, 84, 63), (54, 39, 66, 51), "region")
+            config["frameSize"] = [80, 60]
+            config["scenes"] = [config["scenes"][1]]
+            scene = config["scenes"][0]
+            seq = scene["id"]
+            original, generated, run = root / "original", root / "generated", root / "run"
+            fixtures.generate(original, photo, config, "standard", True)
+            item = next(load_fixtures(original, Image))
+            prediction = run / f"predictions/step/{seq}.json"
+            prediction.parent.mkdir(parents=True)
+            # A synthetic device response exercises only the geometry contract of this unit test.
+            fixtures.write_json(prediction, {"deviceComposition": {"referenceIndex": 4, "planId": "test",
+                "referenceZoom": 1, "referenceCrop": [.3, .3, .8, .8]}, "frames": [{"deviceComposition": {"targetZoom": 2}}]})
+            score = {"fixtureSha256": item["sha256"], "predictionSha256": hashlib.sha256(prediction.read_bytes()).hexdigest()}
+            (run / "evaluation").mkdir()
+            fixtures.write_json(run / "evaluation/summary.json", {"modes": {"step": {"sequences": {seq: score}}}})
+            new_config, plan, old_dir = follow_run(config, run, seq, original)
+            new_scene = new_config["scenes"][0]
+            aligned = fixtures.viewport(new_scene, plan["panEndsAt"], (120, 90), (80, 60))
+            final = fixtures.viewport(new_scene, new_scene["frameCount"] - 1, (120, 90), (80, 60))
+            self.assertEqual(plan["openingThroughFrame"], 14)
+            self.assertAlmostEqual(aligned[2], .7)
+            for actual, expected in zip(final, [.31, .31, .35, .35], strict=True):
+                self.assertAlmostEqual(actual, expected)
+            fixtures.generate(generated, photo, new_config, plan["profile"], True)
+            verify_opening(old_dir, generated / seq, 14)
+            (generated / seq / "input/frames/0004.jpg").write_bytes(b"changed reference frame")
+            with self.assertRaisesRegex(ValueError, "opening differs"):
+                verify_opening(old_dir, generated / seq, 14)
 
     def test_invalid_curve_and_unsafe_scene_id_are_rejected(self):
         for change in ({"id": "../outside"}, {"id": "_bad"}, {"tapFrame": 1},

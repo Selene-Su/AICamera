@@ -59,6 +59,21 @@ def score(truth, preds):
 
 
 class TrackingEvaluationTest(unittest.TestCase):
+    def test_detector_scores_same_frame_target_separately_from_tracked_label(self):
+        observations = [
+            [{"bbox": TARGET, "label": "person"}],
+            [{"bbox": DISTRACTOR, "label": "person"}, {"bbox": TARGET, "label": "chair"}],
+            [],
+            None,
+        ]
+        rows = [{"truth": frame(i), "prediction": {"targetLabel": "person", "detections": detections}}
+                for i, detections in enumerate(observations)]
+        scores = EVAL.detector_recognition(rows, "person")
+        self.assertEqual(scores["observedDetectorFrames"], 3)
+        self.assertEqual(scores["matchedExpectedLabel"], 1)
+        self.assertEqual(scores["labelsAtTarget"], {"person": 1, "chair": 1})
+        self.assertIsNone(EVAL.detector_recognition(rows, None))
+
     def test_scores_loss_switch_and_recovery_without_hiding_missing_observations(self):
         truth = [frame(index, visible=index not in (3, 4), distractors=[DISTRACTOR]) for index in range(11)]
         preds = [prediction(index, latency=idx) for idx, index in enumerate((0, 1, 2), start=1)]

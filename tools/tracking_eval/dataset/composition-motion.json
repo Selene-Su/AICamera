@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "fps": 25,
+  "frameSize": [800, 480],
+  "scenes": [
+    {
+      "id": "lake_line",
+      "scenario": "莫雷恩湖：跟踪远岸树林纹理，由偏左的起始视野向右下方推近",
+      "targetKind": "region",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.49, 0.6],
+      "target": [0.4525, 0.55, 0.075, 0.1],
+      "camera": [[0, 0.385, 0.49, 0.5], [14, 0.385, 0.49, 0.5], [46, 0.515, 0.58, 0.428]],
+      "photo": {
+        "file": "../../cloud_eval/samples/moraine-lake.jpg",
+        "title": "Moraine Lake",
+        "author": "Gorgo",
+        "license": "Public domain",
+        "licenseUrl": "",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+        "dimensions": [1280, 960],
+        "sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1"
+      }
+    },
+    {
+      "id": "lake_curve",
+      "scenario": "莫雷恩湖：跟踪远岸树林纹理，由偏左的起始视野向右下方推近",
+      "targetKind": "region",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.49, 0.6],
+      "target": [0.4525, 0.55, 0.075, 0.1],
+      "camera": [[0, 0.385, 0.49, 0.5], [14, 0.385, 0.49, 0.5], [46, 0.515, 0.58, 0.428]],
+      "photo": {
+        "file": "../../cloud_eval/samples/moraine-lake.jpg",
+        "title": "Moraine Lake",
+        "author": "Gorgo",
+        "license": "Public domain",
+        "licenseUrl": "",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+        "dimensions": [1280, 960],
+        "sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1"
+      },
+      "cameraBezier": {
+        "14": [[0.41, 0.39], [0.498, 0.47]]
+      }
+    },
+    {
+      "id": "climber_curve",
+      "scenario": "攀岩者：锁定可检测的人物，在横向运镜和轻微推近中保持身份",
+      "targetKind": "person",
+      "frameCount": 64,
+      "tapFrame": 0,
+      "tap": [0.8408, 0.40276],
+      "target": [0.73656, 0.3417, 0.17741, 0.22049],
+      "camera": [[0, 0.55, 0.46, 0.395], [14, 0.55, 0.46, 0.395], [46, 0.635, 0.453, 0.32]],
+      "cameraBezier": {
+        "14": [[0.57, 0.482], [0.605, 0.47]]
+      },
+      "photo": {
+        "file": "../../cloud_eval/samples/rock-climbing.jpg",
+        "title": "Rock climbing",
+        "author": "Crystal",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Crack_climbing_in_Indian_Creek,_Utah.jpg",
+        "dimensions": [849, 1132],
+        "sha256": "7dbda6cc089452acf9cb66ef1ce4de988151c1edad92a67847cba055f6760134"
+      }
+    }
+  ]
+}

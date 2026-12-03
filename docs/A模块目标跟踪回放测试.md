@@ -2,6 +2,67 @@
 
 项目提供两条 Android 执行路径。用逐帧回放定位识别、光流和坐标误差，用模拟器文件后摄操作正式相机。两条路径可复用固定照片及同一几何轨迹。主机评估和网页原型可独立于设备运行。
 
+## 从红框移到绿框，检查主体跟踪和构图
+
+仓内样例用一张干净的莫雷恩湖雪山照片模拟向右下方移镜并轻微推近。直线和弧线共用相同的首尾取景框和岸边树林点选。辅助样例使用攀岩者，单独标记 `person`，可以检查检测类别。每条序列 64 帧、25 fps，开头 15 帧保持原位，末段持稳。湖景底图为 Gorgo 的公有领域照片，攀岩者底图为 Crystal 的 CC BY 2.0 照片。两张照片均随仓库提供。[轨迹、原图与许可](../tools/tracking_eval/dataset/composition-motion.json)
+
+在仓库根目录生成相机输入、轨迹和便于观看的 H.264 视频。下面的 `work` 是本次运行的独立目录。
+
+```bash
+work=$(mktemp -d)
+./scripts/run-tracking-eval.sh photo-motion --output "$work/fixtures"
+```
+
+打开 `$work/fixtures/lake_curve/motion.mp4`。左半屏在整张原图上画红色起点框、绿色终点框、黄色当前视野和青色主体标注。右半屏播放取景窗中的实际输入。相同位置下的 `camera.mp4` 只包含连续相机画面，`overview.jpg` 可同时查看起点、中途和终点。原图为 1280×960，渲染输入为 1600×960。从有限源像素放大的细节与真机光学变焦有差异。
+
+若要替换成自己的照片，下面用仓内照片演示坐标格式。四个数字依次是转正原图中的左、上、右、下像素边界，原点在左上角。程序根据起始框的画幅输出连续帧。终点框比例有差异时，在原图边界内扩展到同一画幅。首帧点选默认取主体框中心，也可用 `--tap X Y` 指定主体纹理。
+
+```bash
+./scripts/run-tracking-eval.sh photo-motion \
+  --photo tools/cloud_eval/samples/moraine-lake.jpg \
+  --start 93 230 893 710 --end 317 351 1002 762 \
+  --subject 579 528 675 624 --label region --output "$work/my-photo"
+```
+
+在已启动的模拟器上用两个独立目录回放同一批帧。先通过 `./scripts/adb.sh devices -l` 确认序列号，首次默认构建并安装。如果已有包含当前构图接口的同批 Debug 和 AndroidTest，可对两条回放命令都加上 `--build-dir 对应构建目录`。
+
+```bash
+serial=emulator-5554
+./scripts/run-tracking-eval.sh --serial "$serial" --fixtures "$work/fixtures" --mode step \
+  --device-composition --initial-zoom 1 --run-dir "$work/device"
+# 在另一个终端启动云服务，保留该终端。服务端从本机配置读取密钥。
+# ./scripts/cloud-sim.sh emulator-5554
+./scripts/run-tracking-eval.sh --serial "$serial" --fixtures "$work/fixtures" --mode step \
+  --cloud-backend http://127.0.0.1:8787 --initial-zoom 1 --run-dir "$work/cloud"
+./scripts/run-tracking-eval.sh overview --fixtures "$work/fixtures" --run "$work/device" \
+  --sequence lake_curve --output "$work/device-lake.mp4"
+./scripts/run-tracking-eval.sh overview --fixtures "$work/fixtures" --run "$work/cloud" \
+  --sequence lake_curve --output "$work/cloud-lake.mp4"
+```
+
+对照视频左侧为预设相机轨迹，右侧为 Android 实际运行的评分回放，绿色是真值主体框、粉色是跟踪预测框，青色标出已生成的构图裁框和瞄准点。首尾红绿框是两种模式共用的预设运镜，其中绿框由测试者指定。模型独立给出的最终构图可以与预设绿框不同。每次运行的 `evaluation/summary.md` 给出按序列的指标，`predictions/step/` 保存设备预测，`evaluation/frames/step/` 逐帧对应评分。Android 跟踪器只收到干净帧、首帧点选、拍摄时间和当时实际模拟倍率。完整的主体真值框与运镜坐标分别保存在主机侧 `truth.json`、`viewports.json`。
+
+### 按模型实际选中的裁框走一次
+
+要复现「先对准瞄点，再调到目标倍率」，可用上一轮已评分的端侧或云端方案生成第二段运镜。工具将该方案在参考帧上的成片框反投影回整张照片，作为新轨迹的绿色终点。开头静止段维持上一轮的 JPEG 字节、点选和时间。随后相机保持 1× 沿弧线移至目标中心并停稳，再从中心推至推荐倍率，保留尾段 32 帧观察状态。
+
+```bash
+ridge=tools/tracking_eval/dataset/lake-ridge-focus.json
+./scripts/run-tracking-eval.sh photo-motion --dataset "$ridge" --output "$work/ridge"
+./scripts/run-tracking-eval.sh --serial "$serial" --fixtures "$work/ridge" --mode step \
+  --device-composition --initial-zoom 1 --run-dir "$work/ridge-plan"
+./scripts/run-tracking-eval.sh photo-motion --dataset "$ridge" --follow-run "$work/ridge-plan" \
+  --sequence lake_ridge --output "$work/follow-fixtures"
+./scripts/run-tracking-eval.sh --serial "$serial" --fixtures "$work/follow-fixtures" --mode step \
+  --device-composition --initial-zoom 1 --run-dir "$work/follow-device"
+./scripts/run-tracking-eval.sh overview --fixtures "$work/follow-fixtures" --run "$work/follow-device" \
+  --sequence lake_ridge --output "$work/follow-device.mp4"
+```
+
+选取有 `referenceCrop` 的序列运行。使用自有图片时重复上次的 `--photo`、三个框及点选参数，使用其他清单时重复 `--dataset`。原素材移动后可以用 `--reference-fixtures` 定位。用 `--pan-frames`、`--zoom-frames` 分别设置移镜和推近各用多少帧，适合在同一条路径上检查速度对跟踪的影响。在原图边缘缺乏像素、无法于 1× 平移到目标中心时，需要换成视野更宽的底图。
+
+上例点选莫雷恩湖上方的山岩。跟随其他素材的云端建议时，将 `--follow-run` 指向它的云端运行目录，在复跑命令中选用 `--cloud-backend http://127.0.0.1:8787`。第二次仍由 Android 和真实规划器独立计算。核验时先比对 `followed-plan.json` 和这一次返回的 `referenceCrop`、目标倍率，再查最后几帧的 `phase` 和 `alignmentError`。云端两次选框可能不同。[山岩点选与轨迹](../tools/tracking_eval/dataset/lake-ridge-focus.json)
+
 ## 从固定照片复现运镜
 
 有 6 个标准场景，包括风景平移、建筑变焦抖动、稳定人像、静物遮挡、低纹理天空和同类物体出画返回。曲线运镜用树冠局部纹理，轨迹先平移、后推近并停稳。主机将真值和渲染输入分开，仅把干净画面、时间戳、首帧点选和可选实际倍率传给 Android。[输入照片、署名与许可](../tools/tracking_eval/dataset/README.md)

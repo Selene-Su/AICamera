@@ -322,7 +322,30 @@ def load_fixtures(fixtures, Image):
         canonical = json.dumps([manifest, truth, hashes], sort_keys=True, separators=(",", ":"), allow_nan=False)
         yield {"id": identifier, "scenario": truth.get("scenario", entry.get("scenario", identifier)),
                "fps": fps, "size": size, "tap": tap, "files": files, "truth": targets,
+               "targetKind": truth.get("targetKind"), "expectedLabel": truth.get("expectedLabel"),
                "sha256": hashlib.sha256(canonical.encode()).hexdigest(), "source": entry.get("source")}
+
+
+def detector_recognition(rows, expected_label):
+    """Score same-frame detector outputs on visible annotated targets, independently of LK updates."""
+    if not expected_label:
+        return None
+    labels = {}
+    observed = hits = 0
+    for row in rows:
+        detections = (row["prediction"] or {}).get("detections")
+        truth = row["truth"]
+        if detections is None or not truth["visible"]:
+            continue
+        observed += 1
+        best = max(detections, key=lambda d: iou(d["bbox"], truth["bbox"]), default=None)
+        if best and iou(best["bbox"], truth["bbox"]) >= RULES["iouThreshold"]:
+            label = best["label"]
+            labels[label] = labels.get(label, 0) + 1
+            hits += label == expected_label
+    return {"expectedLabel": expected_label, "observedDetectorFrames": observed,
+            "matchedExpectedLabel": hits, "labelsAtTarget": labels,
+            "recall": hits / observed if observed else None}
 
 
 def load_predictions(path, fixture, mode):
@@ -393,18 +416,25 @@ def draw_frame(image, row, tap, Image, ImageDraw, ImageFont):
     overlap = f"{row['iou']:.2f}" if row["iou"] is not None else "--"
     top = f"#{row['frameIndex']}  {row['timestampMs']} ms  {status}  id={track_id}  IoU={overlap}"
     bottom = ", ".join(row["failureReasons"]) or ("match" if row["matched"] else "")
-    cloud = prediction.get("cloud")
-    if cloud:
-        center, rect = cloud["virtualCenter"], cloud["cropRect"]
+    plan = prediction.get("cloud") or prediction.get("deviceComposition")
+    if plan:
+        center, rect = plan["virtualCenter"], plan["cropRect"]
         if center is not None and rect is not None:
             draw_box((rect[0], rect[1], rect[2]-rect[0], rect[3]-rect[1]), "#60d8ff", 2)
             cx, cy = center[0] * width, center[1] * height
             draw.ellipse((cx-10, cy-10, cx+10, cy+10), outline="#51f4e3", width=3)
-            px, py = cloud["reticle"][0] * width, cloud["reticle"][1] * height
+            px, py = plan["reticle"][0] * width, plan["reticle"][1] * height
             draw.ellipse((px-4, py-4, px+4, py+4), fill="white", outline="black")
-        target = cloud.get("targetZoom")
+        target = plan.get("targetZoom")
         target_label = "--" if target is None else f"{target:.2f}x"
-        bottom = f"{cloud['phase']}  {cloud['actualZoom']:.2f}x / {target_label}  {cloud['pauseReason'] or ''}"
+        bottom = f"{plan['phase']}  {plan['actualZoom']:.2f}x / {target_label}  {plan['pauseReason'] or ''}"
+    detections = prediction.get("detections")
+    if detections is not None and truth["visible"]:
+        detected = max(detections, key=lambda d: iou(d["bbox"], truth["bbox"]), default=None)
+        if detected and iou(detected["bbox"], truth["bbox"]) >= RULES["iouThreshold"]:
+            top += f"  Detector: {detected['label']} {detected['score']:.2f}"
+        else:
+            top += "  Detector: no match at target"
     output = Image.new("RGB", (width, height + 3 * line_height), "#131c25")
     output.paste(image, (0, 2 * line_height))
     draw = ImageDraw.Draw(output)
@@ -627,6 +657,16 @@ def render_markdown(report):
                          f"{metrics['wrongTargetEpisodes']} | {recovered} | {fmt(metrics['latencyMs']['p95'], ' ms')} |")
         lines.append("")
         for key, value in group["sequences"].items():
+            metadata = value.get("predictionMetadata", {})
+            plan = metadata.get("deviceComposition") or metadata.get("cloud") or {}
+            geometry = plan.get("geometryScore", {})
+            if geometry.get("finalPhase"):
+                lines.append(f"- `{key}` 有 {geometry['projectedFrames']} 帧显示计划取景框，"
+                             f"{geometry['alignedFrames']} 帧达到拍摄条件，末帧状态为 `{geometry['finalPhase']}`。")
+            recognition = value.get("recognition")
+            if recognition and recognition["observedDetectorFrames"]:
+                lines.append(f"- `{key}` 在主体可见且检测器输出的 {recognition['observedDetectorFrames']} 帧中，"
+                             f"{recognition['matchedExpectedLabel']} 帧框住目标并识别为 `{recognition['expectedLabel']}`。")
             assets = value["artifacts"]
             links = f"[回放]({assets['replay']}) · [逐帧日志]({assets['frames']})"
             if assets["failures"]:
@@ -734,7 +774,8 @@ def evaluate(fixtures_dir, run_dir, baseline_dir=None, ffmpeg=None, allow_incomp
                 sample = {"rows": rows, "initial": initial, "recoveries": recoveries}
                 scored.append(sample)
                 media = write_review(work, fixture, mode, rows, ffmpeg, Image, ImageDraw, ImageFont)
-                sequences[identifier] = {"scenario": fixture["scenario"], "fixtureSha256": fixture["sha256"],
+                expected = fixture["expectedLabel"] or ("person" if fixture["targetKind"] == "person" else None)
+                sequences[identifier] = {"scenario": fixture["scenario"], "recognition": detector_recognition(rows, expected), "fixtureSha256": fixture["sha256"],
                                          "predictionSha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                          "source": fixture["source"], "predictionMetadata": metadata, "metrics": summarize([sample]),
                                          "initialLockEvent": initial, "recoveryEvents": recoveries, "artifacts": media}

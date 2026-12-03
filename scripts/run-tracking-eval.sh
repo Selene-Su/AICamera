@@ -4,14 +4,18 @@ root="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 entry=run.py
 case "${1:-}" in
     fixtures) entry=fixtures.py; shift ;;
+    photo-motion) entry=photo_motion.py; shift ;;
     camera-video) entry=camera_video.py; shift ;;
     score) entry=evaluate.py; shift ;;
+    overview) entry=overview.py; shift ;;
     -h|--help)
         cat <<'USAGE'
 Agent replay commands (run a command with --help for its options):
   fixtures       Render photos, camera paths and host-only reference boxes
+  photo-motion   Render straight and curved camera paths, with clean and annotated videos
   camera-video   Encode clean frames for the emulator's rear camera
   score          Score existing Android predictions without a device
+  overview       Show the camera path beside the scored Android predictions
 With no subcommand, replay on Android using the options below.
 USAGE
         ;;
