@@ -26,7 +26,7 @@ def curved_segment(start, end, ratio):
     return controls
 
 
-def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40):
+def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40, tail_frames=32):
     scene = next((s for s in config['scenes'] if s['id'] == sequence_id), None)
     if scene is None:
         raise ValueError('The source dataset must include the recorded sequence id')
@@ -71,12 +71,12 @@ def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40
     aligned = [end[0], end[1], height]
     # Preserve the full stationary opening, then move, hold for the alignment gate,
     # change the scale gradually, and observe more than a second at the final zoom.
-    if pan_frames < 1 or zoom_frames < 1:
-        raise ValueError('The pan and zoom each need at least one frame')
+    if pan_frames < 1 or zoom_frames < 1 or tail_frames < 0:
+        raise ValueError('Pan and zoom durations must be positive and the final hold must be nonnegative')
     arrive = hold + pan_frames
     zoom_start = arrive + 20
     zoom_end = zoom_start + zoom_frames
-    follow_scene = {**scene, 'frameCount': zoom_end + 33, 'scenario': f"Follow {mode} plan on {sequence_id}",
+    follow_scene = {**scene, 'frameCount': zoom_end + tail_frames + 1, 'scenario': f"Follow {mode} plan on {sequence_id}",
                     'camera': [[0, *start], [hold, *start], [arrive, *aligned],
                                [zoom_start, *aligned], [zoom_end, *end]],
                     'cameraBezier': {str(hold): curved_segment(start, aligned, width / height)}}

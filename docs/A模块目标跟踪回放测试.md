@@ -59,9 +59,11 @@ ridge=tools/tracking_eval/dataset/lake-ridge-focus.json
   --sequence lake_ridge --output "$work/follow-device.mp4"
 ```
 
-选取有 `referenceCrop` 的序列运行。使用自有图片时重复上次的 `--photo`、三个框及点选参数，使用其他清单时重复 `--dataset`。原素材移动后可以用 `--reference-fixtures` 定位。用 `--pan-frames`、`--zoom-frames` 分别设置移镜和推近各用多少帧，适合在同一条路径上检查速度对跟踪的影响。在原图边缘缺乏像素、无法于 1× 平移到目标中心时，需要换成视野更宽的底图。
+选取有 `referenceCrop` 的序列运行。使用自有图片时重复上次的 `--photo`、三个框及点选参数，使用其他清单时重复 `--dataset`。原素材移动后可以用 `--reference-fixtures` 定位。`--pan-frames`、`--zoom-frames` 分别设置移镜与推近的帧数。在这条 25 fps 的山岩路线中，使用 `--zoom-frames 8 --tail-frames 64`，可将推近从 1.6 秒改成 0.32 秒，同时保持首帧、终点及 139 帧总时长。在原图边缘缺乏像素、无法于 1× 平移到目标中心时，需要换成视野更宽的底图。
 
 上例点选莫雷恩湖上方的山岩。跟随其他素材的云端建议时，将 `--follow-run` 指向它的云端运行目录，在复跑命令中选用 `--cloud-backend http://127.0.0.1:8787`。第二次仍由 Android 和真实规划器独立计算。核验时先比对 `followed-plan.json` 和这一次返回的 `referenceCrop`、目标倍率，再查最后几帧的 `phase` 和 `alignmentError`。云端两次选框可能不同。[山岩点选与轨迹](../tools/tracking_eval/dataset/lake-ridge-focus.json)
+
+跟随方案时，回放先显示变焦建议，再根据实际输入倍率的变化模拟采用建议。变焦期间继续计算同一主体的光流，倍率到位并收到两次新检测帧后再使用外观识别和对齐结果。可以在逐帧记录中依次核对 `ZOOM`、`SETTLING` 和最终状态。真实快门、相册及滤镜由文件后摄测试单独覆盖。
 
 ## 从固定照片复现运镜
 

@@ -99,9 +99,11 @@ def main():
     parser.add_argument('--reference-fixtures', type=Path, help='Original fixtures if the path in run.json has moved')
     parser.add_argument('--pan-frames', type=int, help='Plan-following pan duration (default 32 frames)')
     parser.add_argument('--zoom-frames', type=int, help='Plan-following zoom duration (default 40 frames)')
+    parser.add_argument('--tail-frames', type=int, help='Hold after reaching the target zoom (default 32 frames)')
     args = parser.parse_args()
-    if bool(args.follow_run) != bool(args.sequence) or (not args.follow_run and any(
-            option is not None for option in (args.reference_fixtures, args.pan_frames, args.zoom_frames))):
+    durations = {name: value for name, value in vars(args).items()
+                 if name in ('pan_frames', 'zoom_frames', 'tail_frames') and value is not None}
+    if bool(args.follow_run) != bool(args.sequence) or (not args.follow_run and (args.reference_fixtures or durations)):
         parser.error('--follow-run and --sequence must be supplied together for plan-following motion')
     cv2.setNumThreads(1)
     try:
@@ -118,8 +120,8 @@ def main():
             source = args.dataset or EXAMPLE
             config = json.loads(source.read_text(encoding='utf-8'))
         if args.follow_run:
-            config, provenance, original = follow_run(config, args.follow_run, args.sequence, args.reference_fixtures,
-                32 if args.pan_frames is None else args.pan_frames, 40 if args.zoom_frames is None else args.zoom_frames)
+            config, provenance, original = follow_run(config, args.follow_run, args.sequence,
+                                                     args.reference_fixtures, **durations)
         validate_dataset(config)
         dest = args.output.resolve()
         if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):

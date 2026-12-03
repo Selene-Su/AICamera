@@ -135,6 +135,10 @@ class TrackingFixturesTest(unittest.TestCase):
             self.assertAlmostEqual(aligned[2], .7)
             for actual, expected in zip(final, [.31, .31, .35, .35], strict=True):
                 self.assertAlmostEqual(actual, expected)
+            faster, fast_plan, _ = follow_run(config, run, seq, original, zoom_frames=8, tail_frames=64)
+            self.assertEqual(faster["scenes"][0]["frameCount"], new_scene["frameCount"])
+            self.assertEqual(fast_plan["zoomEndsAt"] - fast_plan["zoomBeginsAt"], 8)
+            self.assertEqual(fast_plan["finalSourceViewportXYWH"], plan["finalSourceViewportXYWH"])
             fixtures.generate(generated, photo, new_config, plan["profile"], True)
             verify_opening(old_dir, generated / seq, 14)
             (generated / seq / "input/frames/0004.jpg").write_bytes(b"changed reference frame")
