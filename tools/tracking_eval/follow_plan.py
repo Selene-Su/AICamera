@@ -44,9 +44,10 @@ def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40
     plan = result[mode]
     ref = plan.get('referenceIndex')
     crop = plan.get('referenceCrop')
+    reference_zoom = plan.get('referenceZoom')
     if (plan.get('failure') or not plan.get('planId') or not isinstance(ref, int) or not crop
-            or abs(plan['referenceZoom'] - 1) > .001):
-        raise ValueError('A successful plan from an actual 1× reference frame is required')
+            or not isinstance(reference_zoom, (int, float)) or not .5 <= reference_zoom <= 5):
+        raise ValueError('A successful plan from a valid reference zoom is required')
     record = read_json(source_fixtures / sequence_id / 'viewports.json')
     windows = [f['viewport'] for f in record['frames']]
     if len(windows) != len(fixture['files']) or ref < 0 or ref >= len(windows):
@@ -62,12 +63,12 @@ def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40
         raise ValueError('Recorded crop must fit in the reference and preserve its aspect ratio')
     target_zoom = next((row[mode]['targetZoom'] for row in result['frames']
                         if row.get(mode) and row[mode].get('targetZoom') is not None), None)
-    if target_zoom is None or not math.isclose(target_zoom, 1 / (right-left), rel_tol=.001):
+    if target_zoom is None or not math.isclose(target_zoom, reference_zoom / (right-left), rel_tol=.001):
         raise ValueError('Recorded target zoom is missing or inconsistent with its crop')
     start = [x + width / 2, y + height / 2, height]
-    end = [x + width * (left + right) / 2, y + height * (top + bottom) / 2, height / target_zoom]
+    end = [x + width * (left + right) / 2, y + height * (top + bottom) / 2, height * (bottom-top)]
     if not (width/2 <= end[0] <= 1-width/2 and height/2 <= end[1] <= 1-height/2):
-        raise ValueError('The photo lacks pixels to pan to this plan at 1×; use a wider source or another plan')
+        raise ValueError('The photo lacks pixels to pan at the reference zoom; use a wider source or another plan')
     aligned = [end[0], end[1], height]
     # Preserve the full stationary opening, then move, hold for the alignment gate,
     # change the scale gradually, and observe more than a second at the final zoom.
@@ -88,7 +89,7 @@ def follow_run(config, run, sequence_id, original, pan_frames=32, zoom_frames=40
                   'sourceFixtureSha256': fixture['sha256'], 'sourcePredictionSha256': expected['predictionSha256'],
                   'referenceIndex': ref, 'referenceCropLTRB': crop, 'referenceViewportXYWH': windows[ref],
                   'finalSourceViewportXYWH': [x + width * left, y + height * top, width * (right-left), height * (bottom-top)],
-                  'targetZoom': target_zoom, 'openingThroughFrame': hold,
+                  'referenceZoom': reference_zoom, 'targetZoom': target_zoom, 'openingThroughFrame': hold,
                   'panEndsAt': arrive, 'zoomBeginsAt': zoom_start, 'zoomEndsAt': zoom_end}
     return {**config, 'scenes': [follow_scene]}, provenance, source_fixtures / sequence_id
 

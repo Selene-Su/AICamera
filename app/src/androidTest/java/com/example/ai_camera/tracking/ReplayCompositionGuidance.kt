@@ -58,8 +58,7 @@ internal class ReplayCompositionGuidance(
         if (reference != null) return null
         val track = state?.trackId
         val label = state?.target?.label
-        if (anchor == null || track == null || label == null ||
-            (engine != null && abs(record.zoom - 1f) > .015f)) {
+        if (anchor == null || track == null || label == null) {
             stableStart = null
             return null
         }
@@ -105,12 +104,18 @@ internal class ReplayCompositionGuidance(
     private fun requestDevicePlan(engine: CameraBEngine, bitmap: Bitmap, ref: Reference) {
         val result = CompletableFuture<JSONObject?>()
         val frame = ref.anchor.frame
+        val referenceZoom = ref.anchor.zoomRatio
+        val shortSide = (minOf(bitmap.width, bitmap.height) / maxOf(1f, referenceZoom)).toInt().coerceAtLeast(1)
         check(engine.submit(bitmap, frame.frameId, frame.appUptimeMs, ref.track.toString(),
-            ref.label, ref.anchor.box, 5f) { result.complete(it) }) { "B SDK rejected input" }
+            ref.label, ref.anchor.box, 5f, referenceZoom = referenceZoom, sourceShortSide = shortSide,
+            selectLookComposition = { framing ->
+                CameraBFramingPlan.from(framing, frame.frameId, ref.anchor, ref.anchor.box, shortSide, 5f)
+                    ?.composition?.optString("id")?.takeIf(String::isNotEmpty)
+            }) { result.complete(it) }) { "B SDK rejected input" }
         val response = checkNotNull(result.get(75, TimeUnit.SECONDS)) { "B SDK did not return a result" }
         framingStatus = response.optString("framingStatus").takeIf { it.isNotEmpty() }
         devicePlan = checkNotNull(CameraBFramingPlan.from(response, frame.frameId, ref.anchor, ref.anchor.box,
-            minOf(bitmap.width, bitmap.height), 5f)) { "B SDK did not return an executable composition" }
+            shortSide, 5f)) { "B SDK did not return an executable composition" }
         val guidance = response.optJSONObject("guidance")
         deviceAction = guidance?.optString("direction")
         automaticGain = guidance?.optDouble("scoreGain")?.takeIf(Double::isFinite)
@@ -118,6 +123,8 @@ internal class ReplayCompositionGuidance(
 
     private val planId: String? get() = answer?.planId ?: devicePlan?.let { "b-${reference?.binding?.referenceFrameId}" }
     private val targetZoom: Float? get() = devicePlan?.targetZoom ?: geometry?.targetZoom
+    private fun atTargetZoom(actual: Float) = devicePlan?.atZoom(actual)
+        ?: geometry?.let { abs(actual / it.targetZoom - 1f) <= .012f } ?: false
 
     /** Use reported optics and two fresh detector frames to admit identity evidence again, as in CameraX. */
     fun beforeFrame(record: ReplayFrame, sourceTime: Long): Boolean {
@@ -134,7 +141,7 @@ internal class ReplayCompositionGuidance(
         lastZoom = record.zoom
         if (zoomGate.isBlocking && changed) zoomGate.onZoomReported(sourceTime)
         zoomToken?.let { token ->
-            if (target != null && abs(record.zoom - target) <= .001f) {
+            if (atTargetZoom(record.zoom)) {
                 zoomGate.completeRequest(token, sourceTime, true)
                 zoomToken = null
             } else if (record.timestampMs - checkNotNull(applyingZoomSince) > CloudCameraSession.ZOOM_TIMEOUT_MS) {
@@ -185,8 +192,7 @@ internal class ReplayCompositionGuidance(
             pause != null -> GuideVisualPhase.PAUSED
             !aligned -> GuideVisualPhase.ALIGN
             !held -> if (devicePlan != null) GuideVisualPhase.HOLD_STILL else GuideVisualPhase.ALIGN
-            devicePlan?.atZoom(record.zoom) == false -> GuideVisualPhase.ZOOM
-            geometry?.let { abs(record.zoom / it.targetZoom - 1f) > .012f } == true -> GuideVisualPhase.ZOOM
+            !atTargetZoom(record.zoom) -> GuideVisualPhase.ZOOM
             else -> GuideVisualPhase.ALIGNED
         }
         if (phase == GuideVisualPhase.ZOOM) offeredZoomAt = record.zoom

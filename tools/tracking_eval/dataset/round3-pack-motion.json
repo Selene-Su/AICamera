@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "fps": 25,
+  "frameSize": [640, 480],
+  "scenes": [
+    {
+      "id": "peyto_pan",
+      "scenario": "Pan along the Peyto Lake ridge and push in, keeping the selected rock texture.",
+      "targetKind": "region",
+      "frameCount": 60,
+      "tapFrame": 0,
+      "tap": [0.429, 0.385],
+      "target": [0.394, 0.347, 0.07, 0.076],
+      "camera": [[0, 0.44, 0.48, 0.74], [15, 0.44, 0.48, 0.74], [45, 0.5, 0.455, 0.66]],
+      "photo": {
+        "file": "../../../docs/AICamera_三轮实施包/AICamera_实施包/test-images/landscape_peyto.jpg",
+        "title": "湖泊 山体 天空与树林",
+        "author": "Rotem Avi-Tal",
+        "license": "CC0 1.0",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Peyto_Lake,_Canada.jpg",
+        "dimensions": [3456, 2304],
+        "sha256": "d28acec4f20eb8e1b26f23b57e9e665d914220d286f41f86912c524343c1c59f"
+      }
+    },
+    {
+      "id": "taj_occlusion",
+      "scenario": "Hold the central arch; an opaque card briefly crosses the selected texture.",
+      "targetKind": "region",
+      "frameCount": 66,
+      "tapFrame": 0,
+      "tap": [0.5, 0.49],
+      "target": [0.455, 0.445, 0.09, 0.09],
+      "camera": [[0, 0.5, 0.49, 0.76]],
+      "occluder": [[0, -0.48, 0.27, 0.46, 0.52], [15, -0.48, 0.27, 0.46, 0.52], [26, 0.27, 0.27, 0.46, 0.52], [39, 0.27, 0.27, 0.46, 0.52], [51, 1.01, 0.27, 0.46, 0.52]],
+      "photo": {
+        "file": "../../../docs/AICamera_三轮实施包/AICamera_实施包/test-images/architecture_taj.jpg",
+        "title": "对称建筑和引导线",
+        "author": "Dhirad; edited by J. A. Knudsen",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_in_March_2004.jpg",
+        "dimensions": [2040, 1681],
+        "sha256": "0997cbf5e85988bc90f7cadee613880e15993e5d0a036e5f8649f059b521aef1"
+      }
+    }
+  ]
+}

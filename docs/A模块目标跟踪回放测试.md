@@ -65,6 +65,8 @@ ridge=tools/tracking_eval/dataset/lake-ridge-focus.json
 
 跟随方案时，回放先显示变焦建议，再根据实际输入倍率的变化模拟采用建议。变焦期间继续计算同一主体的光流，倍率到位并收到两次新检测帧后再使用外观识别和对齐结果。可以在逐帧记录中依次核对 `ZOOM`、`SETTLING` 和最终状态。真实快门、相册及滤镜由文件后摄测试单独覆盖。
 
+三轮实施包的佩托湖和泰姬陵有可复跑的平移与短暂遮挡轨迹。把上文的 `--dataset` 换为 `tools/tracking_eval/dataset/round3-pack-motion.json`，第一次规划和跟随回放都使用同一 `--initial-zoom`。实测佩托湖从 1.60× 起步建议 1.78×，按获选裁框生成运镜后连续 16 帧对齐。泰姬陵的遮挡用例记录了旧锚点失效和主体框偏大的条件。[轨迹与原图出处](../tools/tracking_eval/dataset/round3-pack-motion.json) · [完整命令和逐帧结果](../artifacts/round3/motion/README.md) · [佩托湖实测对照视频](../artifacts/round3/motion/follow/peyto_pan.mp4)
+
 ## 从固定照片复现运镜
 
 有 6 个标准场景，包括风景平移、建筑变焦抖动、稳定人像、静物遮挡、低纹理天空和同类物体出画返回。曲线运镜用树冠局部纹理，轨迹先平移、后推近并停稳。主机将真值和渲染输入分开，仅把干净画面、时间戳、首帧点选和可选实际倍率传给 Android。[输入照片、署名与许可](../tools/tracking_eval/dataset/README.md)

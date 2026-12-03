@@ -123,7 +123,7 @@ class TrackingFixturesTest(unittest.TestCase):
             prediction.parent.mkdir(parents=True)
             # A synthetic device response exercises only the geometry contract of this unit test.
             fixtures.write_json(prediction, {"deviceComposition": {"referenceIndex": 4, "planId": "test",
-                "referenceZoom": 1, "referenceCrop": [.3, .3, .8, .8]}, "frames": [{"deviceComposition": {"targetZoom": 2}}]})
+                "referenceZoom": 1.6, "referenceCrop": [.3, .3, .8, .8]}, "frames": [{"deviceComposition": {"targetZoom": 3.2}}]})
             score = {"fixtureSha256": item["sha256"], "predictionSha256": hashlib.sha256(prediction.read_bytes()).hexdigest()}
             (run / "evaluation").mkdir()
             fixtures.write_json(run / "evaluation/summary.json", {"modes": {"step": {"sequences": {seq: score}}}})

@@ -106,6 +106,71 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
         } finally { ui { session.close() }; source.recycle(); server.close() }
     }
 
+    fun testNewSubjectCanPlanWhileOldSubjectReplyIsPending() {
+        val server = Server(hold = true)
+        val source = coloredSource()
+        var track = 42L
+        val session = CloudCameraSession(instrumentation.targetContext, server.url, { _, id -> id == track }, {}, {})
+        try {
+            lock(session)
+            offer(session, source, now)
+            assertTrue(server.received.await(5, TimeUnit.SECONDS))
+            ui {
+                track = 43L
+                session.reset()
+                val ts = now
+                session.observe(anchor(.36f, .5f, 1.5f, ts - 400), ts - 400)
+                session.observe(anchor(.36f, .5f, 1.5f, ts), ts)
+            }
+            offer(session, source, now, track = 43L, anchorX = .36f)
+            server.release.countDown()
+            val deadline = now + 5_000L
+            var presentation = guide(session, .36f, .5f, track = 43L)
+            while (now < deadline && presentation.phase != GuideVisualPhase.ALIGN) {
+                SystemClock.sleep(30)
+                presentation = guide(session, .36f, .5f, track = 43L)
+            }
+            assertEquals(GuideVisualPhase.ALIGN, presentation.phase)
+            assertEquals(2, server.compositionRequests)
+            assertTrue(server.firstReference != server.lastReference)
+        } finally { ui { session.close() }; source.recycle(); server.close() }
+    }
+
+    fun testChangedLightRechecksTheReadyLookOnTheSameCrop() {
+        val server = Server(hold = false, keep = true)
+        val source = coloredSource()
+        var shown = emptyList<SelectedLook>()
+        val session = CloudCameraSession(instrumentation.targetContext, server.url, { _, _ -> true }, {}, { shown = it })
+        try {
+            lock(session)
+            offer(session, source, now)
+            awaitPhase(session, GuideVisualPhase.HOLD_STILL)
+            stableFilterFrames(session, source)
+            awaitPhase(session, GuideVisualPhase.ALIGNED)
+            assertTrue(ui { shown.isNotEmpty() })
+
+            val deadline = now + 3_000L
+            while (!session.wantsSample && now < deadline) {
+                guide(session, .3f, .5f)
+                SystemClock.sleep(35)
+            }
+            assertTrue(session.wantsSample)
+            source.eraseColor(Color.rgb(140, 170, 200))
+            Canvas(source).drawRect(40f, 0f, 80f, 60f, Paint().apply { color = Color.rgb(165, 135, 105) })
+            offer(session, source, now, luma = .69f)
+            assertTrue(ui { shown.isEmpty() })
+            assertEquals(2, server.requests)
+            guide(session, .3f, .5f)
+            SystemClock.sleep(40)
+            offer(session, source, now, luma = .70f)
+            awaitPhase(session, GuideVisualPhase.ALIGNED)
+            assertTrue(ui { shown.isNotEmpty() })
+            assertEquals(1, server.compositionRequests)
+            assertEquals(3, server.requests)
+            assertTrue(server.firstFilterFrame != server.lastFilterFrame)
+        } finally { ui { session.close() }; source.recycle(); server.close() }
+    }
+
     fun testFailedPlanningWaitsForRetryAndTakesANewReference() {
         val server = Server(hold = false, failOncePath = "/v1/composition")
         val source = coloredSource()
@@ -304,16 +369,17 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
         zoom / 1.5f, 8L, zoom, box, GrayFrame(ByteArray(48), 8, 6, ts, ts, 1L, 1, zoomRatio = zoom))
 
     private fun guide(session: CloudCameraSession, x: Float, y: Float, zoom: Float = 1.5f,
-                      settling: Boolean = false, lost: Boolean = false) = ui {
+                      settling: Boolean = false, lost: Boolean = false, track: Long = 42L) = ui {
         val ts = now
         session.observe(if (lost) null else anchor(x, y, zoom, ts), ts)
         session.present(GuidanceState(GuidancePhase.CENTERING, DetectedObject("person", .9f, box), null, null,
-            zoom, zoom, trackId = 42L, observedAtMs = ts), ts, zoom, settling)
+            zoom, zoom, trackId = track, observedAtMs = ts), ts, zoom, settling)
     }
 
-    private fun offer(session: CloudCameraSession, source: Bitmap, ts: Long, zoom: Float = 1.5f, luma: Float = .5f) {
-        val a = if (zoom == 1.5f) anchor(.3f, .5f, zoom, ts) else anchor(.3f, .6f, zoom, ts)
-        session.offer(source, DetectionFrame(emptyList(), ts, ts, 1, 1, ts, 4), a, box, 42, "person", camera,
+    private fun offer(session: CloudCameraSession, source: Bitmap, ts: Long, zoom: Float = 1.5f, luma: Float = .5f,
+                      track: Long = 42L, anchorX: Float = .3f) {
+        val a = anchor(anchorX, if (zoom == 1.5f) .5f else .6f, zoom, ts)
+        session.offer(source, DetectionFrame(emptyList(), ts, ts, 1, 1, ts, 4), a, box, track, "person", camera,
             SceneFeatures(ts, luma, .1f, .9f, .2f, 0f, 0f, 0f, .3f), PhotoLook())
         instrumentation.waitForIdleSync()
     }

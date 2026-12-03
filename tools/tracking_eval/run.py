@@ -338,7 +338,7 @@ def main():
     parser.add_argument("--mode", choices=["step", "realtime", "both"], default="both")
     planning = parser.add_mutually_exclusive_group()
     planning.add_argument("--device-composition", action="store_true",
-                          help="step mode: run the APK's B SDK on the first stable 1× frame and track its best crop")
+                          help="step mode: run the APK's B SDK on the first stable reference frame and track its best crop")
     planning.add_argument("--cloud-backend", help="step mode: request one real plan on the first stable exact frame;"
                         " URL must be reachable from Android, e.g. http://127.0.0.1:8787 via adb reverse")
     parser.add_argument("--initial-zoom", "--cloud-initial-zoom", type=float,
@@ -350,8 +350,8 @@ def main():
     if args.cloud_backend and (args.mode != "step" or not
         re.fullmatch(r"https?://[A-Za-z0-9.:-]+(?:/[A-Za-z0-9_./-]*)?", args.cloud_backend)):
         parser.error("cloud replay requires --mode step and a backend http(s) URL")
-    if args.device_composition and (args.mode != "step" or args.initial_zoom not in (None, 1)):
-        parser.error("device composition requires --mode step and an initial 1× view")
+    if args.device_composition and args.mode != "step":
+        parser.error("device composition requires --mode step")
     if (args.cloud_backend or args.device_composition) and args.initial_zoom is None:
         args.initial_zoom = 1.0
     token = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8]
