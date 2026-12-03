@@ -12,7 +12,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import androidx.lifecycle.ViewModelProvider
 import com.example.ai_camera.ShotReviewActivity
-import com.example.ai_camera.ShotReviewModel
+import com.example.ai_camera.review.ShotReviewModel
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.PhotoStore
 import com.example.ai_camera.filter.FilterCatalog

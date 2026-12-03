@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.test.AndroidTestCase
 import androidx.exifinterface.media.ExifInterface
+import com.example.ai_camera.review.loadShotThumbnail
 import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
@@ -54,7 +55,7 @@ class PhotoStoreInstrumentedTest : AndroidTestCase() {
         assertTrue(bytes(copy).take(4) == listOf(0x89.toByte(), 0x50.toByte(), 0x4e.toByte(), 0x47.toByte()))
         if (Build.VERSION.SDK_INT >= 29) assertEquals(1, (galleryIds() - before).size)
         val pixels = checkNotNull(context.contentResolver.openInputStream(copy).use { BitmapFactory.decodeStream(it) })
-        val preview = store.renderReview(checkNotNull(com.example.ai_camera.loadShotThumbnail(context, original, 128)),
+        val preview = store.renderReview(checkNotNull(loadShotThumbnail(context, original, 128)),
             recipe, PhotoLook(), false)
         try {
             assertEquals(8, pixels.width)

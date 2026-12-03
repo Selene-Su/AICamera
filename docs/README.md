@@ -8,7 +8,7 @@
 | 使用固定帧或模拟器文件后摄复现问题 | [A 模块目标跟踪回放测试](A模块目标跟踪回放测试.md) |
 | 查看三张样片的实际取景、滤镜和成片 | [三图构图与滤镜对比](三图构图与滤镜对比.md) |
 | 查发布包、真机验收、模拟器验证和覆盖边界 | [验证记录](验证记录.md) |
-| 查具体的像素、主体框、倍率、滤镜字段 | [A/B 接口契约](../camera-b-sdk/docs/API_CONTRACT.md) |
+| 查具体的像素、主体框、倍率、滤镜字段 | [A/B 接口契约](../modules/camera-b-sdk/docs/API_CONTRACT.md) |
 | 查新 Android 项目的搭建与产物保留规范 | [Android 项目搭建与交付规范](ANDROID_PROJECT_STANDARD.md) |
 
-手机操作和下载入口见[项目首页](../README.md)。旧验证、汇报与团队交接原文保存在[历史资料](archive/历史资料.zip)。
+手机操作见[项目首页](../README.md)。本机工作区的 `docs/archive/历史资料.zip` 保存旧验证、汇报与团队交接原文，`docs/plans/` 保存云端交付计划。

@@ -8,7 +8,7 @@ import android.test.InstrumentationTestCase
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import com.example.ai_camera.ShotReviewActivity
-import com.example.ai_camera.ShotReviewModel
+import com.example.ai_camera.review.ShotReviewModel
 import com.example.ai_camera.guidance.DetectedObject
 import com.example.ai_camera.guidance.DetectionFrame
 import com.example.ai_camera.guidance.GuidancePhase

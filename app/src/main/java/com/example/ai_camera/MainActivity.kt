@@ -52,6 +52,8 @@ import com.example.ai_camera.filter.*
 import com.example.ai_camera.filter.recommendation.*
 import com.example.ai_camera.guidance.*
 import com.example.ai_camera.intelligence.*
+import com.example.ai_camera.review.loadShotThumbnail
+import com.example.ai_camera.review.loadVideoThumbnail
 import com.example.ai_camera.ui.CameraScreen
 import com.example.ai_camera.ui.GuidanceOverlay
 import java.util.Locale

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const sdk = path.resolve('camera-b-sdk');
+const sdk = path.resolve('modules/camera-b-sdk');
 const output = path.resolve('app/src/main/assets/camera-b-native');
 fs.mkdirSync(output, { recursive: true });
 registerHooks({

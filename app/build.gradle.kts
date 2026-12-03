@@ -5,13 +5,14 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-val cameraBSdk = rootProject.file("camera-b-sdk")
+val cameraBSdkPath = "modules/camera-b-sdk"
+val cameraBSdk = rootProject.file(cameraBSdkPath)
 val cameraBRuntimeFiles = listOf("dist/**/*.js", "assets/**", "licenses/**", "public/licenses/**", "ASSETS.json")
 val cameraBAssets = layout.buildDirectory.dir("generated/cameraBAssets").get().asFile
 val packageCameraB by tasks.registering(Sync::class) {
     from(cameraBSdk) { include(cameraBRuntimeFiles); into("camera-b") }
     into(cameraBAssets)
-    doFirst { check(cameraBSdk.resolve("dist/index.js").isFile) { "Missing camera-b-sdk/dist/index.js" } }
+    doFirst { check(cameraBSdk.resolve("dist/index.js").isFile) { "Missing $cameraBSdkPath/dist/index.js" } }
 }
 
 // Fingerprint the exact source/configuration snapshot even without Git metadata.
@@ -19,7 +20,7 @@ val diagnosticDigest = MessageDigest.getInstance("SHA-256")
 val diagnosticInputs = rootProject.fileTree(rootProject.projectDir) {
     include("app/src/**", "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts",
         "gradle.properties", "gradlew", "gradle/**")
-    include(cameraBRuntimeFiles.map { "camera-b-sdk/$it" })
+    include(cameraBRuntimeFiles.map { "$cameraBSdkPath/$it" })
 }.files.sortedBy { it.relativeTo(rootProject.projectDir).invariantSeparatorsPath }
 diagnosticInputs.forEach { input ->
     diagnosticDigest.update(input.relativeTo(rootProject.projectDir).invariantSeparatorsPath.toByteArray())

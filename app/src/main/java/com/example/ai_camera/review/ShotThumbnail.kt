@@ -1,4 +1,4 @@
-package com.example.ai_camera
+package com.example.ai_camera.review
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -37,9 +37,10 @@ if find "$source_dir/gradle" "$source_dir/app/src" -type l -print -quit | grep -
 fi
 cp -a "$source_dir/gradle" "$project/gradle"
 cp -a "$source_dir/app/src" "$project/app/src"
-mkdir -p "$project/camera-b-sdk/public"
-cp -a "$source_dir"/camera-b-sdk/{dist,assets,licenses,ASSETS.json} "$project/camera-b-sdk/"
-cp -a "$source_dir/camera-b-sdk/public/licenses" "$project/camera-b-sdk/public/"
+camera_b_sdk=modules/camera-b-sdk
+mkdir -p "$project/$camera_b_sdk/public"
+cp -a "$source_dir/$camera_b_sdk"/{dist,assets,licenses,ASSETS.json} "$project/$camera_b_sdk/"
+cp -a "$source_dir/$camera_b_sdk/public/licenses" "$project/$camera_b_sdk/public/"
 cd "$project"
 find . -type f -print0 | sort -z | xargs -0 sha256sum > "$output/source-sha256.txt"
 if grep -a -r -l -- '%TSD-Header' .; then
@@ -142,9 +143,9 @@ if test "${AICAMERA_RUN_CHECKS:-0}" = '1'; then
 fi
 # Compare decompressed APK resources with the handed-off SDK for both APK variants.
 for required in dist/index.js assets/photo-models/{gaic.onnx,nima.onnx,ort-wasm-simd-threaded.wasm} assets/luts/t3-kodak-portra-400.rgb; do
-    test -s "camera-b-sdk/$required" || { echo "Missing camera B SDK input: $required"; exit 6; }
+    test -s "$camera_b_sdk/$required" || { echo "Missing camera B SDK input: $required"; exit 6; }
 done
-(cd camera-b-sdk && { find dist -name '*.js' -type f -print0; find assets licenses public/licenses -type f -print0; printf 'ASSETS.json\0'; } |
+(cd "$camera_b_sdk" && { find dist -name '*.js' -type f -print0; find assets licenses public/licenses -type f -print0; printf 'ASSETS.json\0'; } |
     sort -z | xargs -0 sha256sum) > "$output/camera-b-runtime.sha256"
 variants=(debug)
 if test "${AICAMERA_RUN_BENCHMARK:-0}" = '1'; then variants+=(benchmark); fi

@@ -1,6 +1,17 @@
 # AICamera
 
-Android 原生 AI 相机。0.8.0 在同一 APK 提供端侧和云端两种 AI。手机负责主体跟踪、校准、执行变焦和保存照片。[下载 0.8.0 ARM64 APK](artifacts/releases/0.8.0/AICamera-0.8.0-arm64.apk) · [项目架构与 Agent 仿真](docs/项目架构.md) · [三图端云效果](docs/三图构图与滤镜对比.md) · [正式验收](artifacts/dual-mode-qa/README.md)
+Android 原生 AI 相机。0.8.0 在同一 APK 提供端侧和云端两种 AI。手机负责主体跟踪、校准、执行变焦和保存照片。[项目架构](docs/项目架构.md) · [三图端云效果](docs/三图构图与滤镜对比.md) · [版本验收记录](docs/验证记录.md)
+
+## 开发入口
+
+| 修改内容 | 入口 |
+| --- | --- |
+| 正式相机的取景界面、跟踪、校准、拍摄和回看 | [Android 应用](app/src/main/java/com/example/ai_camera/) |
+| 随 APK 发布的端侧 B 模块、倍率和滤镜推荐 | [B SDK](modules/camera-b-sdk/) · [A/B 接口](modules/camera-b-sdk/docs/API_CONTRACT.md) |
+| 云端构图和选片接口 | [Python 服务](server/) |
+| 用固定场景演示前端交互 | [网页原型](prototypes/camera-web/) |
+
+构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。本地工作区用 `third_party/` 存放待评估的外部交接包，用 `artifacts/` 存放 APK 和真机记录。[目录与模块分工](docs/项目架构.md#目录)
 
 ## 使用相机
 
@@ -19,4 +30,4 @@ WSL 在项目根目录执行下列命令。构建使用已有的 `aicamera-build
 ./scripts/adb.sh devices -l
 ```
 
-复测六个固定场景可直接使用 Android 模拟器。用 `--serial emulator-5554` 指定已启动的模拟器，端侧与云端可共用一套带有标定倍率的素材。完整命令见[本版验收记录](artifacts/dual-mode-qa/README.md)。曲线运镜和文件后摄的配置见 [Agent 跟踪回放指南](docs/A模块目标跟踪回放测试.md)。源码分工、构建前提、设备实测和团队规范见 [文档导航](docs/README.md)。
+复测六个固定场景可直接使用 Android 模拟器。用 `--serial emulator-5554` 指定已启动的模拟器，端侧与云端可共用一套带有标定倍率的素材。[跟踪回放命令](docs/A模块目标跟踪回放测试.md) · [构建与恢复源码](docs/开发环境.md) · [文档导航](docs/README.md)

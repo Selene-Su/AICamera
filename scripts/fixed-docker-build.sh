@@ -92,7 +92,7 @@ docker_command exec "$container" mkdir "$run_dir/input"
 tar -C "$root" -cf - \
     build.gradle.kts settings.gradle.kts gradle.properties gradlew gradlew.bat \
     gradle app/build.gradle.kts app/src docker/build-android.sh docker/Download.java \
-    camera-b-sdk/dist camera-b-sdk/assets camera-b-sdk/licenses camera-b-sdk/public/licenses camera-b-sdk/ASSETS.json |
+    modules/camera-b-sdk/{dist,assets,licenses,public/licenses,ASSETS.json} |
     docker_command exec -i "$container" tar -C "$run_dir/input" -xf -
 
 backend_env=()

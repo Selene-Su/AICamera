@@ -4,7 +4,7 @@
 
 ## 打开原型
 
-1. 解压整个 ZIP，进入包含 `index.html` 的 `原型` 文件夹，在此处打开终端。
+1. 在仓库根目录打开终端，运行 `cd prototypes/camera-web`。
 2. 使用 Python 3 启动本地预览。Windows 运行 `py -3 -m http.server 4179 --bind 127.0.0.1`，macOS 或 Linux 运行 `python3 -m http.server 4179 --bind 127.0.0.1`。
 3. 保持终端打开，在电脑浏览器中打开[交互工作台](http://127.0.0.1:4179/)或[手机尺寸预览](http://127.0.0.1:4179/?view=phone)。所有素材随包附带，断网也能体验。验收结束后按 `Ctrl+C` 停止服务。
 

@@ -21,7 +21,7 @@ import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
 import com.example.ai_camera.BuildConfig
 import com.example.ai_camera.MainActivity
 import com.example.ai_camera.ShotReviewActivity
-import com.example.ai_camera.ShotReviewModel
+import com.example.ai_camera.review.ShotReviewModel
 import com.example.ai_camera.diagnostics.PipelineDiagnostics
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.ui.CameraScreen
