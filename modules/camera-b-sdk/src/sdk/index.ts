@@ -7,7 +7,7 @@ import { assetDirectory, isCanvas, snapshot, validRgba, type PhotoPixels } from 
 export type { PhotoPixels, RgbaPixels } from './photoPixels'
 export { renderLook, type RenderLookOptions } from './renderLook'
 export type { BPhotoResponse, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest,
-  RecommendedComposition, RecommendedLook } from '../shared/types/api.types'
+  RecommendedComposition, RecommendedLook, SpatialGuidance } from '../shared/types/api.types'
 export type { ZoomCapabilities } from '../shared/types/composition.types'
 export type { FilterConfig } from '../shared/types/filter.types'
 export type { NormalizedRect } from '../shared/types/image.types'

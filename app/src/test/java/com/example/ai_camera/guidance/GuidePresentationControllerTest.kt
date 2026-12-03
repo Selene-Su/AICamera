@@ -8,6 +8,20 @@ class GuidePresentationControllerTest {
     private fun state(time: Long = 100) = GuidanceState(GuidancePhase.READY, subject, null, null, 1f, 1f,
         targetOrigin = TargetOrigin.USER_REGION, trackId = 7, observedAtMs = time, targetMemoryReady = true)
 
+    @Test fun deviceModeKeepsOffCenterSubjectInPlaceWhileWaitingForFramingAdvice() {
+        val controller = CompositionAdviceController()
+        val guide = GuidePresentationController()
+        for (time in listOf(100L, 300L, 500L, 700L)) {
+            val reduced = checkNotNull(controller.reduce(state(time), null, time, keepSubjectPlacement = true))
+            assertNull(reduced.horizontal)
+            assertNull(reduced.vertical)
+            val view = guide.present(reduced, null, time, keepSubjectPlacement = true)
+            assertNotEquals(GuideVisualPhase.ALIGN, view.phase)
+            assertEquals(subject.box, view.subjectBox)
+            assertEquals(GuidePoint(.5f, .5f), view.destination)
+        }
+    }
+
     @Test fun regionAlignmentHasRingAndReticleEvenWithoutAestheticModels() {
         val guide = GuidePresentationController().present(state(), null, 100, environment = true)
         assertEquals(GuideVisualPhase.ALIGN, guide.phase)

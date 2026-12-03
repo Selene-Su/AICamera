@@ -40,7 +40,7 @@ class CameraBEngine(context: Context) : AutoCloseable {
 
     /** Copies the borrowed bitmap before returning. A false return produces no callback. */
     @Synchronized fun submit(bitmap: Bitmap, frameId: Long, timestampMs: Long, trackId: String, label: String,
-                             box: NormalizedBox, maxZoom: Float, onResult: (JSONObject?) -> Unit): Boolean {
+                             box: NormalizedBox, maxZoom: Float, enableGuidance: Boolean = true, onResult: (JSONObject?) -> Unit): Boolean {
         if (closed || active != null || bitmap.isRecycled || maxZoom < 1f || !maxZoom.isFinite() ||
             trackId.isBlank() || timestampMs < 0 || box.left !in 0f..1f || box.top !in 0f..1f ||
             box.right !in 0f..1f || box.bottom !in 0f..1f || box.width <= 0f || box.height <= 0f) return false
@@ -61,9 +61,14 @@ class CameraBEngine(context: Context) : AutoCloseable {
         // Subtract in Double so a right or bottom edge of exactly 1 remains representable in JSON.
         val bbox = JSONObject().put("x", box.left.toDouble()).put("y", box.top.toDouble())
             .put("width", box.right.toDouble() - box.left).put("height", box.bottom.toDouble() - box.top)
-        val subject = JSONObject().put("trackId", trackId).put("label", label.ifBlank { "object" }).put("bbox", bbox)
+        val subjectLabel = when (label) {
+            "person" -> "person"
+            "animal", "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe" -> "animal"
+            else -> "object"
+        }
+        val subject = JSONObject().put("trackId", trackId).put("label", subjectLabel).put("bbox", bbox)
         val req = JSONObject().put("schemaVersion", "3.0").put("frameId", frameId.toString())
-            .put("timestampMs", timestampMs).put("image", image).put("subject", subject)
+            .put("enableGuidance", enableGuidance).put("timestampMs", timestampMs).put("image", image).put("subject", subject)
         val job = Job(++serial, pixels, req, onResult)
         active = job
         main.post {

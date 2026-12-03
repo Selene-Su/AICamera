@@ -1,3 +1,4 @@
+import { chooseOffset, offsetWindows } from '../composition/engine/spatialGuidance'
 import { sourceAspectRatio } from '../composition/engine/algorithms/cropGenerator'
 import { cropTrials, rankPhotographs } from '../composition/engine/photographicRanking'
 import { validZoomCapabilities, zoomCandidates, type ZoomCandidate } from '../composition/engine/algorithms/zoomCandidates'
@@ -10,7 +11,7 @@ import type { ImageSample } from '../image/analysis/imageFeatureExtractor'
 import { candidateLookId, type RecommendationOptions } from '../color/recommendation/filterRecommender'
 import { selectDiverseFilterIds } from '../color/recommendation/catalogRanking'
 import { recommendCatalogForSample } from '../color/recommendation/catalogTrials'
-import type { BPhotoResponse, BRequest, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest } from '../shared/types/api.types'
+import type { BPhotoResponse, BRequest, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest, SpatialGuidance } from '../shared/types/api.types'
 import type { NormalizedRect, SubjectType } from '../shared/types/image.types'
 
 export interface AnalysisFrame {
@@ -23,12 +24,24 @@ export interface AnalysisFrame {
 
 /** All feasible lens settings are scored. The 1× row is also the unzoomed NIMA baseline. */
 async function scoreZoomCandidates(request:BRequest, source:HTMLCanvasElement, candidates:ZoomCandidate[],
-  models:PhotoModels, signal?:AbortSignal) {
-  const scores=await models.gaic(source,candidates.map(c=>c.crop),signal)
-  const trials=cropTrials(candidates,scores,request.subject.bbox,request.subject.label==='person')
-  const pixels=candidates.map(c=>sampleRegion(source,c.crop,224,224))
+  models:PhotoModels, options:AnalysisOptions) {
+  const {signal} = options
+  const windows = options.enableGuidance ? offsetWindows(request, options.zoomCapabilities) : []
+  // Score both tracks in one frame against the same original. The 1× row is always legal.
+  const box = request.subject.bbox
+  const center = options.enableGuidance ? candidates.filter(({zoomRatio,crop}) => zoomRatio === 1 ||
+    Math.min(box.x-crop.x,box.y-crop.y,crop.x+crop.width-box.x-box.width,crop.y+crop.height-box.y-box.height)
+      >= .04*crop.width - 1e-9) : candidates
+  const pool = [...center, ...windows.map((crop,i) => ({...center[0], crop,
+    id: request.frameId+'/offset/'+i, zoomRatio:1/crop.width, label:'偏心取景'}))]
+  const scores = await models.gaic(source,pool.map(c=>c.crop),signal)
+  const trials=cropTrials(pool,scores,box,request.subject.label==='person')
+  const pixels=pool.map(c=>sampleRegion(source,c.crop,224,224))
   const ratings=await models.aesthetic(pixels,signal)
-  return rankPhotographs(trials,ratings,ratings[candidates.findIndex(c=>c.zoomRatio===1)],true)
+  const ranked = rankPhotographs(trials,ratings,ratings[center.findIndex(c=>c.zoomRatio===1)],true)
+  const centerIds = new Set(center.map(c=>c.id))
+  const rankedCenters = ranked.filter(row => centerIds.has(row.id))
+  return {ranked: rankedCenters, guidance: chooseOffset(rankedCenters,ranked.filter(row=>!centerIds.has(row.id)))}
 }
 
 const frameSamples = new WeakMap<AnalysisFrame, {key:string;sample:ImageSample}>()
@@ -71,6 +84,7 @@ export type CropLooks = Awaited<ReturnType<typeof recommendCropLooks>>
 type Progress = (message: string) => void
 export type AnalysisOptions = RecommendationOptions & {
   modelBaseUrl?: string
+  enableGuidance?: boolean
   zoomCapabilities?: ZoomCapabilities
   subjectMetadata?: Pick<PhotoRequest['subject'], 'trackId' | 'label'>
 }
@@ -107,15 +121,20 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
   let {models,modelStatus}=ready
   await stage('正在比较安全的同中心变焦倍率')
   let compositionCandidates=zoomCandidates(request,options.zoomCapabilities)
+  let guidance: SpatialGuidance | null = null
   if (models) {
     try {
-      compositionCandidates=await scoreZoomCandidates(request,frame.preview,compositionCandidates,models,options.signal)
+      const scored = await scoreZoomCandidates(request,frame.preview,compositionCandidates,models,options)
+      compositionCandidates = scored.ranked
+      guidance = scored.guidance
     } catch (error) {
       options.signal?.throwIfAborted()
       modelStatus='几何与试色规则 · '+(error instanceof Error ? error.message : '构图模型不可用')
       models=undefined
     }
   }
+  if (options.enableGuidance && !models) compositionCandidates = compositionCandidates.filter(c => c.zoomRatio === 1)
+  const framingStatus = models ? 'model' : 'geometry-fallback'
   const selections=selectZoomSettings(compositionCandidates)
   const evaluatedCrops=new Map<string,CropLooks>()
   const compositions=[]
@@ -132,10 +151,17 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
     evaluatedCrops.set(selection.id,trials)
     compositions.push(finishCrop(selection,trials.filterCandidates,options.preference))
   }
+  if (guidance) {
+    const [x,y,width,height] = guidance.targetBox
+    const crop = {x,y,width,height}
+    const looks = await recommendCropLooks(frame,box,type,crop,models,options)
+    guidance.composition = finishCrop({id: frame.frameId+'/offset', crop, zoomRatio: guidance.targetZoomRatio,
+      compositionScore:guidance.compositionScore, reason:'移动取景以采用所选构图'},looks.filterCandidates, options.preference)
+  }
   const first=compositions[0]
   const recommendations:PhotoRecommendations={
     schemaVersion:'3.0',status:'ok',sourceFrameId:frame.frameId,aspectRatio:sourceAspectRatio(frame.width,frame.height),
-    recommendedCompositionId:first.id,compositions,
+    recommendedCompositionId:first.id,compositions, ...(options.enableGuidance ? {guidance, framingStatus} : {}),
   }
   onStage?.('分析完成')
   return {recommendations,evaluatedCrops,features:evaluatedCrops.get(first.id)!.features,
@@ -155,7 +181,8 @@ function validSubjectBox(value: unknown): value is NormalizedRect {
 export function validPhotoRequest(frame: Pick<AnalysisFrame,'frameId'|'width'|'height'>, request: unknown): request is PhotoRequest {
   if (!record(request) || !record(request.image) || !record(request.subject) || !frame) return false
   const {image, subject} = request
-  return request.schemaVersion === '3.0' && identifier(request.frameId) && request.frameId === frame.frameId
+  return (request.enableGuidance === undefined || typeof request.enableGuidance === 'boolean')
+    && request.schemaVersion === '3.0' && identifier(request.frameId) && request.frameId === frame.frameId
     && typeof request.timestampMs === 'number' && Number.isFinite(request.timestampMs) && request.timestampMs >= 0
     && Number.isSafeInteger(frame.width) && frame.width > 0 && Number.isSafeInteger(frame.height) && frame.height > 0
     && image.width === frame.width && image.height === frame.height
@@ -179,7 +206,7 @@ export async function analyzeFramePhoto(frame: AnalysisFrame, input: unknown,
     const label = subject.label
     const type = label === 'person' || label === 'animal' || label === 'object' ? label : 'other'
     const analysis=await analyzeZoomFrame(frame,subject.bbox,type,undefined,{
-      ...options,zoomCapabilities:input.image,subjectMetadata:{trackId:subject.trackId,label},
+      ...options,enableGuidance:input.enableGuidance,zoomCapabilities:input.image,subjectMetadata:{trackId:subject.trackId,label},
     })
     return analysis.recommendations
   } catch (error) {

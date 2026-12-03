@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var manualZoomActive = false
     @Volatile private var zoomSettling = false
     private lateinit var cameraB: CameraBGuidance
+    private var displayedDeviceZoom = false
     private enum class AiMode { DEVICE, CLOUD }
     @Volatile private var aiMode: AiMode? = null
     private val aiEnabled get() = aiMode != null
@@ -703,6 +704,7 @@ class MainActivity : ComponentActivity() {
             val activeCloud = cloud
             // LK samples carry the actual zoom of their frame, even while CameraX control is settling.
             activeCloud?.observe(latest.anchor, latest.appUptimeMs)
+            if (aiMode == AiMode.DEVICE) cameraB.observe(latest.anchor)
             if ((zoomTransition.isBlocking || manualZoomActive) && (activeCloud == null || !terminal)) return@post
             if (latest.seedId == unconfirmedRegionSeed &&
                 latest.status == com.example.ai_camera.tracking.TrackingResult.Status.LOST) {
@@ -970,8 +972,9 @@ class MainActivity : ComponentActivity() {
                     subject.identityUncertainty == null && features.timestampMs - selectedAtMs >= 900L) {
                     if (photoRatio == "3:4" && state.ready && !state.macroEnabled &&
                         !manualZoomActive && !zoomSettling && kotlin.math.abs(state.zoomRatio - 1f) < .015f) {
-                        val box = if (activeSeedTrackId == subject.trackId) tracker?.observedBoxAt(frame.sensorTimestampNs, activeSeedId) else null
-                        cameraB.offer(bitmap, frame, subject, box, state.maxZoom)
+                        val anchor = if (activeSeedTrackId == subject.trackId)
+                            tracker?.observedAnchorAt(frame.sensorTimestampNs, activeSeedId) else null
+                        if (anchor != null) cameraB.offer(bitmap, frame, subject, anchor, state.maxZoom)
                     }
                     // Give the one-shot crop/film comparison time to finish alongside tracking.
                     if (!cameraB.isAnalyzing(selection)) {
@@ -1064,7 +1067,7 @@ class MainActivity : ComponentActivity() {
         if (zoomChanged && analysisActive()) {
             zoomTransition.onZoomReported(SystemClock.uptimeMillis())
             val projected = guidance.onZoomChanged(previousZoom, state.zoomRatio)
-            if (cloud != null) renderGuidance(projected) else invalidateForZoom(projected)
+            if (cloud != null || cameraB.applyingZoom) renderGuidance(projected) else invalidateForZoom(projected)
         }
         // A physical camera may change during a logical CameraX zoom. Accept its geometry
         // only after the same track and background pass CloudCropGeometry's verification.
@@ -1106,15 +1109,11 @@ class MainActivity : ComponentActivity() {
         val now = SystemClock.uptimeMillis()
         val settling = zoomTransition.isBlocking || manualZoomActive
         zoomSettling = zoomTransition.isBlocking
-        val native = if (cloud != null) raw else compositionController.reduce(raw, compositionAdvice, now, settling || aiPaused || basicGuide)
-        val preferred = if (aiMode == AiMode.DEVICE && !settling && analysisActive()) cameraB.preferred(raw, selectionVersion, currentZoom()) else null
-        val value = if (native == null || preferred == null) native else native.copy(
-            phase = when {
-                preferred > currentZoom() + .08f -> GuidancePhase.ZOOMING
-                native.phase == GuidancePhase.ZOOMING -> GuidancePhase.READY
-                else -> native.phase
-            }, recommendedZoom = preferred, targetFrame = null, compositionAnalysis = null,
-        )
+        val native = if (cloud != null) raw else compositionController.reduce(raw, compositionAdvice, now, settling || aiPaused || basicGuide,
+            keepSubjectPlacement = aiMode == AiMode.DEVICE)
+        val value = native
+        val deviceGuide = if (aiMode == AiMode.DEVICE && !settling && analysisActive())
+            cameraB.present(raw, selectionVersion, currentZoom(), now) else null
         currentGuidance = raw
         identityTarget = guidance.identityTarget
         // Start learning the selected patch after optical flow confirms the initial tap has features.
@@ -1127,13 +1126,15 @@ class MainActivity : ComponentActivity() {
             GuidancePresentation(GuideVisualPhase.ANALYZING, message = "正在识别点选位置")
         } else if (cloud != null && analysisActive() && raw != null && guidance.currentTrackId != null) {
             checkNotNull(cloud).present(raw, now, currentZoom(), settling)
-        } else guidePresenter.present(value, compositionAdvice, now,
+        } else if (deviceGuide != null) deviceGuide
+        else guidePresenter.present(value, compositionAdvice, now,
             zoomBlocked = settling, aiEnabled = aiEnabled && lensSupportsGuidance(),
             rollDegrees = rollDegrees, paused = aiPaused, basic = basicGuide,
-            pose = latestPose.takeIf { poseEnabled })
-        val reviewLooks = preferred != null &&
+            pose = latestPose.takeIf { poseEnabled }, keepSubjectPlacement = aiMode == AiMode.DEVICE)
+        val reviewLooks = deviceGuide?.phase == GuideVisualPhase.ALIGNED &&
             (cameraB.composition(raw, selectionVersion, currentZoom())?.optJSONArray("looks")?.length() ?: 0) > 1
-        val presentation = if (aiMode == AiMode.DEVICE && cameraB.isAnalyzing(selectionVersion) && guide.phase == GuideVisualPhase.ZOOM) {
+        val presentation = if (aiMode == AiMode.DEVICE && cameraB.isAnalyzing(selectionVersion) && guide.phase in setOf(GuideVisualPhase.ZOOM, GuideVisualPhase.ALIGN,
+                GuideVisualPhase.ALIGNED, GuideVisualPhase.HOLD_STILL)) {
             GuidancePresentation(GuideVisualPhase.ANALYZING, subjectBox = raw?.target?.box,
                 message = "正在比较倍率和滤镜，可直接拍摄")
         } else if (reviewLooks && guide.phase == GuideVisualPhase.ALIGNED) {
@@ -1144,6 +1145,7 @@ class MainActivity : ComponentActivity() {
         val canApply = presentation.phase == GuideVisualPhase.ZOOM && presentation.recommendedZoom != null &&
             value != null && cameraState.ready && !sequence.active
         cameraUi.recommendedZoom = presentation.recommendedZoom ?: currentZoom()
+        displayedDeviceZoom = canApply && deviceGuide?.phase == GuideVisualPhase.ZOOM
         applyZoom.isEnabled = canApply
         cameraUi.updateGuidancePresentation(presentation, canApply, reviewLooks)
     }
@@ -1285,7 +1287,7 @@ class MainActivity : ComponentActivity() {
         activeSeedId = 0L
         activeSeedTrackId = null
         // A zoom transition invalidates image results, never the identity of the locked subject.
-        clearPhotographyFrames(keepCameraBGroups = true)
+        clearPhotographyFrames()
         detectionEpoch++
         detector?.reset()
         if (state != null && state.trackingStatus != TrackingStatus.SEARCHING) lastFrameAt = SystemClock.elapsedRealtime()
@@ -1326,13 +1328,19 @@ class MainActivity : ComponentActivity() {
         if (kotlin.math.abs(bounded - currentZoom()) < .001f) return
         if (!analysisActive()) { activeCamera.setZoom(bounded); return }
         if (cloud != null && guided && (cloud?.expectsZoom != true || ratio !in cameraState.minZoom..cameraState.maxZoom)) return
+        val deviceAttempt = if (aiMode == AiMode.DEVICE && guided)
+            cameraB.requestZoom(currentGuidance, selectionVersion, currentZoom(), bounded) else null
+        if (deviceAttempt == false || (guided && displayedDeviceZoom && deviceAttempt == null)) {
+            renderGuidance(currentGuidance); return
+        }
         val request = zoomTransition.beginRequest()
         val cloudAtRequest = cloud
         val guidedAttempt = cloudAtRequest?.takeIf { guided }?.onZoomRequested()
         if (cloud != null) {
             if (!guided) cloud?.reset()
             renderGuidance(currentGuidance)
-        } else invalidateForZoom()
+        } else if (deviceAttempt == true) renderGuidance(currentGuidance)
+        else invalidateForZoom()
         if (guidedAttempt != null) handler.postDelayed({
             if (cloud === cloudAtRequest && cloudAtRequest.onZoomFailed(guidedAttempt)) {
                 zoomTransition.reset()
@@ -1342,6 +1350,7 @@ class MainActivity : ComponentActivity() {
         }, CloudCameraSession.ZOOM_TIMEOUT_MS)
         activeCamera.setZoom(bounded) { success ->
             if (zoomTransition.completeRequest(request, SystemClock.uptimeMillis(), success)) {
+                if (!success && deviceAttempt == true) cameraB.zoomFailed()
                 if (!success && guidedAttempt != null && cloud === cloudAtRequest) {
                     cloudAtRequest.onZoomFailed(guidedAttempt)
                 }
@@ -1582,9 +1591,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun clearPhotographyFrames(keepCameraBGroups: Boolean = false) {
+    private fun clearPhotographyFrames() {
         cloudSession?.reset()
-        cameraB.clear(keepCameraBGroups)
+        cameraB.clear()
         photography?.clearPending()
         synchronized(photographyDeliveryLock) {
             pendingPhotography?.bitmap?.recycle(); pendingPhotography = null

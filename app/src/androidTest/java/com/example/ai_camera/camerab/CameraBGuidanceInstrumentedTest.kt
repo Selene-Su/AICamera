@@ -15,7 +15,10 @@ import com.example.ai_camera.guidance.GuidancePhase
 import com.example.ai_camera.guidance.GuidanceState
 import com.example.ai_camera.guidance.NormalizedBox
 import com.example.ai_camera.guidance.TargetOrigin
-import org.json.JSONArray
+import com.example.ai_camera.guidance.GuideVisualPhase
+import com.example.ai_camera.guidance.NormalizedPoint
+import com.example.ai_camera.tracking.GrayFrame
+import com.example.ai_camera.tracking.TrackedAnchor
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -39,48 +42,58 @@ class CameraBGuidanceInstrumentedTest : InstrumentationTestCase() {
             request == frame && track == trackId
         }, { done.countDown() })
         val report = JSONObject()
-        fun observation(zoom: Float): GuidanceState {
-            fun project(x: Float) = .5f + (x - .5f) * zoom
-            val box = NormalizedBox(project(selected.left), project(selected.top), project(selected.right), project(selected.bottom))
-            return GuidanceState(GuidancePhase.READY, DetectedObject("region", 1f, box),
-                null, null, zoom, zoom, targetOrigin = TargetOrigin.USER_REGION, trackId = trackId,
-                observedAtMs = SystemClock.uptimeMillis())
+        val gray = GrayFrame(ByteArray(80*60),80,60,frame.sensorTimestampNs,frame.timestampMs,
+            frame.requestEpoch,frame.cameraSessionId)
+        val reference = TrackedAnchor(NormalizedPoint(selected.centerX,selected.centerY),1f,4L,1f,selected,gray)
+        fun observation(anchor: TrackedAnchor) = GuidanceState(GuidancePhase.READY,
+            DetectedObject("region",1f,anchor.box),null,null,anchor.zoomRatio,anchor.zoomRatio,
+            targetOrigin = TargetOrigin.USER_REGION, trackId = trackId, observedAtMs = anchor.frame.appUptimeMs)
+        fun observe(zoom: Float, cx: Float, cy: Float): TrackedAnchor {
+            val now = SystemClock.uptimeMillis()
+            fun x(v: Float) = .5f + (v-cx)*zoom
+            fun y(v: Float) = .5f + (v-cy)*zoom
+            val box = NormalizedBox(x(selected.left),y(selected.top),x(selected.right),y(selected.bottom))
+            val current = reference.copy(point = NormalizedPoint(x(selected.centerX),y(selected.centerY)),
+                box = box, scale = zoom, zoomRatio = zoom, frame = gray.copy(sensorTimestampNs = now*1_000_000,
+                    appUptimeMs = now, zoomRatio = zoom))
+            guidance.observe(current)
+            return current
         }
         var review: ShotReviewActivity? = null
         var imageFile: File? = null
         try {
             assertEquals(960, fixture.width)
             assertEquals(1280, fixture.height)
-            guidance.offer(fixture, frame, observation(1f), selected, 3f)
+            guidance.offer(fixture, frame, observation(reference), reference, 3f)
             assertTrue("B guidance refresh timed out", done.await(75L, TimeUnit.SECONDS))
-            val preferred = checkNotNull(guidance.preferred(observation(1f), selection, 1f))
-            val candidates = listOf(1f, 1.25f, 1.5f, 2f, 3f).mapNotNull { z ->
-                guidance.composition(observation(z), selection, z)
+            var current = observe(1f,.5f,.5f)
+            fun guide() = checkNotNull(guidance.present(observation(current),selection,current.zoomRatio,SystemClock.uptimeMillis()))
+            val crop = checkNotNull(guide().cropFrame)
+            val preferred = 1f/crop.width
+            current = observe(1f,crop.centerX,crop.centerY)
+            assertFalse(guide().phase == GuideVisualPhase.ZOOM)
+            SystemClock.sleep(470L)
+            current = observe(1f,crop.centerX,crop.centerY)
+            if (preferred > 1.015f) {
+                assertEquals(GuideVisualPhase.ZOOM,guide().phase)
+                assertNull(guidance.composition(observation(current), selection,1f))
+                assertEquals(true,guidance.requestZoom(observation(current),selection,1f,preferred))
+                current = observe(preferred,crop.centerX,crop.centerY)
             }
-            val scores = candidates.associate { it.getDouble("zoomRatio") to it.getDouble("compositionScore") }
-            val peak = scores.values.maxOrNull()
-            report.put("scores", JSONObject(scores.mapKeys { it.key.toString() }))
-                .put("sdkLeaders", JSONArray(scores.filterValues { it == peak }.keys.toList()))
-                .put("preferred", preferred.toDouble())
-            assertTrue("Missing usable alternatives: $scores", scores.containsKey(1.0) && scores.containsKey(1.25))
-            val group = checkNotNull(guidance.composition(observation(preferred), selection, preferred))
+            val group = checkNotNull(guidance.composition(observation(current), selection, preferred))
             assertEquals(preferred.toDouble(), group.getDouble("zoomRatio"), .001)
-            assertTrue(preferred == 1f || CameraBZoomPolicy.hasSafeMargin(selected, preferred))
-            // This near-tie promotes 1.25× on the reference image. A different provider may favor another safe crop.
-            if (scores.getValue(1.0) == peak && scores.getValue(1.25) + 7.5 > scores.getValue(1.0) &&
-                scores.filterKeys { it > 1.25 }.values.all { it + 12 < scores.getValue(1.25) + 7.5 }) {
-                assertEquals("Close 1× comparison should reward the selected detail: $scores", 1.25f, preferred, .001f)
-            }
+            report.put("preferred",preferred.toDouble()).put("crop",crop.toString())
             val looks = group.getJSONArray("looks")
             assertTrue("Missing NIMA measurement", looks.getJSONObject(0).optDouble("lookScore") in 1.0..10.0)
             val filters = (0 until looks.length()).map(looks::getJSONObject)
                 .filter { it.getString("role") == "filter" }.map { it.getString("lookId") }
             assertTrue("No graded look in selected group", filters.isNotEmpty())
-            assertNull(guidance.composition(observation(preferred), selection + 1, preferred))
+            assertNull(guidance.composition(observation(current), selection + 1, preferred))
             val cropWidth = (fixture.width / preferred).roundToInt()
             val cropHeight = (fixture.height / preferred).roundToInt()
-            val framed = Bitmap.createBitmap(fixture, (fixture.width - cropWidth) / 2, (fixture.height - cropHeight) / 2,
-                cropWidth, cropHeight)
+            val framed = Bitmap.createBitmap(fixture,
+                (fixture.width * crop.left).roundToInt().coerceIn(0,fixture.width-cropWidth),
+                (fixture.height * crop.top).roundToInt().coerceIn(0,fixture.height-cropHeight),cropWidth,cropHeight)
             val dir = File(context.filesDir, "Pictures").also { it.mkdirs() }
             val file = File.createTempFile("camera-b-guidance-", ".jpg", dir)
             imageFile = file

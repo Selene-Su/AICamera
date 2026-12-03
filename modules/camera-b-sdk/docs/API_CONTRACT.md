@@ -96,3 +96,11 @@ A 从包内 `dist/index.js` 导入两个本地函数。先用 `analyzePhoto` 获
 对同一目标画布，只提交最新请求。同一目标上的旧调用或已取消调用以名称为 `AbortError` 的异常拒绝；不同目标各自更新。无效输入、未知滤镜、加载或绘制失败均拒绝 Promise，A 保留已有画面并处理该错误。预览调用与保存调用分别使用自己的画布，A 在点击保存时固定源和配方。
 
 同时支持旧包的宿主可通过模块命名空间检测能力。加载后先判断 `typeof cameraB.renderLook === 'function'` 再启用调色盘，3.0.0 的宿主仍能使用推荐函数。
+
+## 自动选定成片
+
+Android 端侧拍摄向 `analyzePhoto` 提交 `enableGuidance: true`。SDK 在同一张转正的 1× 原图上枚举本机可执行的中心取景和两轴三分线偏移取景。候选须保留主体边缘、满足设备倍率和裁后分辨率；原图保留为基线。GAIC、NIMA 和主体取景评分共同决定排序。分数相等时优先保留机位。
+
+`compositions` 继续列出原机位倍率及对应滤镜。可选的 `guidance` 包含 `targetBox: [x,y,width,height]`、绝对 `targetZoomRatio`、主轴移动 `direction`、同尺度的 `compositionScore` 与相对最佳中心方案的 `scoreGain`，以及在该偏移裁框上实际评估的 `composition.looks`。只要偏移框的最终分数更高就选择该框。中心方案胜出时 `guidance` 为 null；缺少可信模型评分时自动流程保留 1×。`framingStatus` 取 `model` 表示本次构图已完成 GAIC 与 NIMA 评分，`geometry-fallback` 表示使用原位保底。省略开关可使用原有中心取景接口。
+
+A 将选定裁框与同一传感器帧、同一主体的跟踪锚点绑定。保持 1× 调整取景，把裁框中心对到预览中心。两个轴的偏差各在裁框宽高的 3% 内，实际变焦视野仍能安全容纳主体并连续持稳 450 毫秒后，显示采用倍率的按钮。用户仍可随时按快门。跟踪、镜头回执与当前画面不一致时暂停指引或重新取帧。

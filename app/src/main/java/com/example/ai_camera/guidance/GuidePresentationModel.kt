@@ -71,7 +71,8 @@ class GuidePresentationController {
 
     fun present(state: GuidanceState?, advice: CompositionAdvice?, nowMs: Long, environment: Boolean = false,
                 zoomBlocked: Boolean = false, aiEnabled: Boolean = true, rollDegrees: Float? = null,
-                paused: Boolean = false, basic: Boolean = false, pose: PoseObservation? = null): GuidancePresentation {
+                paused: Boolean = false, basic: Boolean = false, pose: PoseObservation? = null,
+                keepSubjectPlacement: Boolean = false): GuidancePresentation {
         if (!aiEnabled) { reset(); return GuidancePresentation(GuideVisualPhase.OFF, message = "AI 指引已关闭") }
         if (paused || basic) {
             invalidatedThroughMs = nowMs
@@ -162,7 +163,8 @@ class GuidePresentationController {
         lastObservation = observation
         val modelWindow = current.targetFrame?.takeIf { current.phase == GuidancePhase.CENTERING && legalWindow(it) }
         val target = modelWindow ?: currentBox
-        val destination = GuidePoint(target.centerX, target.centerY)
+        val destination = if (modelWindow == null && keepSubjectPlacement) GuidePoint(.5f, .5f)
+            else GuidePoint(target.centerX, target.centerY)
         val source = if (modelWindow == null) GuideSource.USER_ALIGNMENT else GuideSource.MODEL_FRAMING
         val proposal = nextInstruction(current, currentBox, crop, destination, source, roll, validPose)
         return confirmStep(proposal, observation, destination, abs(roll ?: 0f) >= LEVEL_INTERRUPT_DEG)

@@ -35,7 +35,8 @@ class CloudBaselineReplayTest : InstrumentationTestCase() {
                     val done = CountDownLatch(1)
                     val start = SystemClock.elapsedRealtime()
                     var reply: JSONObject? = null
-                    val accepted = engine.submit(bitmap, index + 1L, start, id, sample.getString("legacy_label"), box, 3f) {
+                    val accepted = engine.submit(bitmap, index + 1L, start, id, sample.getString("legacy_label"), box, 3f,
+                        enableGuidance = false) {
                         reply = it
                         done.countDown()
                     }

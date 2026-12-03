@@ -51,7 +51,7 @@ class CompositionAdviceController(
     }
 
     fun reduce(state: GuidanceState?, advice: CompositionAdvice?, nowMs: Long,
-               zoomBlocked: Boolean = false): GuidanceState? {
+               zoomBlocked: Boolean = false, keepSubjectPlacement: Boolean = false): GuidanceState? {
         state ?: run { reset(); return null }
         fun keep(frame: NormalizedBox? = null): GuidanceState = state.copy(phase = GuidancePhase.READY,
             horizontal = null, vertical = null, recommendedZoom = state.currentZoom,
@@ -101,6 +101,7 @@ class CompositionAdviceController(
                 clearAction()
                 return keep(frame)
             }
+            if (keepSubjectPlacement) { clearAction(); return keep(frame) }
             val horizontal = when {
                 dx > .015f -> MoveDirection.RIGHT
                 dx < -.015f -> MoveDirection.LEFT

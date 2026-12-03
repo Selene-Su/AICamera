@@ -8,6 +8,7 @@ export interface PhotoRequest {
   timestampMs: number
   image: {width: number; height: number; orientation: 'upright'; colorSpace: 'sRGB'; zoomRatio: 1} & ZoomCapabilities
   subject: {trackId: string; label: string; bbox: NormalizedRect}
+  enableGuidance?: boolean
 }
 
 export interface RecommendedLook {
@@ -31,7 +32,18 @@ export interface RecommendedComposition {
   looks: RecommendedLook[]
 }
 
+export interface SpatialGuidance {
+  targetBox: [number, number, number, number]
+  targetZoomRatio: number
+  compositionScore: number
+  scoreGain: number
+  direction: 'MOVE_LEFT' | 'MOVE_RIGHT' | 'MOVE_UP' | 'MOVE_DOWN'
+  composition?: RecommendedComposition
+}
+
 export interface PhotoRecommendations {
+  framingStatus?: 'model' | 'geometry-fallback'
+  guidance?: SpatialGuidance | null
   schemaVersion: '3.0'
   sourceFrameId: string
   status: 'ok'

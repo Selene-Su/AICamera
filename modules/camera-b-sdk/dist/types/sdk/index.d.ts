@@ -2,7 +2,7 @@ import type { BPhotoResponse, PhotoRequest } from '../shared/types/api.types.js'
 import { type PhotoPixels } from './photoPixels.js';
 export type { PhotoPixels, RgbaPixels } from './photoPixels.js';
 export { renderLook, type RenderLookOptions } from './renderLook.js';
-export type { BPhotoResponse, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest, RecommendedComposition, RecommendedLook } from '../shared/types/api.types.js';
+export type { BPhotoResponse, PhotoAnalysisFailure, PhotoRecommendations, PhotoRequest, RecommendedComposition, RecommendedLook, SpatialGuidance } from '../shared/types/api.types.js';
 export type { ZoomCapabilities } from '../shared/types/composition.types.js';
 export type { FilterConfig } from '../shared/types/filter.types.js';
 export type { NormalizedRect } from '../shared/types/image.types.js';
