@@ -100,8 +100,10 @@ serial=emulator-5554  # 用实际序列号
 
 启动 Emulator 时加 `-camera-back videofile:<后摄视频的宿主绝对路径>`，使用独立只读实例，关闭不需要的前摄。Windows Emulator 需要 Windows 路径，可用 `wslpath -w` 转换。本机选用后台的 API 37 Medium Phone AVD。[已有文件后摄输入](../artifacts/dual-mode-qa/portrait-camera.mp4)
 
+将 `build` 设为 `./scripts/fixed-docker-build.sh` 输出的 `Validated artifacts` 路径，或填入仍保留同批 Debug 与 AndroidTest APK 的构建目录。
+
 ```bash
-build=artifacts/fixed-docker/20261201-203339-539686
+: "${build:?请填写同批 Debug 与 AndroidTest 的构建目录}"
 ./scripts/adb.sh -s "$serial" install -r -t "$build/app-debug.apk"
 ./scripts/adb.sh -s "$serial" install -r -t "$build/app-debug-androidTest.apk"
 ./scripts/adb.sh -s "$serial" shell pm grant com.example.ai_camera android.permission.CAMERA

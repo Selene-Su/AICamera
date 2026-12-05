@@ -1,0 +1,49 @@
+\chapter{接口契约与工程证据索引}
+\label{app:evidence}
+
+\section{接口契约与实现位置}
+以工程根目录为起点，端侧字段及输出示例见 \path{modules/camera-b-sdk/docs/API_CONTRACT.md}；\path{server/README.md} 列出云端请求、状态码与配置。请求时序见图~\ref{fig:cloud-composition-sequence}。\cite{aicamera-sdk,aicamera-cloud}
+
+
+  
+\noindent\textbf{规划输入。} 云端请求同时传 \path{session_id}、\path{request_id}、\path{revision}、\path{reference_frame_id}、\path{subject_id} 及 \path{geometry_version}，并附 JPEG、归一化主体框与锚点、参考倍率和设备倍率范围。候选方案可用时，以 \path{plan_id} 将选定裁框、绝对目标倍率与该参考绑定。
+  
+\noindent\textbf{试色与失效。} 顺序模式传新帧的 \path{frame_id}、\path{actual_zoom}、\path{source_frame_sha256}，并列出候选配方、渲染版本、试片及其摘要。服务端以候选编号回查实际配方。绑定失配或到期可返回 \texttt{PLAN\_STALE}；修订已被取代可返回 \texttt{REQUEST\_SUPERSEDED}。Android 仍以当前请求和主体判断是否应用响应。
+  
+\noindent\textbf{实现入口。} 以 \path{app/src/main/java/com/example/ai_camera/} 为前缀，端侧执行见 \path{camerab/CameraBGuidance.kt}，云端会话见 \path{cloud/CloudCameraSession.kt}，保存事务见 \path{camera/PhotoSaveTransaction.kt}。服务侧对应 \path{server/composition.py}、\path{server/filters.py} 与 \path{server/service.py}。
+
+
+\section{冻结包与构建指纹}
+0.8.1 手机包和同名 \path{.sha256} 文件位于 \path{artifacts/releases/0.8.1/}。代码~\ref{lst:apk-sha256}~登记的摘要与 15:20 批次的 \path{app-benchmark.apk.sha256} 相符。该批次的完整目录为 \path{artifacts/fixed-docker/20261203-152004-300623/}，其中 \path{apk-signature-benchmark.txt} 保存签名验证输出，\path{toolchain.txt}、\path{camera-b-runtime.sha256} 和构建日志用于核对工具链与 SDK 资源。构建目录中的 Debug 包另有摘要；19:45 与 19:52 仪器包的使用范围见第~\ref{ch:testing}~章。\cite{aicamera-source,aicamera-acceptance}
+
+\begin{lstlisting}[caption={AICamera-0.8.1-arm64.apk 的 SHA-256},label={lst:apk-sha256}]
+5c7150c45a4a95e3a613516ca823199ace05626384230d9a62b044d82f650ea2
+\end{lstlisting}
+
+\section{测试批次与原始记录}
+表~\ref{tab:artifact-paths}~中的路径均省略 \path{artifacts/} 前缀。评分规则见 \path{tools/tracking_eval/evaluate.py}，保存计时见 Android 仪器用例 \path{LookCatalogReplay.kt}。各需求与实现、产物的链接见 \path{submission/evidence/README.md}。\cite{aicamera-validation,aicamera-acceptance}
+
+\begin{table}[H]\centering\small
+\renewcommand{\arraystretch}{1.02}
+\caption{需求验证、性能测量与成片评审的原始证据}\label{tab:artifact-paths}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule 批次与用途 & 原始路径与复核方式 \\
+\midrule
+甲，T-01、T-05 & \path{dual-mode-qa/release-camera/video-retry/report.json} 给出新视频及返回后原片；同级 \path{cloud-early-retry/report.json} 给出等待中快门及回看。\\
+甲，T-02、真机 & \path{dual-mode-qa/release-replay/verified-results.json} 按模式汇总六段序列；\path{dual-mode-qa/release-phone/device/report.json} 和 \path{dual-mode-qa/release-phone/state-layout-filter.txt} 对应真机暗光及小米仪器回归。\\
+乙，T-03、T-04 & \path{framing-round2/phone-tests/verified.txt}；\path{framing-round2/emulator-terrace-auto/report.json} 与 \path{framing-round2/emulator-terrace-cloud/report.json} 分别记录端侧、云端。图~\ref{fig:android-views}~的四张 PNG 均在后者同目录内，取自同一段真实取景。\\
+丙，T-02、T-03、T-05 & \path{round3/motion/README.md} 索引各轨迹；\path{round3/motion/follow/run.json} 登记 APK 指纹，\path{follow/predictions/step/peyto_pan.json} 与 \path{checked/predictions/step/taj_occlusion.json} 相对于该运动回放目录； \path{session.txt} 为 12 项会话仪器回归。\\
+丁，主机与服务 & \path{fixed-docker/20261203-194524-6145/checks/test-results/testDebugUnitTest/} 的 46 份 XML 按测试类汇总；\path{round3/blind/tonal-audit/server-tests.txt} 为 Python 40 项回归。\\
+戊，导出计时 & \path{round3/user-daylight/catalog/} 下的 \path{glass}、\path{parking}、\path{path} 和 \path{rice} 四个子目录各含 \path{render.json}，核对 \path{capture_export_ms}、\path{copy_export_ms} 和 \path{copy_matches_capture}。\\
+戊，盲评与投票 & \path{round3/blind/final/} 内的 \path{results.json}、\path{file-checks.json}、\path{answer-key.json} 分别记录方案、逐文件摘要和匿名列次；\path{review/} 保存送评图，\path{human-votes-six.json} 和 \path{human-votes-final-two.json} 记录最终人工判断。\\
+整猫修复 & \path{round3/blind/B/plan/cat-full.json} 与 \path{round3/blind/C/draft/cat-full.json} 留存首次降级；\path{round3/blind/cat-rerun/} 下 B、C 各有 \path{plan/cat-full.json}、试片与 \path{final/cat-full/} 原生导出。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+图~\ref{fig:blind-water}、图~\ref{fig:blind-valley}~使用 Rotem Avi-Tal 的佩托湖照片（CC0 1.0）；图~\ref{fig:blind-dish}~使用 Leongsan Tung 的京都餐厅照片（Pexels License）。\path{artifacts/round3/inputs/assets.lock.json} 记录每张公开原图的来源页面、许可、尺寸和摘要。原生 JPEG 的尺寸和摘要见逐文件清单。
+
+\paragraph{核心决策专项证据。} 本轮根目录为 \path{artifacts/core-decisions/}。\path{index.html} 链接每个裁框、风格试片、淘汰原因、同池消融及匿名成片。\path{inputs/manifest.json} 记录固定选区与文件指纹，\path{inputs/CREDITS.md} 记录作者及许可。猫图来自 Alvesgaspar（CC BY-SA 3.0），纪念碑来自美国国家公园管理局（美国公有领域），苹果来自 freestocks.org（CC0），山湖来自 Gorgo（公有领域）。裁切和试色为本项目生成的衍生图。\path{final/desktop-parity.json} 保留两种宿主的逐图数值误差，\path{final/integration.txt} 与 \path{final/live-integration.txt} 为 Android 仪器回执。\path{blind/votes.csv} 为本轮独立评价的空表。
+
+\path{verified/decision-equivalence.json} 将第二次决策迭代与最终集成修复的 APK 指纹和固定图输出关联；\path{verified/integration.txt}、\path{verified/terrace/report.json} 及同目录原片、风格副本是交付 APK 的独立回执。\path{geometry-quality.csv} 按已标注的保护区域计算覆盖率，\path{fixed-colour-change.csv} 记录原生试片相对原色的逐通道平均绝对差。

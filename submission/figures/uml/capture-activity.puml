@@ -1,0 +1,42 @@
+@startuml
+skinparam dpi 120
+skinparam defaultFontName Noto Sans CJK SC
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam ArrowColor #43636A
+skinparam activity {
+  BackgroundColor #F0F5F5
+  BorderColor #527178
+  FontColor #17353D
+  DiamondBackgroundColor #FFFFFF
+  DiamondBorderColor #527178
+}
+
+start
+:相机取景;
+if (启用 AI 辅助？) then (是)
+  repeat
+    :选择分析模式和主体;
+    :启动跟踪与构图分析;
+    if (等构图时按快门？) then (是)
+      :采用当前取景;
+      break
+    elseif (有可执行的方案？) then (是)
+      :校准取景，按需确认倍率;
+      :等待试色（可直接拍摄）;
+      :建议就绪后可预览风格;
+    else (否)
+      :暂停建议，保留当前取景;
+    endif
+  backward:重试或重新点选;
+  repeat while (重试或重选？) is (是) not (按快门)
+else (普通快门)
+endif
+:拍摄并保存原片;
+if (原片已保存？) then (是)
+  :按需保存风格副本，可回看原片;
+else (否)
+  :提示保存失败，可用时重试;
+endif
+stop
+@enduml

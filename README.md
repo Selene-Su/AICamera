@@ -11,7 +11,7 @@ Android 原生 AI 相机。0.8.1 支持端侧连续倍率取景和云端构图�
 | 云端构图和选片接口 | [Python 服务](server/) |
 | 用固定场景演示前端交互 | [网页原型](prototypes/camera-web/) |
 
-构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。本地工作区用 `third_party/` 存放待评估的外部交接包，用 `artifacts/` 存放 APK 和真机记录。[目录与模块分工](docs/项目架构.md#目录)
+构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。日常构建只留最新成功批次，需要冻结时使用 `--archive`。`artifacts/` 保存当前 APK 和验收证据，原始交接包与历史复验材料归档在工作区外。[目录与模块分工](docs/项目架构.md#目录) · [产物保留](docs/开发环境.md#清理与保留)
 
 ## 使用相机
 
@@ -23,6 +23,8 @@ Android 原生 AI 相机。0.8.1 支持端侧连续倍率取景和云端构图�
 - **滤镜与成片**　对齐、变焦和曝光稳定后，手机用新帧生成试片，云端返回一到两项建议，可能包括原图。推荐配方直接进入取景器。手动点选原色、其他风格或调整强度可锁定自己的选择。快门保存相机原片和选定效果，成片页从原片另存其他风格。拍摄中可以换主体或暂停指引。[风格配方与真机回归](docs/统一风格第一轮验收.md)
 
 ## 开发与调试
+
+第一次克隆时，安装 Android SDK 并用 Android Studio 打开仓库根目录，或在本机已配置 SDK 和 JDK 的环境运行 `./gradlew :app:assembleDebug`。仓库包含 Gradle Wrapper 和随 APK 载入的 B SDK。仅修改 SDK 源码时需要先在 `modules/camera-b-sdk/` 运行 `npm ci && npm run build`。课程报告单独在 [submission/](submission/README.md) 编译。历史文档中的 `artifacts/` 链接指向本机验收记录。
 
 WSL 在项目根目录执行下列命令。构建使用已有的 `aicamera-build` 容器。回放脚本会将测试包装到指定的 Android 模拟器或已授权手机，再把逐帧结果取回主机评分。
 

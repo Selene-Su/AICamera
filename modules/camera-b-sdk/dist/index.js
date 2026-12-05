@@ -2,7 +2,7 @@ function ye(e, t = 0, a = 1) {
   return Math.min(a, Math.max(t, e));
 }
 const X = 1e-9, ra = 480;
-function Pt(e) {
+function kt(e) {
   return !!e && [e.x, e.y, e.width, e.height].every(Number.isFinite) && e.x >= 0 && e.y >= 0 && e.width > 0 && e.height > 0 && e.x + e.width <= 1 + X && e.y + e.height <= 1 + X;
 }
 function Mt(e, t) {
@@ -102,7 +102,7 @@ function $e(e, t) {
 }
 function ga(e, t = {}) {
   const { width: a, height: n } = e.image, { bbox: i, label: o } = e.subject;
-  if (!Pt(i) || !Ft(t) || !(e.image.zoomRatio > 0))
+  if (!kt(i) || !Ft(t) || !(e.image.zoomRatio > 0))
     throw new Error("构图需要有效的主体框、参考帧和设备倍率。");
   const s = xt(a, n), r = $e(e, t), c = [];
   for (const d of r) {
@@ -200,7 +200,7 @@ function Ca(e, t, a, n = !1) {
   if (!Number.isFinite(a) || t.length !== e.length || t.some((b) => !Number.isFinite(b)))
     throw Error("美学模型返回了无效分数。");
   const i = e.map((b, v) => {
-    const { candidate: f, gaic: w, intent: E, protect: S, prior: P } = b, L = t[v], C = L - a, p = 100 * me(0.8 * P + 0.2 * (0.5 + 0.5 * Math.tanh(C / 0.4))), I = Math.round(100 * N(f.crop)), R = S ? "保留环境 · " + f.label : I <= 52 ? "突出主体 · " + f.label : f.label;
+    const { candidate: f, gaic: w, intent: E, protect: S, prior: k } = b, L = t[v], C = L - a, p = 100 * me(0.8 * k + 0.2 * (0.5 + 0.5 * Math.tanh(C / 0.4))), I = Math.round(100 * N(f.crop)), R = S ? "保留环境 · " + f.label : I <= 52 ? "突出主体 · " + f.label : f.label;
     return {
       ...f,
       label: R,
@@ -221,7 +221,7 @@ function Ca(e, t, a, n = !1) {
     for (const [w, E] of f) {
       const S = E.reduce((p, I) => I.score > p.score ? I : p);
       if (S.modelScores.aesthetic >= a - 0.08) continue;
-      const P = w <= v * 0.36, L = b.filter((p) => N(p.crop) >= 1.5 * w && (P || p.modelScores.framing >= S.modelScores.framing - 0.1) && p.modelScores.gaic >= S.modelScores.gaic + 0.35 && p.modelScores.aesthetic >= S.modelScores.aesthetic + 0.12);
+      const k = w <= v * 0.36, L = b.filter((p) => N(p.crop) >= 1.5 * w && (k || p.modelScores.framing >= S.modelScores.framing - 0.1) && p.modelScores.gaic >= S.modelScores.gaic + 0.35 && p.modelScores.aesthetic >= S.modelScores.aesthetic + 0.12);
       if (!L.length) continue;
       const C = Math.max(0, Math.max(...L.map((p) => p.score)) - 2);
       if (S.score > C) {
@@ -746,7 +746,7 @@ Redistributions of source code must retain the above copyright notice, this list
 Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 Neither the name of the GPUImage framework nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-`, ka = `Attribution 4.0 International
+`, Pa = `Attribution 4.0 International
 
 =======================================================================
 
@@ -1142,7 +1142,7 @@ public licenses.
 
 Creative Commons may be contacted at creativecommons.org.
 
-`, Pa = `MIT License
+`, ka = `MIT License
 
 Copyright (c) 2017 João Almeida
 
@@ -1176,7 +1176,7 @@ function jt(e, t, a, n) {
   const s = i - o;
   return (o + n * s / (n + s)) / i;
 }
-const ke = (e) => e <= 0.04045 ? e / 12.92 : ((e + 0.055) / 1.055) ** 2.4, Ve = (e) => e <= 31308e-7 ? 12.92 * e : 1.055 * e ** (1 / 2.4) - 0.055;
+const Pe = (e) => e <= 0.04045 ? e / 12.92 : ((e + 0.055) / 1.055) ** 2.4, Ve = (e) => e <= 31308e-7 ? 12.92 * e : 1.055 * e ** (1 / 2.4) - 0.055;
 function A(e, t, a) {
   const n = Math.min(1, Math.max(0, (a - e) / (t - e)));
   return n * n * (3 - 2 * n);
@@ -1196,16 +1196,16 @@ function Aa(e, t, a) {
 }
 function Fa(e, t) {
   if (t.presetId === "standard") return e;
-  const a = ke(e[0]), n = ke(e[1]), i = ke(e[2]), o = a * G[0] + n * G[1] + i * G[2];
+  const a = Pe(e[0]), n = Pe(e[1]), i = Pe(e[2]), o = a * G[0] + n * G[1] + i * G[2];
   if (o < 1e-8 || o > 1 - 1e-8) return e;
-  const s = Ve(o), r = Na(s), c = Aa(o, r, t.base), d = A(0.065, 0.22, s) * (1 - A(0.82, 0.984, s)), l = o + (c - o) * d, { style: u } = t, h = xa(e) * u.skinProtection, m = Math.min(...e), y = Math.max(...e), g = y - m, b = A(0, 0.18, m) * (1 - A(0.78, 1, y)), v = 1 + (u.saturation - 1) * (1 - 0.72 * h) * (u.saturation > 1 ? b * (1 - 0.65 * g) : 1), f = l > o ? (1 - l) / (1 - o) : l / o, w = r.shadows * u.shadows[0] + r.midtones * u.midtones[0] + r.highlights * u.highlights[0], E = r.shadows * u.shadows[1] + r.midtones * u.midtones[1] + r.highlights * u.highlights[1], S = A(0.045, 0.24, s) * (1 - A(0.73, 0.99, s)), P = A(-0.065, 0.1, e[2] - e[0]) * A(-0.17, -0.01, e[2] - e[1]), L = A(0.02, 0.48, w) * P, C = S * (1 - 0.9 * h) * (1 - 0.63 * g) * (1 - 0.97 * L), p = w + 0.55 * E, I = 0.12 * w - 0.52 * E, R = -1.1 * w + 0.4 * E, T = (l + (a - o) * f) * 2 ** (p * C), x = (l + (n - o) * f) * 2 ** (I * C), j = (l + (i - o) * f) * 2 ** (R * C), O = l / (T * G[0] + x * G[1] + j * G[2]), K = (T * O - l) * v, q = (x * O - l) * v, H = (j * O - l) * v, $ = jt(l, Math.min(K, q, H), Math.max(K, q, H), 0.09), J = 0.76 * A(0.72, 0.98, y) * A(0.52, 0.94, g), B = (Z, se) => {
+  const s = Ve(o), r = Na(s), c = Aa(o, r, t.base), d = A(0.065, 0.22, s) * (1 - A(0.82, 0.984, s)), l = o + (c - o) * d, { style: u } = t, h = xa(e) * u.skinProtection, m = Math.min(...e), y = Math.max(...e), g = y - m, b = A(0, 0.18, m) * (1 - A(0.78, 1, y)), v = 1 + (u.saturation - 1) * (1 - 0.72 * h) * (u.saturation > 1 ? b * (1 - 0.65 * g) : 1), f = l > o ? (1 - l) / (1 - o) : l / o, w = r.shadows * u.shadows[0] + r.midtones * u.midtones[0] + r.highlights * u.highlights[0], E = r.shadows * u.shadows[1] + r.midtones * u.midtones[1] + r.highlights * u.highlights[1], S = A(0.045, 0.24, s) * (1 - A(0.73, 0.99, s)), k = A(-0.065, 0.1, e[2] - e[0]) * A(-0.17, -0.01, e[2] - e[1]), L = A(0.02, 0.48, w) * k, C = S * (1 - 0.9 * h) * (1 - 0.63 * g) * (1 - 0.97 * L), p = w + 0.55 * E, I = 0.12 * w - 0.52 * E, R = -1.1 * w + 0.4 * E, T = (l + (a - o) * f) * 2 ** (p * C), x = (l + (n - o) * f) * 2 ** (I * C), j = (l + (i - o) * f) * 2 ** (R * C), O = l / (T * G[0] + x * G[1] + j * G[2]), K = (T * O - l) * v, q = (x * O - l) * v, H = (j * O - l) * v, $ = jt(l, Math.min(K, q, H), Math.max(K, q, H), 0.09), J = 0.76 * A(0.72, 0.98, y) * A(0.52, 0.94, g), B = (Z, se) => {
     const ce = Ve(l + $ * se);
     return ce + J * (Z - ce);
   };
   return [B(e[0], K), B(e[1], q), B(e[2], H)];
 }
 function pt(e, t) {
-  const a = ke(e), n = 2 ** t;
+  const a = Pe(e), n = 2 ** t;
   return Ve(a * n / (1 + a * (n - 1))) - e;
 }
 function re(e) {
@@ -1445,7 +1445,7 @@ function Ot(e, t) {
   if (n.previewImage !== "current-frame" && n.previewImage !== "/filter-previews/" + n.id + ".webp") throw new Error("预览图路径必须与滤镜 ID 一致");
   return n;
 }
-const Xa = /* @__PURE__ */ Object.assign({ "../assets/gpuimage.json": Ia, "../assets/manifest.json": Ea }), Ka = /* @__PURE__ */ Object.assign({ "/public/licenses/Natron-upstream-README.md": Ra, "/public/licenses/Pat-David-CC-BY-SA-4.0.txt": La, "/public/licenses/gpuimage-bsd-3-clause.txt": Ta, "/public/licenses/slay-CC-BY-4.0.txt": ka, "/public/licenses/t3mujinpack-MIT.txt": Pa }), he = {};
+const Xa = /* @__PURE__ */ Object.assign({ "../assets/gpuimage.json": Ia, "../assets/manifest.json": Ea }), Ka = /* @__PURE__ */ Object.assign({ "/public/licenses/Natron-upstream-README.md": Ra, "/public/licenses/Pat-David-CC-BY-SA-4.0.txt": La, "/public/licenses/gpuimage-bsd-3-clause.txt": Ta, "/public/licenses/slay-CC-BY-4.0.txt": Pa, "/public/licenses/t3mujinpack-MIT.txt": ka }), he = {};
 for (const [e, t] of Object.entries(Ka)) {
   const a = "licenses/" + e.slice(e.lastIndexOf("/") + 1);
   if (Object.hasOwn(he, a) && t !== he[a]) throw new Error("许可文件名称冲突 " + a);
@@ -1547,15 +1547,15 @@ function Ht(e) {
   for (let f = 0; f < e.length; f += 4) {
     const w = e[f + 3] / 255;
     if (w === 0) continue;
-    const E = e[f], S = e[f + 1], P = e[f + 2], L = qe(E, S, P);
-    r += E * w, c += S * w, d += P * w, n += w, i += L * w, o += L * L * w;
-    const C = Je(E, S, P);
+    const E = e[f], S = e[f + 1], k = e[f + 2], L = qe(E, S, k);
+    r += E * w, c += S * w, d += k * w, n += w, i += L * w, o += L * L * w;
+    const C = Je(E, S, k);
     s += C * w;
-    const p = an(E, S, P, L, C);
-    p !== null && (h += w, p >= 65 && p < 170 ? l += w : p >= 170 && p < 260 && (u += w)), Ie(t.y, L, w), Ie(t.r, E / 255, w), Ie(t.g, S / 255, w), Ie(t.b, P / 255, w);
-    const I = E >> 5 << 6 | S >> 5 << 3 | P >> 5;
+    const p = an(E, S, k, L, C);
+    p !== null && (h += w, p >= 65 && p < 170 ? l += w : p >= 170 && p < 260 && (u += w)), Ie(t.y, L, w), Ie(t.r, E / 255, w), Ie(t.g, S / 255, w), Ie(t.b, k / 255, w);
+    const I = E >> 5 << 6 | S >> 5 << 3 | k >> 5;
     let R = a.get(I);
-    R || (R = { weight: 0, red: 0, green: 0, blue: 0 }, a.set(I, R)), R.weight += w, R.red += E * w, R.green += S * w, R.blue += P * w;
+    R || (R = { weight: 0, red: 0, green: 0, blue: 0 }, a.set(I, R)), R.weight += w, R.red += E * w, R.green += S * w, R.blue += k * w;
   }
   if (!n) throw new Error("这张图片完全透明，请选择有可见内容的图片。");
   const m = i / n, y = r / n, g = c / n, b = d / n, v = [...a.values()].sort((f, w) => w.weight - f.weight).slice(0, 5).map((f) => "#" + [f.red, f.green, f.blue].map((w) => Math.round(w / f.weight).toString(16).padStart(2, "0")).join(""));
@@ -1597,34 +1597,34 @@ function tt(e, t, a, n) {
   if (e.width * e.height * 4 !== i.length || t.length !== i.length)
     throw new Error("试渲染必须与原图缩略图逐像素对齐。");
   const o = new Float64Array(256), s = new Float64Array(256), r = /* @__PURE__ */ new Map();
-  let c = 0, d = 0, l = 0, u = 0, h = 0, m = 0, y = 0, g = 0, b = 0, v = 0, f = 0, w = 0, E = 0, S = 0, P = 0, L = 0, C = 0, p = 0, I = 0, R = 0, T = 0, x = 0;
+  let c = 0, d = 0, l = 0, u = 0, h = 0, m = 0, y = 0, g = 0, b = 0, v = 0, f = 0, w = 0, E = 0, S = 0, k = 0, L = 0, C = 0, p = 0, I = 0, R = 0, T = 0, x = 0;
   const j = a.x * e.width, O = a.y * e.height, K = (a.x + a.width) * e.width, q = (a.y + a.height) * e.height;
   for (let M = 0; M < i.length; M += 4) {
-    const k = i[M + 3] / 255;
-    if (!k) continue;
+    const P = i[M + 3] / 255;
+    if (!P) continue;
     const Y = i[M], D = i[M + 1], z = i[M + 2], ee = t[M], Q = t[M + 1], te = t[M + 2], Se = ee - Y, de = Q - D, ve = te - z, Be = Math.hypot(Se, de, ve) / nn, W = qe(Y, D, z), ae = qe(ee, Q, te), st = Je(Y, D, z), ct = Je(ee, Q, te), na = yt(Y, D, z), dt = yt(ee, Q, te);
-    if (c += k, d += k * Be, l += k * (Se - ve) / 255, u += k * (ct - st), h += k * (ae - W), W <= 0.045 && (I += k, R += k * (ae - W)), W <= 0.28 && Math.max(Y, D, z) - Math.min(Y, D, z) <= 32 + 40 * W) {
+    if (c += P, d += P * Be, l += P * (Se - ve) / 255, u += P * (ct - st), h += P * (ae - W), W <= 0.045 && (I += P, R += P * (ae - W)), W <= 0.28 && Math.max(Y, D, z) - Math.min(Y, D, z) <= 32 + 40 * W) {
       const De = Math.hypot(Y - D, z - D), ia = Math.hypot(ee - Q, te - Q), oa = Math.hypot(Se - de, ve - de);
-      x += k * Math.max(0, oa - Math.max(0, De - ia)) / (255 * Math.SQRT2), T += k;
+      x += P * Math.max(0, oa - Math.max(0, De - ia)) / (255 * Math.SQRT2), T += P;
     }
-    o[Math.round(W * 255)] += k, s[Math.round(ae * 255)] += k, ae >= 0.98 && (m += k, W < 0.98 && (v += k)), ae <= 0.02 && (y += k, W > 0.02 && (f += k)), dt && (g += k), dt & ~na && (w += k), ct >= 0.94 && (b += k, st < 0.94 && (E += k));
+    o[Math.round(W * 255)] += P, s[Math.round(ae * 255)] += P, ae >= 0.98 && (m += P, W < 0.98 && (v += P)), ae <= 0.02 && (y += P, W > 0.02 && (f += P)), dt && (g += P), dt & ~na && (w += P), ct >= 0.94 && (b += P, st < 0.94 && (E += P));
     const lt = Y >> 5 << 6 | D >> 5 << 3 | z >> 5;
     let _ = r.get(lt);
-    _ || (_ = { weight: 0, change: 0, r: 0, g: 0, b: 0, rr: 0, gg: 0, bb: 0 }, r.set(lt, _)), _.weight += k, _.change += k * Be, _.r += k * Y, _.g += k * D, _.b += k * z, _.rr += k * ee, _.gg += k * Q, _.bb += k * te;
+    _ || (_ = { weight: 0, change: 0, r: 0, g: 0, b: 0, rr: 0, gg: 0, bb: 0 }, r.set(lt, _)), _.weight += P, _.change += P * Be, _.r += P * Y, _.g += P * D, _.b += P * z, _.rr += P * ee, _.gg += P * Q, _.bb += P * te;
     const ht = M / 4 % e.width + 0.5, ut = Math.floor(M / 4 / e.width) + 0.5;
-    if (ht >= j && ht < K && ut >= O && ut < q && (S += k, P += k * Be, n === "person" && on(Y, D, z, W))) {
-      p++, L += k;
+    if (ht >= j && ht < K && ut >= O && ut < q && (S += P, k += P * Be, n === "person" && on(Y, D, z, W))) {
+      p++, L += P;
       const De = Math.hypot(Se - de, ve - de) / (255 * Math.SQRT2);
-      C += k * (0.75 * De + 0.25 * Math.abs(ae - W));
+      C += P * (0.75 * De + 0.25 * Math.abs(ae - W));
     }
   }
   if (!c) throw new Error("不能评估完全透明的试片。");
-  const H = [...r.values()].sort((M, k) => k.weight - M.weight).slice(0, 5), $ = H.map((M) => ({
+  const H = [...r.values()].sort((M, P) => P.weight - M.weight).slice(0, 5), $ = H.map((M) => ({
     sourceColor: wt(M.r, M.g, M.b, M.weight),
     outputColor: wt(M.rr, M.gg, M.bb, M.weight),
     share: M.weight / c,
     shift: M.change / M.weight
-  })), J = H.reduce((M, k) => M + k.weight, 0), B = (M) => Re(M, c, 0.95) - Re(M, c, 0.05), Z = L >= 12 && L >= S * 0.025, se = Z ? C / L : null, ce = Math.max(0, c - S), ot = B(s) - B(o), rt = (M) => Re(M, c, 0.75) - Re(M, c, 0.25);
+  })), J = H.reduce((M, P) => M + P.weight, 0), B = (M) => Re(M, c, 0.95) - Re(M, c, 0.05), Z = L >= 12 && L >= S * 0.025, se = Z ? C / L : null, ce = Math.max(0, c - S), ot = B(s) - B(o), rt = (M) => Re(M, c, 0.75) - Re(M, c, 0.25);
   return {
     highlightClip: m / c,
     shadowClip: y / c,
@@ -1645,10 +1645,10 @@ function tt(e, t, a, n) {
     warmthDelta: l / c,
     saturationDelta: u / c,
     dominantColorShifts: $,
-    dominantShift: H.reduce((M, k) => M + k.change, 0) / J,
+    dominantShift: H.reduce((M, P) => M + P.change, 0) / J,
     regionShifts: {
-      subject: S > 0 ? P / S : null,
-      background: ce > 1e-9 ? Math.max(0, d - P) / ce : null
+      subject: S > 0 ? k / S : null,
+      background: ce > 1e-9 ? Math.max(0, d - k) / ce : null
     },
     skinStatus: n !== "person" ? "not-applicable" : Z ? "measured" : "insufficient",
     skinSamples: p,
@@ -1884,9 +1884,9 @@ function Ae(e, t, a) {
   }
   const h = new Float64Array(3);
   for (let m = 0; m < e.length; m += 4) {
-    const y = e[m], g = e[m + 1], b = e[m + 2], v = l[y] * 3 + l[g] * c + l[b] * d, f = u[y], w = u[g], E = u[b], S = 1 - f, P = 1 - w;
+    const y = e[m], g = e[m + 1], b = e[m + 2], v = l[y] * 3 + l[g] * c + l[b] * d, f = u[y], w = u[g], E = u[b], S = 1 - f, k = 1 - w;
     for (let L = 0; L < 3; L++) {
-      const C = v + L, p = (r[C] * S + r[C + 3] * f) * P + (r[C + c] * S + r[C + c + 3] * f) * w, I = (r[C + d] * S + r[C + d + 3] * f) * P + (r[C + d + c] * S + r[C + d + c + 3] * f) * w;
+      const C = v + L, p = (r[C] * S + r[C + 3] * f) * k + (r[C + c] * S + r[C + c + 3] * f) * w, I = (r[C + d] * S + r[C + d + 3] * f) * k + (r[C + d + c] * S + r[C + d + c + 3] * f) * w;
       h[L] = (p + (I - p) * E) / 255;
     }
     gn(h, n, i);
@@ -1984,25 +1984,19 @@ async function Cn(e) {
   const t = await crypto.subtle.digest("SHA-256", e);
   return Array.from(new Uint8Array(t), (a) => a.toString(16).padStart(2, "0")).join("");
 }
-const In = {};
-async function En(e, t, a) {
+async function In(e, t, a) {
   const { id: n, assetFormat: i, size: o, processedSha256: s } = Ot(e, a), r = new Uint8Array(t);
   if (await Cn(r) !== s) throw new Error("滤镜文件 SHA-256 与清单不符 " + n);
   const c = i === "rgb8" ? Wa(r, o) : i === "cube" ? wn(new TextDecoder("utf-8", { fatal: !0 }).decode(r), o) : await vn(new Blob([r], { type: "image/png" }), o);
   return { presetId: "standard", lookId: n, ...c };
 }
-async function Rn(e, t) {
-  const a = "../assets/" + e.assetPath, n = t ? new URL(e.assetPath.split("/").pop(), t).href : In[a];
-  if (!n) throw new Error("滤镜资产不存在 " + e.assetPath);
-  let i;
-  {
-    const o = await fetch(n);
-    if (!o.ok) throw new Error("滤镜文件读取失败 " + e.id + "（HTTP " + o.status + "）");
-    i = new Uint8Array(await o.arrayBuffer());
-  }
-  return En(e, i, he);
+async function En(e, t) {
+  if (!t) throw new Error("滤镜资产不存在 " + e.assetPath);
+  const a = new URL(e.assetPath.split("/").pop(), t), n = await fetch(a.href);
+  if (!n.ok) throw new Error("滤镜文件读取失败 " + e.id + "（HTTP " + n.status + "）");
+  return In(e, new Uint8Array(await n.arrayBuffer()), he);
 }
-function Ln([e, t, a], n) {
+function Rn([e, t, a], n) {
   const i = e * G[0] + t * G[1] + a * G[2], o = 4 * i * (1 - i), s = n.shadows * (1 - i) ** 2 + n.highlights * i ** 2, r = (i - 0.5) * n.contrast + 0.5 + s, c = n.saturation * n.contrast;
   return [
     r + (e - i) * c + o * (0.102 * n.temperature + 0.046 * n.tint),
@@ -2010,12 +2004,12 @@ function Ln([e, t, a], n) {
     r + (a - i) * c + o * (-0.118 * n.temperature + 0.052 * n.tint)
   ];
 }
-function Tn(e) {
+function Ln(e) {
   return "style" in e && "exposureEV" in e.base;
 }
-function kn(e, t = 17) {
+function Tn(e, t = 17) {
   if (!Number.isInteger(t) || t < 2 || t > 65) throw new RangeError("LUT 边长需要在 2 至 65 之间");
-  const a = Tn(e) ? (o) => Fa(o, e) : (o) => Ln(o, e.base), n = new Uint8Array(t ** 3 * 3), i = t - 1;
+  const a = Ln(e) ? (o) => Fa(o, e) : (o) => Rn(o, e.base), n = new Uint8Array(t ** 3 * 3), i = t - 1;
   for (let o = 0; o < t; o++)
     for (let s = 0; s < t; s++)
       for (let r = 0; r < t; r++) {
@@ -2032,7 +2026,7 @@ function be(e, t) {
   const i = pe.find((s) => s.presetId === e);
   if (!i)
     throw Ke(e) ? new Error("请先调用 prepareFilterLook 加载滤镜 " + e) : new RangeError("未知滤镜 " + e);
-  const o = kn(i);
+  const o = Tn(i);
   return Fe.set(e, o), o;
 }
 async function Xt(e, t) {
@@ -2042,7 +2036,7 @@ async function Xt(e, t) {
 ` + e : e;
   if (Fe.has(n)) return be(e, t);
   let i = ze.get(n);
-  return i || (i = Rn(a, t).then((o) => (Fe.set(n, o), o)).finally(() => ze.delete(n)), ze.set(n, i)), i;
+  return i || (i = En(a, t).then((o) => (Fe.set(n, o), o)).finally(() => ze.delete(n)), ze.set(n, i)), i;
 }
 const Kt = { x: 0, y: 0, width: 1, height: 1 };
 function we(e, t, a, n) {
@@ -2135,20 +2129,20 @@ function Jt(e, t) {
   }
   return n && n >= i * 0.04 ? a / n : 0;
 }
-async function Mn(e, t, a, n, i, o, s, r, c = "balanced", d, l) {
+async function kn(e, t, a, n, i, o, s, r, c = "balanced", d, l) {
   const u = ie(a), h = /* @__PURE__ */ new Set(["standard", ...u.slice(0, 4).map(F), ...Oe(u, 5)]);
   for (const S of ["warm", "cool", "vivid"]) h.add(F(ie(u, S)[0]));
   const m = u.filter((S) => h.has(F(S))), y = we(e, t, 224, 224), g = at(s, o, a[0].diagnostics?.scene), b = m.flatMap((S) => {
-    const P = F(S), L = be(P, l);
-    return (P === "standard" ? [1] : [0.55, 1]).map((C) => {
+    const k = F(S), L = be(k, l);
+    return (k === "standard" ? [1] : [0.55, 1]).map((C) => {
       const p = { ...S.defaultFilterConfig, intensity: Math.round(1e3 * S.defaultFilterConfig.intensity * C) / 1e3 }, I = y.data.slice(), R = n.data.slice();
       Ae(I, L, p), Ae(R, L, p);
       const T = Jt(n.data, R);
-      return { candidate: { ...nt(Ne(P), s, g, tt(n, R, i, o)), defaultFilterConfig: p }, cast: T, pixels: { width: 224, height: 224, data: I } };
+      return { candidate: { ...nt(Ne(k), s, g, tt(n, R, i, o)), defaultFilterConfig: p }, cast: T, pixels: { width: 224, height: 224, data: I } };
     });
-  }), [v, ...f] = await r.aesthetic([y, ...b.map((S) => S.pixels)], d), w = b.map(({ candidate: S, cast: P }, L) => {
+  }), [v, ...f] = await r.aesthetic([y, ...b.map((S) => S.pixels)], d), w = b.map(({ candidate: S, cast: k }, L) => {
     const C = Ne(F(S)), p = /sepia|infrared|红外|棕褐/i.test([C.name, C.englishName, ...C.tags].join(" "));
-    return Qt(S, P, f[L], v, s, p);
+    return Qt(S, k, f[L], v, s, p);
   }), E = /* @__PURE__ */ new Map();
   for (const S of ie(w, c))
     E.has(F(S)) || E.set(F(S), S);
@@ -2165,7 +2159,7 @@ function Qt(e, t, a, n, i, o) {
   return { ...e, diagnostics: { ...s, aesthetic: { baseline: n, score: a, neutralCast: t, natural: c }, baseScore: l, baseReason: u } };
 }
 const Et = /* @__PURE__ */ new WeakMap();
-async function Nn(e, t, a, n = {}) {
+async function Mn(e, t, a, n = {}) {
   if (!Number.isSafeInteger(e.width) || !Number.isSafeInteger(e.height) || e.width < 1 || e.height < 1 || e.width * e.height * 4 !== e.data.length) throw new Error("推荐试片需要有效的 RGBA 尺寸。");
   n.signal?.throwIfAborted();
   const i = Ht(e.data), o = at(i, a, n.scene), s = Qa(), r = [], c = [];
@@ -2203,7 +2197,7 @@ async function Nn(e, t, a, n = {}) {
     skippedLooks: c
   };
 }
-async function xn(e, t, a, n, i) {
+async function Nn(e, t, a, n, i) {
   const { signal: o } = i, s = i.enableGuidance ? ba(e, i.zoomCapabilities, i.trace) : [], r = e.image.zoomRatio, c = e.subject.bbox, d = i.enableGuidance ? a.filter(({ zoomRatio: C, crop: p }) => C === r || Math.min(c.x - p.x, c.y - p.y, p.x + p.width - c.x - c.width, p.y + p.height - c.y - c.height) >= 0.04 * p.width - 1e-9) : a, l = [...d, ...s.map((C, p) => ({
     ...d[0],
     crop: C,
@@ -2253,11 +2247,11 @@ async function xn(e, t, a, n, i) {
       result: C.get(p.candidate.id) ?? null
     })) });
   }
-  const P = new Set(d.map((C) => C.id)), L = S.filter((C) => P.has(C.id));
-  return { ranked: L, guidance: ya(L, S.filter((C) => !P.has(C.id))) };
+  const k = new Set(d.map((C) => C.id)), L = S.filter((C) => k.has(C.id));
+  return { ranked: L, guidance: ya(L, S.filter((C) => !k.has(C.id))) };
 }
 const Rt = /* @__PURE__ */ new WeakMap();
-function An(e, t, a) {
+function xn(e, t, a) {
   const n = [a.x, a.y, a.width, a.height].join("/");
   let i = Rt.get(e);
   if (i?.key !== n) {
@@ -2272,12 +2266,12 @@ function An(e, t, a) {
   };
   return { sample: i.sample, relative: r };
 }
-async function Fn(e, t, a, n, i, o = {}) {
-  const { sample: s, relative: r } = An(e, t, n), c = await Nn(s, r, a, o);
+async function An(e, t, a, n, i, o = {}) {
+  const { sample: s, relative: r } = xn(e, t, n), c = await Mn(s, r, a, o);
   let d = c.filterCandidates, l;
   if (i)
     try {
-      d = await Mn(
+      d = await kn(
         e.preview,
         n,
         d,
@@ -2302,7 +2296,7 @@ async function Fn(e, t, a, n, i, o = {}) {
     aestheticError: l
   };
 }
-async function Un(e, t, a, n, i = {}) {
+async function Fn(e, t, a, n, i = {}) {
   async function o(d) {
     i.signal?.throwIfAborted();
   }
@@ -2320,14 +2314,14 @@ async function Un(e, t, a, n, i = {}) {
   });
   return { request: s, stage: o, models: c, modelStatus: r };
 }
-async function jn(e, t, a, n, i = {}) {
-  const o = await Un(e, t, a, n, i), { request: s, stage: r } = o;
+async function Un(e, t, a, n, i = {}) {
+  const o = await Fn(e, t, a, n, i), { request: s, stage: r } = o;
   let { models: c, modelStatus: d } = o;
   await r("正在比较主体位置、环境留白和取景范围");
   let l = ga(s, i.zoomCapabilities), u = null;
   if (c)
     try {
-      const f = await xn(s, e.preview, l, c, i);
+      const f = await Nn(s, e.preview, l, c, i);
       l = f.ranked, u = f.guidance;
     } catch (f) {
       i.signal?.throwIfAborted(), d = "几何与试色规则 · " + (f instanceof Error ? f.message : "构图模型不可用"), c = void 0;
@@ -2337,7 +2331,7 @@ async function jn(e, t, a, n, i = {}) {
   async function y(f) {
     if (i.framingOnly) return vt(f, []);
     await r("正在为 " + f.zoomRatio + "× 取景比较滤镜");
-    const w = await Fn(e, t, a, f.crop, c, { ...i, onProgress: (E, S) => {
+    const w = await An(e, t, a, f.crop, c, { ...i, onProgress: (E, S) => {
       i.onProgress?.(E, S);
     } });
     return w.aestheticError && (d = "试片美学不可用 · " + w.aestheticError, c = void 0), vt(f, w.filterCandidates, i.preference);
@@ -2345,10 +2339,10 @@ async function jn(e, t, a, n, i = {}) {
   const g = [];
   for (const f of m) g.push(await y(f));
   if (u) {
-    const [f, w, E, S] = u.targetBox, P = { x: f, y: w, width: E, height: S };
+    const [f, w, E, S] = u.targetBox, k = { x: f, y: w, width: E, height: S };
     u.composition = await y({
       id: e.frameId + "/offset",
-      crop: P,
+      crop: k,
       zoomRatio: u.targetZoomRatio,
       compositionScore: u.compositionScore,
       reason: "移动取景以采用所选构图"
@@ -2368,26 +2362,26 @@ async function jn(e, t, a, n, i = {}) {
     response: { compositionCandidates: l, modelStatus: d }
   };
 }
-const ue = (e) => typeof e == "object" && e !== null, Pe = (e) => typeof e == "string" && e.trim().length > 0;
-function Gn(e) {
+const ue = (e) => typeof e == "object" && e !== null, ke = (e) => typeof e == "string" && e.trim().length > 0;
+function jn(e) {
   if (!ue(e)) return !1;
   const { x: t, y: a, width: n, height: i } = e;
-  return typeof t == "number" && typeof a == "number" && typeof n == "number" && typeof i == "number" && Pt({ x: t, y: a, width: n, height: i });
+  return typeof t == "number" && typeof a == "number" && typeof n == "number" && typeof i == "number" && kt({ x: t, y: a, width: n, height: i });
 }
 function $t(e, t) {
   if (!ue(t) || !ue(t.image) || !ue(t.subject) || !e) return !1;
   const { image: a, subject: n } = t;
-  return (t.enableGuidance === void 0 || typeof t.enableGuidance == "boolean") && t.schemaVersion === "3.0" && Pe(t.frameId) && t.frameId === e.frameId && typeof t.timestampMs == "number" && Number.isFinite(t.timestampMs) && t.timestampMs >= 0 && Number.isSafeInteger(e.width) && e.width > 0 && Number.isSafeInteger(e.height) && e.height > 0 && a.width === e.width && a.height === e.height && a.orientation === "upright" && a.colorSpace === "sRGB" && typeof a.zoomRatio == "number" && Number.isFinite(a.zoomRatio) && a.zoomRatio > 0 && Ft(a) && (a.maxZoomRatio === void 0 || typeof a.maxZoomRatio == "number" && a.zoomRatio <= a.maxZoomRatio) && Pe(n.trackId) && Pe(n.label) && Gn(n.bbox);
+  return (t.enableGuidance === void 0 || typeof t.enableGuidance == "boolean") && t.schemaVersion === "3.0" && ke(t.frameId) && t.frameId === e.frameId && typeof t.timestampMs == "number" && Number.isFinite(t.timestampMs) && t.timestampMs >= 0 && Number.isSafeInteger(e.width) && e.width > 0 && Number.isSafeInteger(e.height) && e.height > 0 && a.width === e.width && a.height === e.height && a.orientation === "upright" && a.colorSpace === "sRGB" && typeof a.zoomRatio == "number" && Number.isFinite(a.zoomRatio) && a.zoomRatio > 0 && Ft(a) && (a.maxZoomRatio === void 0 || typeof a.maxZoomRatio == "number" && a.zoomRatio <= a.maxZoomRatio) && ke(n.trackId) && ke(n.label) && jn(n.bbox);
 }
 function Ue(e, t, a) {
-  return { schemaVersion: "3.0", sourceFrameId: ue(e) && Pe(e.frameId) ? e.frameId : null, status: t, compositions: [], recommendedCompositionId: null, reason: a };
+  return { schemaVersion: "3.0", sourceFrameId: ue(e) && ke(e.frameId) ? e.frameId : null, status: t, compositions: [], recommendedCompositionId: null, reason: a };
 }
-async function On(e, t, a = {}) {
+async function Gn(e, t, a = {}) {
   if (!$t(e, t) || !e.preview || e.preview.width < 1 || e.preview.height < 1)
     return Ue(t, "invalid_input", "3.0 分析需要同帧编号、时间戳、有效的尺寸、主体框和设备倍率，以及转正的 sRGB 参考画面。");
   try {
     const { subject: n } = t, i = n.label, o = i === "person" || i === "animal" || i === "object" ? i : "other";
-    return (await jn(e, n.bbox, o, void 0, {
+    return (await Un(e, n.bbox, o, void 0, {
       ...a,
       enableGuidance: t.enableGuidance,
       referenceZoom: t.image.zoomRatio,
@@ -2439,7 +2433,7 @@ function it(e, t = 1600) {
   }
   return o.surface;
 }
-async function Kn(e, t, a, n, i, o, s, r, c) {
+async function Xn(e, t, a, n, i, o, s, r, c) {
   const d = t * a * 4;
   if (!Number.isSafeInteger(t) || !Number.isSafeInteger(a) || t < 1 || a < 1 || !e.length || e[0].qualityPolicy !== "identity" || n.byteLength !== d * e.length)
     throw Error("端侧试片批次不完整。");
@@ -2487,7 +2481,7 @@ async function Kn(e, t, a, n, i, o, s, r, c) {
     } finally {
       I.width = I.height = 0;
     }
-  }), E = await m.aesthetic(w, s), S = g.map(({ candidate: p, cast: I }, R) => Qt(p, I, E[R], E[0], u, !1)), P = zt(S);
+  }), E = await m.aesthetic(w, s), S = g.map(({ candidate: p, cast: I }, R) => Qt(p, I, E[R], E[0], u, !1)), k = zt(S);
   c?.("styles", { nimaMs: performance.now() - f, rows: y.map((p) => {
     const I = g.indexOf(p), R = p.candidate.diagnostics;
     return {
@@ -2505,27 +2499,27 @@ async function Kn(e, t, a, n, i, o, s, r, c) {
       stage: I >= 0 ? "measured" : p.reason
     };
   }) });
-  const L = P.looks.map(({ role: p, lookId: I, config: R, lookScore: T }) => {
+  const L = k.looks.map(({ role: p, lookId: I, config: R, lookScore: T }) => {
     const x = p === "original" ? 0 : e.findIndex((O) => O.recipe.look_id === I && O.recipe.strength === R.intensity), j = e[x].recipe;
     return { role: p, lookId: j.look_id, recipe: j, lookScore: T };
-  }), C = P.recommendedLookId === "standard" ? L[0].lookId : P.recommendedLookId;
+  }), C = k.recommendedLookId === "standard" ? L[0].lookId : k.recommendedLookId;
   return { looks: L, recommendedLookId: C };
 }
 function aa(e) {
   return "naturalWidth" in e ? { width: e.naturalWidth, height: e.naturalHeight } : { width: e.width, height: e.height };
 }
-function Bn(e, t, a) {
+function On(e, t, a) {
   if (!(e > 0 && t > 0 && [a.x, a.y, a.width, a.height].every(Number.isFinite) && a.width > 0 && a.height > 0 && a.x >= -1e-6 && a.y >= -1e-6 && a.x + a.width <= 1 + 1e-6 && a.y + a.height <= 1 + 1e-6))
     throw new RangeError("裁剪框超出原图或尺寸无效");
   const n = Math.max(0, Math.min(e - 1, Math.round(a.x * e))), i = Math.max(0, Math.min(t - 1, Math.round(a.y * t))), o = Math.min(e, Math.max(n + 1, Math.round((a.x + a.width) * e))), s = Math.min(t, Math.max(i + 1, Math.round((a.y + a.height) * t)));
   return { x: n, y: i, width: o - n, height: s - i };
 }
-function Dn(e, t, a = 1 / 0) {
+function Bn(e, t, a = 1 / 0) {
   if (!(t >= 1 && a >= 1)) throw new RangeError("输出尺寸限制无效");
   const n = Math.min(1, t / Math.max(e.width, e.height), Math.sqrt(a / (e.width * e.height)));
   return { width: Math.max(1, Math.floor(e.width * n)), height: Math.max(1, Math.floor(e.height * n)) };
 }
-const _n = `#version 300 es\r
+const Dn = `#version 300 es\r
 precision highp float;\r
 out vec2 vUV;\r
 void main() {\r
@@ -2534,7 +2528,7 @@ void main() {\r
   vUV = vec2(pos.x, 1.0 - pos.y);\r
   gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);\r
 }\r
-`, Hn = `#version 300 es\r
+`, _n = `#version 300 es\r
 precision highp float;\r
 precision highp sampler3D;\r
 uniform sampler2D uImage;\r
@@ -2586,12 +2580,12 @@ void main() {\r
   outColor = vec4(mix(original.rgb, guarded, uPalette.z), original.a);\r
 }\r
 `;
-function Yn(e) {
+function Hn(e) {
   const t = e.createProgram();
   if (!t) throw new Error("GPU 无法分配着色程序");
   const a = [];
   try {
-    for (const [n, i] of [[e.VERTEX_SHADER, _n], [e.FRAGMENT_SHADER, Hn]]) {
+    for (const [n, i] of [[e.VERTEX_SHADER, Dn], [e.FRAGMENT_SHADER, _n]]) {
       const o = e.createShader(n);
       if (!o) throw new Error("GPU 无法分配着色器");
       if (a.push(o), e.shaderSource(o, i), e.compileShader(o), !e.getShaderParameter(o, e.COMPILE_STATUS)) throw new Error(e.getShaderInfoLog(o) || "GPU 着色器编译失败");
@@ -2605,7 +2599,7 @@ function Yn(e) {
     for (const n of a) e.deleteShader(n);
   }
 }
-class zn {
+class Yn {
   canvas = document.createElement("canvas");
   gl;
   program;
@@ -2631,7 +2625,7 @@ class zn {
     if (!t) throw new Error("当前浏览器未提供 WebGL2");
     this.gl = t;
     try {
-      this.program = Yn(t);
+      this.program = Hn(t);
       const a = t.createTexture(), n = t.createTexture();
       if (!a || !n) throw new Error("GPU 无法分配纹理");
       this.imageTexture = a, this.lutTexture = n, this.maxTextureSize = t.getParameter(t.MAX_TEXTURE_SIZE), this.viewportLimits = t.getParameter(t.MAX_VIEWPORT_DIMS), t.disable(t.DITHER), t.useProgram(this.program), this.cropLoc = t.getUniformLocation(this.program, "uCrop"), this.sizeLoc = t.getUniformLocation(this.program, "uLutSize"), this.paletteLoc = t.getUniformLocation(this.program, "uPalette"), this.protectLoc = t.getUniformLocation(this.program, "uProtectOutput"), t.uniform1i(t.getUniformLocation(this.program, "uImage"), 0), t.uniform1i(t.getUniformLocation(this.program, "uLut"), 1), t.uniform3f(t.getUniformLocation(this.program, "uLuma"), ...G), t.uniform2f(t.getUniformLocation(this.program, "uLimits"), xe.vividRestraint, xe.gamutKnee), t.uniform2f(t.getUniformLocation(this.program, "uRails"), Me.floor, Me.shoulder), t.pixelStorei(t.UNPACK_ALIGNMENT, 1), t.pixelStorei(t.UNPACK_FLIP_Y_WEBGL, !1), t.pixelStorei(t.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !1);
@@ -2680,7 +2674,7 @@ class Tt {
     if (!a) throw new Error("浏览器无法创建图像画布");
     if (this.ctx = a, !t.forceCanvas)
       try {
-        this.gpu = new zn();
+        this.gpu = new Yn();
       } catch (n) {
         this.fallbackReason = n instanceof Error ? n.message : String(n);
       }
@@ -2689,7 +2683,7 @@ class Tt {
     if (this.disposed) throw new Error("渲染器已释放");
     const r = s ?? be(et(n));
     this.raf !== null && (cancelAnimationFrame(this.raf), this.raf = null);
-    const c = aa(t), d = Bn(c.width, c.height, a), { width: l, height: u } = Dn(d, i, o);
+    const c = aa(t), d = On(c.width, c.height, a), { width: l, height: u } = Bn(d, i, o);
     if (this.canvas.width !== l && (this.canvas.width = l), this.canvas.height !== u && (this.canvas.height = u), this.gpu)
       try {
         const h = this.gpu.draw(t, d, l, u, n, r);
@@ -2708,26 +2702,26 @@ class Tt {
     this.raf !== null && cancelAnimationFrame(this.raf), this.raf = null, this.gpu?.dispose(), this.gpu = null, this.canvas.width = this.canvas.height = 1, this.disposed = !0;
   }
 }
-const Wn = { x: 0, y: 0, width: 1, height: 1 }, Le = /* @__PURE__ */ new WeakMap();
+const zn = { x: 0, y: 0, width: 1, height: 1 }, Le = /* @__PURE__ */ new WeakMap();
 let Te;
-function kt(e) {
+function Pt(e) {
   const t = e.getContext("2d", { colorSpace: "srgb" });
   if (!t || t.isContextLost?.()) throw Error("无法读取调色画面。");
   return t.getImageData(0, 0, e.width, e.height);
 }
-function Vn(e, t, a) {
+function Wn(e, t, a) {
   if (!a && !oe(e)) return ta(e);
   const n = oe(e) && a ? e : it(e, 1 / 0);
   let i;
   try {
-    return a ? (i = Math.max(e.width, e.height) <= 1600 ? Te ??= new Tt() : new Tt(), kt(i.render(n, Wn, t, 1 / 0, 1 / 0, a))) : kt(n);
+    return a ? (i = Math.max(e.width, e.height) <= 1600 ? Te ??= new Tt() : new Tt(), Pt(i.render(n, zn, t, 1 / 0, 1 / 0, a))) : Pt(n);
   } catch (o) {
     throw i === Te && (Te = void 0), o;
   } finally {
     i && i !== Te && i.dispose(), n !== e && (n.width = n.height = 0);
   }
 }
-function Xn(e, t) {
+function Vn(e, t) {
   const a = e.getContext("2d", { colorSpace: "srgb" });
   if (!a || a.isContextLost?.()) throw Error("目标画布需要可用的 2D 上下文。");
   const n = e.width, i = e.height, o = n !== t.width || i !== t.height, s = o && n && i ? a.getImageData(0, 0, n, i) : null;
@@ -2737,7 +2731,7 @@ function Xn(e, t) {
     throw o && (e.width = n, e.height = i, s && a.putImageData(s, 0, 0)), r;
   }
 }
-async function qn(e, t, a, n = {}) {
+async function Kn(e, t, a, n = {}) {
   if (!a || !oe(a)) throw TypeError("请提供独立的目标画布。");
   Le.get(a)?.abort();
   const i = new AbortController();
@@ -2756,13 +2750,13 @@ async function qn(e, t, a, n = {}) {
       i.signal.addEventListener("abort", () => y(i.signal.reason), { once: !0 });
     }), u = await Promise.race([l, r.intensity === 0 ? void 0 : Xt(c, d)]);
     i.signal.throwIfAborted();
-    const h = Vn(e, r, u);
-    i.signal.throwIfAborted(), Xn(a, h);
+    const h = Wn(e, r, u);
+    i.signal.throwIfAborted(), Vn(a, h);
   } finally {
     s?.removeEventListener("abort", o), Le.get(a) === i && Le.delete(a);
   }
 }
-async function Jn(e, t, a = {}) {
+async function qn(e, t, a = {}) {
   const n = { frameId: t?.frameId, width: e?.width, height: e?.height };
   if (!$t(n, t) || n.width * n.height > 1e8 || !oe(e) && !ea(e))
     return Ue(t, "invalid_input", "请提供与 3.0 元数据尺寸一致的转正参考画面、有效主体框与 sRGB RGBA 像素。");
@@ -2775,7 +2769,7 @@ async function Jn(e, t, a = {}) {
   try {
     a.signal?.throwIfAborted();
     const s = je(a.modelBaseUrl, "../assets/photo-models/"), r = je(a.lutBaseUrl, "../assets/luts/");
-    return o = it(e), await On({ ...n, preview: o, orientation: "upright" }, i, { modelBaseUrl: s, lutBaseUrl: r, signal: a.signal, framingOnly: a.framingOnly, trace: a.trace });
+    return o = it(e), await Gn({ ...n, preview: o, orientation: "upright" }, i, { modelBaseUrl: s, lutBaseUrl: r, signal: a.signal, framingOnly: a.framingOnly, trace: a.trace });
   } catch (s) {
     return Ue(i, "analysis_failed", s instanceof Error ? s.message : "图像分析失败。");
   } finally {
@@ -2783,7 +2777,7 @@ async function Jn(e, t, a = {}) {
   }
 }
 export {
-  Jn as analyzePhoto,
-  Kn as rankRenderedLooks,
-  qn as renderLook
+  qn as analyzePhoto,
+  Xn as rankRenderedLooks,
+  Kn as renderLook
 };

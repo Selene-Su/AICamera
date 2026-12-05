@@ -1,5 +1,7 @@
 # 固定照片对比
 
+三轮固定样片的准备命令见 [素材与校验](fixtures/round3/README.md)。
+
 [samples/manifest.json](samples/manifest.json) 固定了 20 张不同实拍照片的来源、作者、许可、图像 SHA-256、主体框、锚点和画幅。前六张取自项目的跟踪评测照片，其余来自 Wikimedia Commons。这里保存的是裁成 3:4 或 4:3、转正并缩小的派生 JPEG。单张照片沿用清单指定的原许可。梳理对比图和结果时保留同名照片的署名和来源。
 
 三种方法共用同一份 JPEG 和主体标注。为了让原有 B 能参与，初始倍率固定为 1×，最大 3×。旧方法在 Android WebView 内运行打包的 GAIC/NIMA，再走 Android 的 CameraBZoomPolicy。单次 VLM 用一个独立请求直接输出框，保留原始长宽，即使设备无法按该画幅执行。两次调用通过手机使用的 HTTP 接口完成。每张四联图的顺序为原图、旧 B、直接出框、候选比较。
@@ -28,11 +30,11 @@ python -m tools.cloud_eval.select_filters --replay-rendered --result-dir artifac
 
 ## 复现三张原片的端侧成片
 
-使用同一构建目录内的 Debug 应用和仪器 APK。以下示例运行 NASA 全身人像、攀岩和莫雷恩湖。先选择一个可用的 Android 模拟器或调试设备。工具会核对已安装两包的 SHA-256，暂存并在结束后恢复设备上原有的固定照片评测目录。
+使用同一构建目录内的 Debug 应用和仪器 APK。将 `build` 设为 `./scripts/fixed-docker-build.sh` 输出的 `Validated artifacts` 路径，或填入仍保留同批两包的构建目录。以下示例运行 NASA 全身人像、攀岩和莫雷恩湖。先选择一个可用的 Android 模拟器或调试设备。工具会核对已安装两包的 SHA-256，暂存并在结束后恢复设备上原有的固定照片评测目录。
 
 ```bash
 serial=emulator-5554
-build=artifacts/fixed-docker/20261201-203339-539686
+: "${build:?请填写同批 Debug 与 AndroidTest 的构建目录}"
 ./scripts/adb.sh -s "$serial" install -r -t "$build/app-debug.apk"
 ./scripts/adb.sh -s "$serial" install -r -t "$build/app-debug-androidTest.apk"
 tools/cloud_eval/replay-device-looks.sh "$serial" "$build" /tmp/three-device-looks \

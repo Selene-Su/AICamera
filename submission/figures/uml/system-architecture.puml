@@ -1,0 +1,36 @@
+@startuml
+skinparam dpi 120
+skinparam defaultFontName Noto Sans CJK SC
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam componentStyle uml2
+skinparam ArrowColor #43636A
+skinparam ArrowFontColor #203F46
+skinparam component {
+  BackgroundColor #F0F5F5
+  BorderColor #527178
+  FontColor #17353D
+}
+skinparam rectangle {
+  BorderColor #9BAFB1
+  FontColor #17353D
+}
+
+rectangle "Android 应用" {
+  component "原生取景与相机控制\nCameraX · 对焦 · 变焦 · 快门" as camera
+  component "AI 拍摄会话\n主体跟踪 · 取景校准 · 滤镜试片" as session
+  component "端侧 B SDK\n构图候选评分 · 滤镜试片排序" as sdk
+  component "照片保存与回看" as save
+  camera -right-> save : 原片和快门配方
+  camera <-down-> session : 采集帧、镜头状态\n引导、倍率控制
+  session <-down-> sdk : 输入参考图、主体与倍率\n返回裁框及风格排序
+}
+
+rectangle "云端服务" {
+  component "Python API\n候选约束 · 实际裁切 · 方案校验" as api
+  component "Qwen3-VL-Plus\n视觉提案与候选比较" as vision
+  api <-down-> vision : 提交参考图或候选图\n返回提案或选中编号
+}
+
+session <-right-> api : 提交参考图或试片\n返回方案或试片编号
+@enduml

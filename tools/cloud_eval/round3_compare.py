@@ -20,7 +20,7 @@ from PIL import Image, ImageCms, ImageDraw, ImageOps
 from .compare import LEGACY_CAPABILITIES, RENDER_CAPABILITIES, issue, write
 
 ROOT = Path(__file__).resolve().parents[2]
-PUBLIC = ROOT / 'docs/AICamera_三轮实施包/AICamera_实施包'
+PUBLIC = ROOT / 'tools/cloud_eval/fixtures/round3'
 INTENTS = ROOT / 'tools/cloud_eval/samples/round3-intents.json'
 DEFAULTS = {'CLEAR': ('natural_clean', 'clean', .7), 'WARM_LIGHT': ('warm_soft', 'warm', .7),
             'SOFT_PORTRAIT': ('soft_portrait', 'portrait', .7), 'SOFT_FILM': ('soft_film', 'film', .8),

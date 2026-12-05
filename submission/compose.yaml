@@ -1,0 +1,18 @@
+name: aicamera-submission
+
+services:
+  latex:
+    build: .
+    user: "${AICAMERA_REPORT_UID:-1000}:${AICAMERA_REPORT_GID:-1000}"
+    working_dir: /report
+    network_mode: none
+    environment:
+      AICAMERA_REPORT_DPI: "${AICAMERA_REPORT_DPI:-140}"
+    volumes:
+      - type: bind
+        source: .
+        target: /report
+        read_only: true
+      - type: bind
+        source: ./build
+        target: /report/build

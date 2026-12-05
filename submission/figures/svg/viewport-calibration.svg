@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 262" width="830" height="262">
+<g font-family="Noto Sans CJK SC, sans-serif" fill="#18343b" text-anchor="middle">
+<text x="140" y="29" font-size="20">参考帧 · 1.60×</text>
+<rect x="18" y="51" width="244" height="162" fill="#eff3ef" stroke="#567075" stroke-width="2"/>
+<rect x="66.8" y="67.2" width="195.2" height="129.6" fill="none" stroke="#157f76" stroke-dasharray="7 4" stroke-width="2"/>
+<rect x="186.44" y="94.32" width="34" height="30" rx="3" fill="#d7ab75"/><circle cx="203.44" cy="109.32" r="4" fill="#69391c"/>
+<circle cx="164.4" cy="132" r="9" stroke="#157f76" stroke-width="3" fill="none"/>
+<path d="M 135 132 h10 M 140 127 v10" stroke="#23393f" stroke-width="2"/>
+<text x="140" y="243" font-size="18">框宽为视口的 0.80</text>
+<text x="414" y="29" font-size="20">平移后 · 1.60×</text>
+<rect x="292" y="51" width="244" height="162" fill="#eff3ef" stroke="#567075" stroke-width="2"/>
+<rect x="316.4" y="67.2" width="195.2" height="129.6" fill="none" stroke="#157f76" stroke-dasharray="7 4" stroke-width="2"/>
+<rect x="436.04" y="94.32" width="34" height="30" rx="3" fill="#d7ab75"/><circle cx="453.04" cy="109.32" r="4" fill="#69391c"/>
+<circle cx="414" cy="132" r="9" stroke="#157f76" stroke-width="3" fill="none"/>
+<path d="M 409 132 h10 M 414 127 v10" stroke="#23393f" stroke-width="2"/>
+<text x="414" y="243" font-size="18">计划框中心与白点重合</text>
+<text x="688" y="29" font-size="20">确认倍率后 · 2.00×</text>
+<rect x="566" y="51" width="244" height="162" fill="#eff3ef" stroke="#567075" stroke-width="2"/>
+
+<rect x="715.55" y="84.9" width="42.5" height="37.5" rx="3" fill="#d7ab75"/><circle cx="736.8" cy="103.65" r="4" fill="#69391c"/>
+<circle cx="688" cy="132" r="9" stroke="#157f76" stroke-width="3" fill="none"/>
+<path d="M 683 132 h10 M 688 127 v10" stroke="#23393f" stroke-width="2"/>
+<text x="688" y="243" font-size="18">主体保留在右上方</text>
+</g></svg>

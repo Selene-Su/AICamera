@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="301" viewBox="0 0 1160 301"><rect width="1160" height="301" fill="#f7f9f8" rx="12"/>
+<text x="21" y="37" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700">滤镜决策</text>
+<text x="21" y="72" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400">所有候选从同一张未调色画面开始，保留原色作为比较基准。</text>
+<text x="17" y="147" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700">端侧</text>
+<rect x="81" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="90" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">原生试色</text>
+<text x="90" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">原色＋六款各两档</text>
+<path d="M275 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="295" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="304" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">画质初筛</text>
+<text x="304" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">剪切、色偏、肤色</text>
+<path d="M489 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="509" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="518" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">比较像素</text>
+<text x="518" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">风格覆盖、强度去重</text>
+<path d="M703 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="723" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="732" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">NIMA 复评</text>
+<text x="732" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">至多九张，检查分差</text>
+<path d="M917 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="937" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="946" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">成片配方</text>
+<text x="946" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">原生复核、快门冻结</text>
+<text x="17" y="247" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700">云端</text>
+<rect x="81" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="90" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">色调意图</text>
+<text x="90" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">最多三种风格草案</text>
+<path d="M275 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="295" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="304" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">原生试色</text>
+<text x="304" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">每款先给一张试片</text>
+<path d="M489 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="509" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="518" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">控制预算</text>
+<text x="518" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">补强度，含原色至多五张</text>
+<path d="M703 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="723" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="732" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">匿名评价</text>
+<text x="732" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">比较照片并返回编号</text>
+<path d="M917 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="937" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="946" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">成片配方</text>
+<text x="946" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">按编号还原实际配方</text>
+</svg>

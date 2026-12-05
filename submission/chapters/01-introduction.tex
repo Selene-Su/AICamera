@@ -1,0 +1,80 @@
+\chapter{项目概述与可行性分析}
+\label{ch:introduction}
+
+\section{项目背景与意义}
+
+在手机取景时，拍摄者需要决定画面以谁为主、保留多少环境，以及应当移动机位还是改变倍率。例如，拍摄旅行人像时，拉近人物可能突出表情，也可能裁掉能说明地点的建筑。即使已经选定取景，拍摄者仍要判断当前色彩是否合适。对需要构图辅助的普通手机用户，这些判断直接关系到快门前能做出的选择。
+
+表~\ref{tab:product-comparison}~归纳了五项产品公开说明中的交互。拍摄建议可以表现为步骤提示、取景对齐反馈，也可以表现为可预览和调整的风格。不同产品的交互为本项目定义拍摄前需要呈现的信息提供了依据。
+
+\begin{table}[htbp]
+  \centering
+  \caption{手机拍摄与风格辅助功能比较}
+  \label{tab:product-comparison}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{34mm}X@{}}
+    \toprule
+    产品及功能 & 官方资料中的交互 \\
+    \midrule
+    Google Pixel\newline Camera Coach &
+    联网分析取景预览，用户选关注点后按步骤调整，随后自行按快门。\cite{google_camera_coach_help,google_camera_coach_workflow} \\
+    Samsung Galaxy\newline Shot suggestions &
+    取景器显示对齐目标，到位时目标变色，由用户按快门。功能随设备和系统而异。\cite{samsung_shot_suggestions} \\
+    Apple iPhone 16\newline Photographic Styles &
+    可实时查看风格效果，使用控制面板和刻度调节色调、颜色与强度。\cite{apple_photographic_styles} \\
+    Adobe Lightroom mobile &
+    编辑时可查看推荐预设并调节强度，内置相机也提供拍摄预设。\cite{adobe_mobile_presets,adobe_camera_workspace} \\
+    浅影 AI 相机 &
+    官网介绍了取景构图框、旋转提示和主体位置建议，并提供风格推荐及预览。\cite{qianying_camera_product} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+AICamera 以用户点选的主体为起点，将构图建议转化为取景器中的移动提示和倍率操作，并在同一拍摄界面提供风格预览。课程实现需要把视觉分析、异步响应、相机控制和文件保存接在一起。以倍率建议为例，分析端提出的裁框必须能在当前设备上执行，相机确认实际倍率后才能进入后续引导。将这些条件写进需求、接口和测试，可以说明建议如何落实为一张可回看的照片。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
+
+\section{产品目标与项目范围}
+
+AICamera 面向需要拍摄辅助的 Android 手机用户，交付原生相机应用和配套 Python 服务。辅助流程从点选主体开始，经构图分析、取景校准和按需确认倍率，再到风格预览、拍摄与保存。端侧与云端均能参与拍前分析，并共用手机上的相机控制和成片保存。用户可以保留当前取景或原色、略过建议直接拍摄，并在成片页回看原片。表~\ref{tab:product-scope}~列出各项能力的适用条件。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
+
+\begin{table}[htbp]
+  \centering
+  \caption{AICamera 的产品目标与项目范围}
+  \label{tab:product-scope}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{26mm}X@{}}
+    \toprule
+    范围 & 目标及适用条件 \\
+    \midrule
+    基础拍摄 & 相机就绪后可取景、对焦、手动变焦、主动拍照和回看。可用倍率及拍摄组合取决于设备和镜头。 \\
+    取景辅助 & 保持用户点选的主体，比较原视野与可执行裁框。校准和倍率建议依赖有效跟踪、当前取景画幅、可达倍率及裁后分辨率。 \\
+    端侧分析 & 在支持图像分析的后摄取景中使用包内组件。常规非微距取景可从当前倍率规划，并可离线运行。 \\
+    云端分析 & 默认按构图、对齐后试色的顺序处理，需要手机能连到已配置的后端。构图与风格联合比较可在设置中单独开启，用于实验。 \\
+    风格与成片 & 推荐结果可在取景器预览，拍摄者可选原色、选择风格或调节强度。拍摄优先保存原片，应用风格时可生成独立副本。 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+课程验收聚焦于普通拍摄和上述辅助链路。兼容性按具体设备、镜头与画幅组合评估，相册批量整理、生成式重绘和专业修图工作流在本期范围之外。报告的源码核对点、APK 和测试批次见第~\ref{ch:process}~章。
+
+\section{技术、经济与操作可行性分析}
+
+\subsection*{技术可行性}
+
+CameraX 提供预览、图像分析和照片拍摄用例，允许设备在支持的组合下并行运行。项目在相机分析入口采用仅保留最新帧的背压策略，避免持续排队处理旧帧。可用的用例组合、分辨率及跟踪更新速度取决于设备、镜头和当前负载。端侧 SDK 提供构图与风格分析入口，云端请求由 Python 服务处理。两条路径都依据主体边界、参考倍率和裁后分辨率筛选候选，手机按当前会话与设备状态执行建议。\cite{camerax,android_camerax_architecture,android_image_analysis,aicamera-source,aicamera-sdk,aicamera-cloud}
+
+成片方面，Android 10 及以上通过 \texttt{MediaStore} 写入相册，写入完成后再发布。更早的受支持系统使用应用专属图片目录。项目先提交原片，再写入滤镜副本，副本失败时仍可回看原片。已有固定图、动态回放与相机验收材料支持在已记录条件下继续交付验证。冻结版的日间、室内与夜间真机闭环，以及断开 USB 后的 HTTPS 连通性，仍需现场记录。\cite{android_media_storage,aicamera-source,aicamera-validation,aicamera-acceptance}
+
+\subsection*{经济可行性}
+
+已有验收记录表明，开发计算机、Android 模拟器与现有测试手机可承担构建、回放和部分真机验证。新增支出应按实际发生额核算，包括新增设备与测试材料、后端或 HTTPS 部署、网络及模型 API 调用。端侧分析使用随应用分发的组件；云端调用费用需要按供应商的图像计量口径与账户账单核算。固定素材与本地回放可用于重复核查取景和成片，实际云端交互可留给需要服务响应的验收用例。现有档案提供若干调用记录，实际费用与开发工时仍待汇总，工时单独记录。\cite{aicamera-validation,aicamera-acceptance,aicamera-cloud}
+
+\subsection*{操作可行性}
+
+普通拍摄沿用取景、对焦和快门。使用辅助时，拍摄者增加点选主体、将屏幕中央白点对准彩环，以及按提示确认倍率等操作。彩环指示建议成片框的中心，主体可以位于画面一侧。拍摄者可以暂停或退出辅助，等待结果或建议失效时也可继续拍照。模拟器的操作和保存记录可用于确认提示、快门和回看入口；手持对齐在不同光照下的表现留待冻结版真机验收。\cite{aicamera-source,aicamera-validation,aicamera-acceptance}
+
+课程版本将构图决策和滤镜决策作为技术重心。构图评价要结合用户点选整体或局部的意图，滤镜评价要对照同一画面的实际像素。相机采集、跟踪、引导与存储提供这两项决策所需的输入、执行和回执。
+
+\section{软件工程方法的选择}
+\label{sec:engineering-method}
+
+项目采用迭代增量思路，以可拍摄、可保存的基础链路承接构图、引导和滤镜。主体边缘是否裁切、倍数能否实际到达、预览与成片是否一致，都需要在接入相机后用同一素材复查。将这些问题纳入小步验证，可以在调整建议逻辑时同时检查已有拍摄行为。\cite{swebok_v4a,aicamera-acceptance}
+
+取景提示的可理解性适合先用交互原型观察，例如从点选到彩环对齐时，用户能否判断下一步是移动手机还是确认倍率。Android、端侧 SDK 和云端服务之间通过接口契约明确坐标、参考倍率和状态含义，分别检查建议几何及相机回执。需求编号将这些检查关联到实现入口和可复跑证据，用于判断后续变更需要回归哪些行为。第~\ref{ch:requirements}~章给出具体的验收和追踪关系。\cite{swebok_v4a,aicamera-source,aicamera-sdk,aicamera-cloud}

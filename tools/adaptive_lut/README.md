@@ -2,7 +2,7 @@
 
 This directory reproduces the author's published sRGB enhancement classifier and three 33³ basis LUTs from commit `b491f6df64a588864739a157db271e5c848e1805` of [HuiZeng/Image-Adaptive-3DLUT](https://github.com/HuiZeng/Image-Adaptive-3DLUT/tree/b491f6df64a588864739a157db271e5c848e1805). The repository code and published weights are distributed under its Apache-2.0 license, retained in `source/LICENSE` and the app asset bundle. The source weights are real pretrained coefficients, not regenerated/random models.
 
-`source_manifest.json` pins every source URL, byte count and SHA256. `fetch_sources.py` checks existing bytes or fetches missing ones. The paired training implementation uses FiveK `expertC` targets; the published `.pth` files do not contain a training-run manifest, so the exact training epoch is unknown. Dataset photos have independent rights. No FiveK sample photo is packaged in the app; one downloaded author example is retained only under the research artifacts directory.
+`source_manifest.json` pins every source URL, byte count and SHA256. `fetch_sources.py` restores the upstream source and weights into the ignored conversion cache and verifies their bytes. Android builds use the converted assets already in the app. The paired training implementation uses FiveK `expertC` targets; the published `.pth` files do not contain a training-run manifest, so the exact training epoch is unknown. Dataset photos have independent rights. No FiveK sample photo is packaged in the app; one downloaded author example is retained only under the research artifacts directory.
 
 ## Isolated reproduction
 

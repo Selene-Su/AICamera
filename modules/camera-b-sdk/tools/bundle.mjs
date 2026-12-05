@@ -28,25 +28,6 @@ export async function bundle(root, dist) {
     // Pin class-field semantics so the shipped source builds identically outside the workbench tsconfig.
     esbuild:{tsconfigRaw:{compilerOptions:{target:'ES2022', useDefineForClassFields:true}}},
     resolve:{conditions:['onnxruntime-web-use-extern-wasm','module','browser','production']},
-    plugins:[{
-      // The public SDK always resolves LUTs using its asset directory. Strip the workbench's
-      // Vite-only payload globs so repository and unpacked source produce the same bundle.
-      name:'sdk-lut-files', enforce:'pre',
-      transform(source, id) {
-        if (!id.replaceAll('\\','/').endsWith('/src/color/library/importer/importAsset.ts')) return
-        const ast = ts.createSourceFile(id, source, ts.ScriptTarget.Latest, true)
-        const replacements = []
-        function visit(node) {
-          if (ts.isCallExpression(node) && node.expression.getText(ast) === 'import.meta.glob'
-            && ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text.startsWith('../assets/data/')) {
-            replacements.push([node.getStart(ast), node.end])
-          } else ts.forEachChild(node, visit)
-        }
-        visit(ast)
-        for (const [start, end] of replacements.reverse()) source = source.slice(0,start) + '({})' + source.slice(end)
-        return source
-      },
-    }],
     build:{outDir:dist, emptyOutDir:true, target:'es2022', minify:'esbuild', sourcemap:false,
       lib:{entry, formats:['es'], fileName:() => 'index.js'},
       rollupOptions:{output:{chunkFileNames:'chunks/[name]-[hash].js'}}},

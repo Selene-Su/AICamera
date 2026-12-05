@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="301" viewBox="0 0 1160 301"><rect width="1160" height="301" fill="#f7f9f8" rx="12"/>
+<text x="21" y="37" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="29" font-weight="700">构图决策</text>
+<text x="21" y="72" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="400">输入为转正参考画面、点选范围、视口倍率和可用短边。</text>
+<text x="17" y="147" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700">端侧</text>
+<rect x="81" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="90" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">生成裁框</text>
+<text x="90" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">原取景、居中、偏心</text>
+<path d="M275 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="295" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="304" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">几何初筛</text>
+<text x="304" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">主体边距、像素预算</text>
+<path d="M489 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="509" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="518" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">GAIC 比较</text>
+<text x="518" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">保留不同位置与景别</text>
+<path d="M703 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="723" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="732" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">NIMA 复评</text>
+<text x="732" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">局部占比与留白合成</text>
+<path d="M917 138h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="937" y="104" width="196" height="78" rx="8" fill="#e3f0ec" stroke="#9ebcbb"/>
+<text x="946" y="131" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">反馈镜头</text>
+<text x="946" y="163" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">选框、平移、确认倍率</text>
+<text x="17" y="247" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="23" font-weight="700">云端</text>
+<rect x="81" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="90" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">模型提案</text>
+<text x="90" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">解释主体及保护区域</text>
+<path d="M275 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="295" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="304" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">补充与校验</text>
+<text x="304" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">模型框与程序框</text>
+<path d="M489 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="509" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="518" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">生成裁图</text>
+<text x="518" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">逐张保留有效编号</text>
+<path d="M703 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="723" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="732" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">视觉模型选片</text>
+<text x="732" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">仅接受已比较的编号</text>
+<path d="M917 238h15 m-5 -5 5 5 -5 5" fill="none" stroke="#537e82" stroke-width="2"/>
+<rect x="937" y="204" width="196" height="78" rx="8" fill="#e5edf5" stroke="#9ebcbb"/>
+<text x="946" y="231" fill="#173b40" font-family="Noto Sans CJK SC, sans-serif" font-size="21" font-weight="700">反馈镜头</text>
+<text x="946" y="263" fill="#284b50" font-family="Noto Sans CJK SC, sans-serif" font-size="16" font-weight="400">再验几何及会话身份</text>
+</svg>

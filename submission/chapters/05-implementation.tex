@@ -1,0 +1,127 @@
+\chapter{系统详细设计与核心功能实现}
+\label{ch:implementation}
+
+\section{原生相机采集与控制}
+在取景器中点选一处纹理后，检测框、彩环和最终照片需要以同一片可见画面为基准。相机就绪时，\texttt{CameraEngine} 按镜头方向与显示旋转设置预览、拍照和分析用例，并通过同一个 CameraX \texttt{ViewPort} 约束其取景范围。画幅或镜头改变后重新绑定，并使旧会话的图像结果失效。设备无法同时提供分析时，应用可保留基础取景及拍照能力。退出相机会话时解除绑定并释放分析资源。\cite{aicamera-source,camerax}
+
+\begin{lstlisting}[language=Kotlin,caption={CameraEngine.kt 中图像分析用例的设置节选},label={lst:camera-analysis}]
+    .setTargetRotation(rotation)
+    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+\end{lstlisting}
+
+代码~\ref{lst:camera-analysis}~中的背压策略允许新帧替换尚未消费的旧帧。客户端对分析和跟踪分别调度，结合传感器时间戳判断帧的新鲜程度。推理期间的快门使用独立的照片拍摄用例。这样的安排允许用户抓住当前画面，也意味着快速移动期间可能跳过部分跟踪观测，实际回放结果见第~\ref{sec:perf-results}~节。\cite{aicamera-source,android_image_analysis}
+
+\section{主体识别与实时跟踪}
+点选首先在预览坐标中发生。Android 优先在时间相近、属于当前会话的检测帧中查找点中对象。YOLO 检测框提供物体范围，跟踪器在选区中建立视觉锚点。若用户点的是岩壁等局部纹理，可在支持的路径中建立区域跟踪，并等待足够的局部特征确认。低纹理处无法确认锚点时，界面允许重新点选。\cite{aicamera-source}
+
+检测结果通常比取景画面更新得慢。连续灰度帧上的 LK 光流估计局部位移，检测关联和外观信息帮助识别仍在画面中的原主体。系统同时记录跟踪编号、锚点种子、会话和观测时刻。暂时缺少观测时暂停位置提示；即使之后找到了同一类物体，旧裁框仍须能投影到当前锚点才可恢复引导。该判定将 FR-03 的初次选定与 FR-04 的持续跟踪区分开来。完全遮挡的实际例子见第~\ref{sec:perf-results}~节。\cite{aicamera-source,aicamera-acceptance}
+
+\section{AI 智能构图推荐}
+\label{sec:crop-planning}
+\textbf{端侧候选如何进入比较。} 常规后摄下，宿主从同一传感器时刻取得未调色画面、主体框和已确认的锚点。为避免把数码变焦后的输出尺寸当作新增细节，宿主用照片视口短边除以参考倍率与 1 中的较大值，取整得到可用短边。它把这个值、实际参考倍率、设备上限和源帧标识传给 B SDK。SDK 同时考察保留原取景、居中收紧与移动后收紧的窗口，按画幅、主体边界和像素条件剔除不可执行的候选。\cite{aicamera-sdk,aicamera-source}
+
+对可用窗口，GAIC 评价裁切布局，主体占比与留白提供取景先验，NIMA 复评入选裁图。偏心候选需要相对原位方案获得正的评分增益。返回 Android 后还有一次几何检查。对于偏心框，宿主核对源帧和时间戳、目标倍率与框宽的关系、裁后有效短边至少 480 像素，以及主体各边至少约占裁框宽度 4\% 的余量。偏心方案未获接受时，再从有效的居中构图组选择；当前视野本身也可入选。若整份应答无效，相机会话继续等待可用参考帧或提示重新点选。\cite{aicamera-source,aicamera-sdk}
+
+\textbf{云端如何将视觉提案变成可执行方案。} 默认顺序路径以同一张参考 JPEG 和主体定位信息发起请求。首轮模型识别点选的是整体还是局部，提出取景意图、应保护区域及备选框。服务将这些提案与规则候选一起按同画幅、主体保护和镜头范围校验，保留编号为 \texttt{c0} 的原视野，并生成实际裁图。第二轮模型只能从已送审的照片中选编号。服务再检查选定编号与动作是否相容，例如保留原图必须对应 \texttt{c0}。算法~\ref{alg:planning}~归纳了三个出口。这样，模型对内容的判断和镜头可执行性的判断分别有可复查的依据。\cite{aicamera-cloud,qwen-vision}
+
+\begin{algorithm}[H]
+  \caption{云端顺序构图的候选校验与比较}
+  \label{alg:planning}
+  \begin{algorithmic}[1]
+    \Require 参考 JPEG、主体框、锚点与可用倍率范围
+    \Ensure 可执行构图方案或重新点选提示
+    \State 读取并校验参考帧和几何字段
+    \State 调用视觉模型判断主体并获取构图提案
+    \If{主体范围不确定}
+      \State \Return 重新点选提示
+    \EndIf
+    \State 生成并校验候选集，保留原视野选项
+    \If{候选集中仅有原视野}
+      \State \Return 保留原视野方案
+    \EndIf
+    \State 生成真实候选裁图并发给视觉模型比较
+    \State 校验返回的动作和候选编号
+    \State \Return 构图结果及相应原因
+  \end{algorithmic}
+\end{algorithm}
+
+两条分析路径最终都交付参考画面中的成片框。端侧附有已计算的绝对倍率，云端由服务从框宽导出倍率并回显方案绑定。画幅、主体或参考帧已经改变时，数值即使落在镜头范围内，也须重新检查方案身份。\cite{aicamera-sdk,aicamera-cloud}
+
+专项复盘后，端侧给偏心候选补入以主体为中心的落点；原视野、不同景别和 GAIC 优选框保有复评机会，重叠度过高的偏心框让位给其他位置。Android 把已确认的局部点选类型传给排序器。对于可放大主体占比至少八个百分点的局部，先估计合法裁框内可达的主体尺度，再结合呼吸空间及原取景先验评分。整体主体和贴边大主体沿用相应的环境保护逻辑。云端顺序请求增加真实拍摄短边；服务和客户端按参考倍率折算可用像素，把数字裁切限制在同一短边预算内。旧客户端缺少该可选字段时保留兼容入口。
+
+\section{实时取景校准与倍率引导}
+\label{sec:zoom-guidance}
+用归一化坐标表示转正视口，横纵坐标分别以该视口的宽和高为单位。设同画幅推荐框的相对宽度和高度均为 $s$，参考绝对倍率为 $z_0$。云端路径按式~\eqref{eq:target-zoom}~确定理想倍率；端侧直接读取 SDK 给出的绝对倍率，并检查 $s z_{\mathrm{target}}/z_0$ 是否接近 1。只有框位于有效范围、包含参考锚点且目标倍率可达时，才建立几何模型。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
+
+\begin{equation}\label{eq:target-zoom}
+ z_{\mathrm{target}}=\frac{z_0}{s}.
+\end{equation}
+
+白点代表当前取景中心。彩环表示计划成片框的中心，它与主体锚点之间通常有一段距离。设参考锚点为 $a_0$、参考裁框中心为 $c_0$，新观测锚点为 $a_t$、实际倍率为 $z_t$。在同一跟踪种子和相机会话中，客户端将相对位移按当前倍率缩放，计算 $c_t=a_t+(z_t/z_0)(c_0-a_0)$。锚点不可见、时间倒退、尺度变化异常或背景纹理校验失败时不显示该投影。计算保留原框的几何中心，以免移动过程中框越出屏幕边缘时彩环被错误地拉向中央。\cite{aicamera-source}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{build/figures/viewport-calibration.pdf}
+\caption{同画幅裁框的几何示例。圆点为主体锚点，圆环为计划框中心，十字为当前视口中心。}\label{fig:calibration-geometry}
+\end{figure}
+
+图~\ref{fig:calibration-geometry}~中，参考倍率为 $1.60\times$，框宽占视口的 0.80，理想目标为 $2.00\times$。拍摄者先平移使彩环与白点重合，再按屏幕提示确认倍率，此时主体仍可在成片右上方。这个数例用于说明坐标换算。端侧还会在实时主体框上重新检查安全边距，云端则核对有效锚点、居中及持稳状态。若目标已是当前倍率，可直接进入稳定性检查。\cite{aicamera-source}
+
+客户端通过相机控制回执和新的观测推进 FR-07。一次倍率请求带有代次标记。回执成功后，\texttt{ZoomTransitionGate} 要求确认边界之后至少出现两帧时间递增的画面；新倍率报告会重新建立边界。该判据用于缺乏逐帧镜头倍率元数据时的稳定性估计。会话还需核对相机报告值、锚点观测倍率与计划值。失败或超时后释放相应等待，用户可重新校准或直接拍摄。\cite{aicamera-source}
+
+\section{AI 滤镜推荐与图像渲染}
+\label{sec:look-rendering}
+同一主体在变焦前后可能处于不同曝光条件。系统先确定准备拍摄的视野，再判断风格。表~\ref{tab:render-roles}~区分评分使用的图像、取景器显示的效果，以及真正写入文件的像素。条件合适时，端侧也可用对齐后的新帧复核推荐。\cite{aicamera-sdk,aicamera-cloud,aicamera-source}
+
+\begin{table}[H]
+\centering\small
+\caption{试片、预览与成片的渲染责任}\label{tab:render-roles}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.25\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+入口 & 像素来源及选择依据 \\
+\midrule
+SDK 独立分析 & SDK 自带的样片评估可在裁图上生成候选并做美学评分，Canvas 接口可渲染指定效果。 \\
+Android 调用 B SDK & 桥接先以 framingOnly 选择构图。Android 原生渲染器从同一张未调色裁图产生原色和不同强度的 RGBA 试片，SDK 的 rankRenderedLooks 读取实际像素，检查剪切、色彩和美学评分。 \\
+云端默认试色 & 对齐且曝光稳定后，手机从同一新帧渲染原色和至多三款草案风格，每种先试建议强度，再用剩余预算试 55\% 强度，去重后至多五张 JPEG。服务按匿名编号比较并映射回所提交的配方。 \\
+实时预览与快门 & 手机取景渲染器显示当前生效配方；触发拍摄时冻结配方，保存模块基于原片生成效果副本。预览、送审与全尺寸编码分别使用适合相应输出的入口。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+每份配方随风格标识和强度记录配方及渲染器版本。若风格新增明显过暗或过亮区域，或没有可用候选，系统保留原色。自动试片随主体、机位、倍率和曝光失效；滤镜控制器清除旧推荐时会检查手动锁定标志，用户明确选定的原色、风格或强度予以保留。回看页可读取实际拍摄配方，再从原片另存其他效果。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
+
+端侧仍生成原色加六款风格的两档强度，共 13 张。初筛检查新增剪切、肤色及中性色偏移。通过者从相同位置抽取 $16\times16$ 个像素，比较 8 位 RGB 通道的平均绝对差；优先给不同风格安排代表，再补入差异较大的强度。每批至多九张进入 NIMA，包含原色。均衡模式下，风格相对原色的 NIMA 增益低于 0.045 时默认保留原色；用户仍能查看入选的备选配方。Android 在对齐帧上还会复核候选的实际颜色表现，因此 SDK 排名和最终拍摄配方可能不同。
+
+\section{端云协同与会话状态管理}
+\label{sec:cloud-session}
+云端构图可能在用户已经点选另一主体后才返回。客户端在发出请求时保存会话版本、请求标识、主体和参考帧绑定，返回时再检查该请求与当前会话及跟踪上下文是否一致。服务端在同一进程内保存已接受方案的绑定，滤镜请求须提供相同方案及新帧证据。图~\ref{fig:cloud-composition-sequence}~给出顺序构图及失效分支。\cite{aicamera-source,aicamera-cloud}
+
+
+
+正常会话从 \texttt{LOCKING} 取得稳定锚点，经 \texttt{PLANNING} 进入 \texttt{ALIGNING}。需要改变倍率时，界面先提示用户采用建议，确认后进入 \texttt{APPLYING}。在实际倍率与锚点均达到目标、重新对齐并持稳前，会话继续等待。随后在 \texttt{EXPOSURE} 检查新画面，满足条件后进入 \texttt{FILTERING}，有效结果到达才进入 \texttt{READY}。已选好风格后再次出现曝光突变时，客户端可撤下旧推荐，从新的稳定帧重新试色。\cite{aicamera-source}
+
+换主体或退出导致版本增加，旧几何、锚点与自动推荐被清除，迟到响应无法覆盖新选择。构图请求失败或需重新取景时，重试从获取参考帧开始；倍率执行失败或试色失败时，重试可沿已有方案回到校准，重新验证视野。普通快门只受相机是否就绪、是否正在拍摄等常规条件控制。用户在上述等待状态中拍摄时，保存当时生效的取景与配方。\cite{aicamera-source,aicamera-cloud}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth,height=.45\textheight,keepaspectratio]{build/figures/cloud-composition-sequence.pdf}
+\caption{默认云端会话中的构图应答与执行检查}\label{fig:cloud-composition-sequence}
+\end{figure}
+
+\section{成片保存与异常降级机制}
+快门触发时冻结配方。保存事务先发布原片，再按该配方生成副本。Android 10 及以上使用媒体库待发布记录，较早系统使用应用专属图片目录。表~\ref{tab:save-outcome}~列出 FR-09 的四种结果。\cite{aicamera-source,android_media_storage}
+
+\begin{table}[H]
+\centering\small
+\renewcommand{\arraystretch}{1.05}
+\caption{照片保存结果与恢复入口}\label{tab:save-outcome}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.32\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+保存状态 & 用户可见的结果及后续操作 \\
+\midrule
+原片失败 & 提示失败，停止生成副本。临时拍摄文件可用时，可重试或放弃。 \\
+原片成功，选用原色 & 原片可回看，也可从原片另存其他风格。 \\
+原片成功，副本失败 & 提示部分成功，保留原片，可回看并再次另存。 \\
+原片与副本均成功 & 两份文件可读，回看优先显示效果，保存记录关联原片与实际配方。 \\
+\bottomrule
+\end{tabularx}
+\end{table}

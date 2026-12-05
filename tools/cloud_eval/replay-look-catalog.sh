@@ -11,7 +11,7 @@ build=$2
 out=$3
 mode=${4:-catalog}
 [[ $mode == baseline || $mode == catalog ]]
-pack="$root/docs/AICamera_三轮实施包/AICamera_实施包"
+pack="$root/tools/cloud_eval/fixtures/round3"
 python=${PYTHON:-python3}
 adb=("${AICAMERA_DEVICE_ADB:-$root/scripts/adb.sh}" -s "$serial")
 mkdir -p "$(dirname "$out")"

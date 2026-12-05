@@ -75,6 +75,34 @@ class FixedBuildRetentionTest(unittest.TestCase):
         self.assertEqual(replaced.read_bytes(), b"user replacement")
         self.assertTrue(unowned.exists())
 
+    def test_new_builds_rotate_whole_runs_and_keep_latest_failure_separately(self):
+        old = self.apk(0, b"old")
+        self.call(self.exports, "finish", 1, old.parent.name, "rotating")
+        first_failure = self.exports / self.name(1)
+        first_failure.mkdir()
+        self.call(self.exports, "finish", 1, first_failure.name, "failed")
+        second_failure = self.exports / self.name(2)
+        second_failure.mkdir()
+        self.call(self.exports, "finish", 1, second_failure.name, "failed")
+        self.assertFalse(first_failure.exists())
+        self.assertEqual((self.exports / "latest").resolve(), old.parent)
+        self.assertTrue(old.is_file())
+        new = self.apk(3, b"new")
+        self.call(self.exports, "finish", 1, new.parent.name, "rotating")
+        self.assertEqual((self.exports / "latest").resolve(), new.parent)
+        self.assertFalse(old.parent.exists())
+        self.assertTrue(new.is_file() and second_failure.is_dir())
+
+    def test_transferred_workspace_releases_source_and_build_after_protection_ends(self):
+        run = self.workspace(0)
+        (run / "input").mkdir()
+        self.call(self.runs, "finish", 0, run.name, "exported", AICAMERA_PROTECT_RUNS=run.name)
+        self.assertTrue((run / "input").exists())
+        self.assertIn(run.name, self.call(self.runs, "report", 0))
+        self.assertTrue(run.is_dir())
+        self.call(self.runs, "prune", 0)
+        self.assertFalse(run.exists())
+
     def test_workspace_history_is_scoped_and_dry_run_is_read_only(self):
         eligible = self.workspace(0)
         invalid = self.workspace(1, marker=False)

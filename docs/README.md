@@ -2,6 +2,9 @@
 
 | 要做什么 | 从哪里开始 |
 | --- | --- |
+| 查看冻结版、两次算法迭代和未解决的问题 | [核心决策专项复盘](核心决策专项复盘.md) · [逐图证据](../artifacts/core-decisions/index.html) |
+| 按三轮实施方案推进构图与风格推荐 | [三轮实施方案](三轮实施方案.md) · [固定样片与校验](../tools/cloud_eval/fixtures/round3/README.md) |
+| 理解点选主体后如何构图、如何选滤镜，以及云端实际使用的提示词 | [构图算法](构图算法.md) · [滤镜算法](滤镜算法.md) |
 | 接通云端构图、实拍滤镜和固定样本验收 | [云端相机](云端相机.md) · [HTTP 接口](../server/README.md) |
 | 查看当前目录、端云拍摄逻辑与 Agent 仿真环境 | [项目架构](项目架构.md) |
 | 在 WSL 构建、安装 APK，连接手机调试 | [开发环境](开发环境.md) |
@@ -11,4 +14,4 @@
 | 查具体的像素、主体框、倍率、滤镜字段 | [A/B 接口契约](../modules/camera-b-sdk/docs/API_CONTRACT.md) |
 | 查新 Android 项目的搭建与产物保留规范 | [Android 项目搭建与交付规范](ANDROID_PROJECT_STANDARD.md) |
 
-手机操作见[项目首页](../README.md)。本机工作区的 `docs/archive/历史资料.zip` 保存旧验证、汇报与团队交接原文，`docs/plans/` 保存云端交付计划。
+手机操作见[项目首页](../README.md)。本机工作区的 `docs/archive/历史资料.zip` 保存旧验证、汇报与团队交接原文。

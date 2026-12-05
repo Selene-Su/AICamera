@@ -1,0 +1,40 @@
+@startuml
+left to right direction
+skinparam dpi 120
+skinparam defaultFontName Noto Sans CJK SC
+skinparam defaultFontSize 16
+skinparam shadowing false
+skinparam ArrowColor #43636A
+skinparam ArrowFontColor #203F46
+skinparam actor {
+  BorderColor #527178
+  FontColor #17353D
+}
+skinparam usecase {
+  BackgroundColor #F0F5F5
+  BorderColor #527178
+  FontColor #17353D
+}
+skinparam rectangle {
+  BorderColor #9BAFB1
+  FontColor #17353D
+}
+
+actor "拍摄者" as Photographer
+rectangle "Android 拍摄客户端" {
+  usecase "UC-01 普通拍照" as TakePhoto
+  usecase "UC-02 使用 AI 辅助拍摄" as Assist
+  usecase "UC-03 选择与预览风格" as PreviewLook
+  usecase "UC-04 回看与保存副本" as Review
+  usecase "获取云端拍摄建议" as CloudAssist
+}
+actor "云端分析服务" as Cloud
+
+Photographer -- TakePhoto
+Photographer -- Assist
+Photographer -- PreviewLook
+Photographer -- Review
+Assist -[hidden]right- CloudAssist
+CloudAssist ..> Assist : <<extend>>\n[云端模式]
+CloudAssist -- Cloud
+@enduml

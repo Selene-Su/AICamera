@@ -5,8 +5,7 @@ import type { AssetRecord, FilterCategory, FilterStyle } from './types';
 
 // Only metadata and licence evidence are read with the catalog. LUT payloads are lazy assets.
 const manifests = import.meta.glob<unknown>(['../assets/manifest.json','../assets/gpuimage.json'], { eager:true, import:'default' });
-const bundledLicenses = import.meta.glob<string>(['../assets/licenses/*.{txt,md}','/public/licenses/*.{txt,md}'], { eager:true, query:'?raw', import:'default' });
-const localLicenseUrls = import.meta.glob<string>('../assets/licenses/*.{txt,md}', {eager:true,query:'?url&no-inline',import:'default'});
+const bundledLicenses = import.meta.glob<string>('/public/licenses/*.{txt,md}', { eager:true, query:'?raw', import:'default' });
 export const licenseTexts: Record<string,string> = {};
 for (const [file,content] of Object.entries(bundledLicenses)) {
   const path = 'licenses/' + file.slice(file.lastIndexOf('/') + 1);
@@ -49,7 +48,6 @@ for (const [file, rows] of Object.entries(manifests)) {
 const catalog = [...originals,...external];
 const byId = new Map(catalog.map(p=>[p.id,p]));
 export const getFilterCatalog = (): readonly FilterStyle[] => catalog;
-export const getLicensedStyles = (): readonly FilterStyle[] => external;
 export const getAssetRecord = (id: string) => records.get(id);
 export const activeLookId = (config: FilterConfig) => config.lookId ?? config.presetId;
 export function getFilterStyle(id: string): FilterStyle {
@@ -57,10 +55,4 @@ export function getFilterStyle(id: string): FilterStyle {
   if (!entry) throw new RangeError('未知滤镜 ' + id);
   return entry;
 }
-export function getFilterLicenseUrl(id: string) {
-  const file = getFilterStyle(id).licenseFile;
-  if (!file) return '';
-  return localLicenseUrls['../assets/' + file] ?? import.meta.env.BASE_URL + file;
-}
-export const getFilterDisplay = getFilterStyle;
 export const getFilterConfig = (id: string): FilterConfig => ({ ...getFilterStyle(id).defaultFilterConfig });

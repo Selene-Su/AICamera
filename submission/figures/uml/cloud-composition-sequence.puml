@@ -1,0 +1,39 @@
+@startuml
+skinparam dpi 120
+skinparam defaultFontName Noto Sans CJK SC
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #43636A
+  ParticipantBackgroundColor #F0F5F5
+  ParticipantBorderColor #527178
+  ParticipantFontColor #17353D
+  LifeLineBorderColor #82999C
+  GroupBorderColor #82999C
+}
+hide footbox
+
+participant "Android 拍摄会话" as phone
+participant "Python 构图服务" as api
+participant "Qwen3-VL-Plus" as model
+
+phone -> api: 参考图、主体和请求身份
+api -> model: 提交参考图与主体定位
+model --> api: 主体语义与构图提案
+opt 有多个可执行候选
+  api -> model: 比较已校验候选的实际裁图
+  model --> api: 选中编号
+end
+api --> phone: 参考绑定、裁框及目标倍率
+alt 已换主体或退出
+  phone -> phone: 丢弃迟到结果
+else 仍在同一会话
+  phone -> phone: 校准，按需确认倍率
+  alt 缺少执行回执或新帧
+    phone -> phone: 等待确认，快门可用
+  else 对齐且曝光稳定
+    phone -> api: 传新帧与同源试片
+    api --> phone: 推荐配方或降级原因
+  end
+end
+@enduml

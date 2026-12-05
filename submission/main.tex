@@ -1,0 +1,36 @@
+\documentclass[UTF8,fontset=fandol,a4paper,oneside,openany,zihao=-4]{ctexrep}
+\usepackage{style/course-report}
+\addbibresource{references.bib}
+\input{frontmatter/metadata}
+
+\begin{document}
+\MakeReportCover
+
+\pagenumbering{Roman}
+\pagestyle{reportfront}
+\input{frontmatter/abstract}
+\clearpage
+\begingroup
+  \linespread{1.05}\small
+  \tableofcontents
+  \thispagestyle{reportfront}
+  \clearpage
+\endgroup
+
+\pagenumbering{arabic}
+\pagestyle{reportbody}
+\include{chapters/01-introduction}
+\include{chapters/02-development-process}
+\include{chapters/03-requirements}
+\include{chapters/04-system-design}
+\include{chapters/05-implementation}
+\include{chapters/06-testing}
+\include{chapters/07-delivery}
+\include{chapters/08-evolution}
+\include{chapters/09-conclusion}
+
+\printbibliography[heading=bibintoc,title={参考文献}]
+
+\appendix
+\include{appendices/evidence}
+\end{document}

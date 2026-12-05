@@ -1,0 +1,149 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{style/course-report}[2026/12/03 AICamera course report]
+
+\RequirePackage{iftex}
+\RequireXeTeX
+\RequirePackage[a4paper,left=28mm,right=28mm,top=28mm,bottom=27mm,
+  headheight=18pt,headsep=8mm,footskip=13mm]{geometry}
+\RequirePackage{lmodern}
+\RequirePackage{amsmath}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{array,booktabs,tabularx,longtable}
+\RequirePackage{caption,subcaption}
+\RequirePackage{enumitem}
+\RequirePackage{fancyhdr}
+\RequirePackage[chapter]{algorithm}
+\RequirePackage{algpseudocode}
+\RequirePackage{listings}
+\RequirePackage[backend=biber,style=gb7714-2015]{biblatex}
+\RequirePackage{xurl}
+\RequirePackage{hyperref}
+
+\definecolor{reportink}{HTML}{18343B}
+\definecolor{reportmuted}{HTML}{465C60}
+\definecolor{codebg}{HTML}{F4F6F6}
+\definecolor{coderule}{HTML}{BBC9C9}
+\hypersetup{hidelinks,bookmarksnumbered=true,pdfdisplaydoctitle=true}
+\urlstyle{same}
+
+\linespread{1.32}
+\hyphenation{AICamera CameraX Android}
+\setlength{\parindent}{2\ccwd}
+\setlength{\emergencystretch}{2\ccwd}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\ctexset{
+  chapter={format=\centering\heiti\zihao{3},beforeskip=12pt,afterskip=25pt},
+  section={format=\heiti\zihao{4},beforeskip=2.2ex,afterskip=1.0ex},
+  subsection={format=\heiti\zihao{-4},beforeskip=1.8ex,afterskip=0.7ex},
+  subsubsection={format=\heiti\zihao{-4},beforeskip=1.4ex,afterskip=0.6ex},
+  figurename=图,
+  tablename=表,
+}
+\setlist{leftmargin=*,topsep=0.4em,itemsep=0.15em}
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\captionsetup[table]{position=above}
+\captionsetup[subfigure]{font=small,labelfont=normalfont}
+\renewcommand{\arraystretch}{1.25}
+\numberwithin{equation}{chapter}
+
+\floatname{algorithm}{算法}
+\algrenewcommand{\algorithmicrequire}{\textbf{输入}}
+\algrenewcommand{\algorithmicensure}{\textbf{输出}}
+\algrenewcommand{\algorithmicreturn}{\textbf{返回}}
+
+\lstdefinelanguage{Kotlin}{
+  morekeywords={fun,val,var,if,else,when,for,while,return,class,object,private,
+    public,internal,override,import,package,null,true,false,is,in,suspend},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\renewcommand{\lstlistingname}{代码}
+\lstset{
+  basicstyle=\small\ttfamily,
+  keywordstyle=\bfseries\color{reportink},
+  commentstyle=\itshape\color{reportmuted},
+  stringstyle=\color{reportmuted},
+  backgroundcolor=\color{codebg},
+  rulecolor=\color{coderule},
+  frame=single,
+  framerule=0.4pt,
+  framesep=5pt,
+  numbers=left,
+  numberstyle=\scriptsize\color{reportmuted},
+  numbersep=8pt,
+  xleftmargin=2.5em,
+  framexleftmargin=0.5em,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=t,
+  tabsize=4,
+}
+
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\fancypagestyle{reportbody}{%
+  \fancyhf{}%
+  \fancyhead[L]{\small\sffamily\color{reportmuted}\ReportProject\enspace\ReportCourse\enspace 课程报告}%
+  \fancyhead[R]{\small\color{reportmuted}\nouppercase{\leftmark}}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0.35pt}%
+}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+\fancypagestyle{reportfront}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+\newfontfamily\ReportCoverLatin[Numbers={Lining,Monospaced}]{EB Garamond}
+% Select the Simplified Chinese face in the Docker image's Noto font collection.
+\newCJKfontfamily\ReportCoverSong[
+  Path=/usr/share/fonts/opentype/noto/,
+  FontIndex=2,
+]{NotoSerifCJK-Regular.ttc}
+
+\newcommand{\MakeReportCover}{%
+  \hypersetup{pageanchor=false}%
+  \newgeometry{left=22mm,right=22mm,top=19mm,bottom=25mm}%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \raggedright
+    \linespread{1}\selectfont
+    \color{black}
+    {\heiti\bfseries\fontsize{15}{18}\selectfont\ReportCourse\par}
+    \vspace{1mm}
+    {\ReportCoverSong\ReportCoverLatin\fontsize{11}{14}\selectfont
+      课程报告\quad\ReportDate\par}
+    \vspace{4mm}
+    \rule{\linewidth}{0.45pt}\par
+
+    \vspace{14mm}
+    {\ReportCoverSong\fontsize{19}{25}\selectfont\ReportTitleFirst\par}
+    \vspace{1mm}
+    {\ReportCoverLatin\fontsize{57}{62}\selectfont\mbox{\ReportTitleProject}\par}
+    \vspace{2mm}
+    {\ReportCoverSong\fontsize{39}{46}\selectfont\ReportTitleSecond\par}
+
+    \vspace{25mm}
+    {\ReportCoverSong\ReportCoverLatin\fontsize{12}{16}\selectfont
+      \renewcommand{\arraystretch}{1.25}%
+      \begin{tabular}{@{}l@{\hspace{8mm}}l@{}}
+        \heiti 指导老师 & \ReportInstructor \\[5pt]
+        \heiti 小组成员 &
+          \begin{tabular}[t]{@{}l@{\hspace{12mm}}l@{}}
+            \ReportMembers
+          \end{tabular} \\
+      \end{tabular}\par}
+  \end{titlepage}
+  \restoregeometry
+  \hypersetup{pageanchor=true}%
+}
