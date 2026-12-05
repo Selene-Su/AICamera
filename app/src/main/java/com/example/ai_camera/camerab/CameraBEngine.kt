@@ -22,7 +22,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /** One frozen upright sRGB reference frame per invocation. The WebView and its ONNX sessions are lazy. */
-class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) : AutoCloseable {
+class CameraBEngine(context: Context, private val legacyLooks: Boolean = false, private val diagnostics: Boolean = false) : AutoCloseable {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private data class Job(
@@ -43,6 +43,7 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
     @Synchronized fun submit(bitmap: Bitmap, frameId: Long, timestampMs: Long, trackId: String, label: String,
                              box: NormalizedBox, maxZoom: Float, enableGuidance: Boolean = true,
                              referenceZoom: Float = 1f, sourceShortSide: Int = minOf(bitmap.width, bitmap.height),
+                             regionSelection: Boolean = false,
                              selectLookComposition: ((JSONObject) -> String?)? = null,
                              onResult: (JSONObject?) -> Unit): Boolean {
         if (closed || active != null || bitmap.isRecycled || !maxZoom.isFinite() || !referenceZoom.isFinite() ||
@@ -74,6 +75,7 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
             else -> "object"
         }
         val subject = JSONObject().put("trackId", trackId).put("label", subjectLabel).put("bbox", bbox)
+            .put("scope", if (regionSelection) "part" else "whole")
         val req = JSONObject().put("schemaVersion", "3.0").put("frameId", frameId.toString())
             .put("enableGuidance", enableGuidance).put("timestampMs", timestampMs).put("image", image).put("subject", subject)
         val job = Job(++serial, pixels, req, selectLookComposition, onResult)
@@ -184,6 +186,7 @@ class CameraBEngine(context: Context, private val legacyLooks: Boolean = false) 
         val job = active ?: return
         if (!ready || closed || sentId == job.id) return
         val payload = JSONObject().put("id", job.id).put("request", job.request)
+        if (diagnostics) payload.put("diagnostics", true)
         if (!legacyLooks) {
             payload.put("variants", CameraBTrialBatch.manifest())
             payload.put("selectLookComposition", job.selectLookComposition != null)

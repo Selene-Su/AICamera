@@ -1,9 +1,9 @@
 import { chooseOffset, offsetWindows } from '../composition/engine/spatialGuidance'
 import { sourceAspectRatio } from '../composition/engine/algorithms/cropGenerator'
 import { cropTrials, rankPhotographs } from '../composition/engine/photographicRanking'
-import { validZoomCapabilities, zoomCandidates, type ZoomCandidate } from '../composition/engine/algorithms/zoomCandidates'
+import { framingZooms, validZoomCapabilities, zoomCandidates, type ZoomCandidate } from '../composition/engine/algorithms/zoomCandidates'
 import { finishCrop, selectZoomSettings } from './finishedLooks'
-import { isNormalizedRect } from '../composition/engine/algorithms/cropConstraint'
+import { intersectionOverUnion, isNormalizedRect, viewportForZoom } from '../composition/engine/algorithms/cropConstraint'
 import { aestheticTrials } from '../color/recommendation/aestheticTrials'
 import { getPhotoModels, sampleRegion, type PhotoModels } from '../image/analysis/photoModels'
 import type { ZoomCapabilities } from '../shared/types/composition.types'
@@ -26,7 +26,7 @@ export interface AnalysisFrame {
 async function scoreZoomCandidates(request:BRequest, source:HTMLCanvasElement, candidates:ZoomCandidate[],
   models:PhotoModels, options:AnalysisOptions) {
   const {signal} = options
-  const windows = options.enableGuidance ? offsetWindows(request, options.zoomCapabilities) : []
+  const windows = options.enableGuidance ? offsetWindows(request, options.zoomCapabilities, options.trace) : []
   const base = request.image.zoomRatio
   const box = request.subject.bbox
   const center = options.enableGuidance ? candidates.filter(({zoomRatio,crop}) => zoomRatio === base ||
@@ -34,8 +34,19 @@ async function scoreZoomCandidates(request:BRequest, source:HTMLCanvasElement, c
       >= .04*crop.width - 1e-9) : candidates
   const pool = [...center, ...windows.map((crop,i) => ({...center[0], crop,
     id: request.frameId+'/offset/'+i, zoomRatio:base/crop.width, label:'偏心取景'}))]
+  const gaicStart = performance.now()
+  if (options.trace) {
+    const levels=framingZooms(request, options.zoomCapabilities ?? {})
+    options.trace('limits',{reference:base,maxZoom:options.zoomCapabilities?.maxZoomRatio,
+      shortSide:options.zoomCapabilities?.sourceShortSide,levels,subject:box})
+    for (const zoom of levels) if (!center.some(c=>c.zoomRatio===zoom)) {
+      options.trace('rejected',{crop:viewportForZoom(zoom/base),zoom,
+        reason:candidates.some(c=>c.zoomRatio===zoom) ? 'subject-margin' : 'incomplete-subject'})
+    }
+  }
   const scores = await models.gaic(source,pool.map(c=>c.crop),signal)
-  const allTrials=cropTrials(pool,scores,box,request.subject.label==='person')
+  const gaicMs = performance.now() - gaicStart
+  const allTrials=cropTrials(pool,scores,box,request.subject.label==='person',request.subject.scope==='part')
   const centerTrials = allTrials.slice(0,center.length)
   let offsetTrials = allTrials.slice(center.length)
   if (options.zoomCapabilities?.continuousZoom && offsetTrials.length > 7) {
@@ -46,12 +57,26 @@ async function scoreZoomCandidates(request:BRequest, source:HTMLCanvasElement, c
     for (const row of ordered) {
       if (!bySize.has(row.candidate.crop.width)) bySize.set(row.candidate.crop.width,row)
     }
-    offsetTrials = [...new Set([...bySize.values(),...ordered])].slice(0,7)
+    const bestGaic = ordered.reduce((a,b) => a.gaic >= b.gaic ? a : b)
+    const picks = [...new Set([...bySize.values(),bestGaic])]
+    for (const row of ordered) {
+      if (picks.length >= 7) break
+      if (picks.every(p => intersectionOverUnion(p.candidate.crop,row.candidate.crop) < .88)) picks.push(row)
+    }
+    offsetTrials = picks.slice(0,7)
   }
   const trials = [...centerTrials,...offsetTrials]
   const pixels=trials.map(t=>sampleRegion(source,t.candidate.crop,224,224))
+  const nimaStart = performance.now()
   const ratings=await models.aesthetic(pixels,signal)
   const ranked = rankPhotographs(trials,ratings,ratings[center.findIndex(c=>c.zoomRatio===base)],true)
+  if (options.trace) {
+    const ranks = new Map(ranked.map((row, index) => [row.id, {rank:index+1, score:row.score, ...row.modelScores}]))
+    options.trace('framing', {gaicMs, nimaMs:performance.now()-nimaStart, rows:allTrials.map(t => ({
+      id:t.candidate.id, crop:t.candidate.crop, zoom:t.candidate.zoomRatio, rule:t.intent,
+      gaic:t.gaic, normalizedGaic:t.learned, prior:t.prior, result:ranks.get(t.candidate.id) ?? null
+    }))})
+  }
   const centerIds = new Set(center.map(c=>c.id))
   const rankedCenters = ranked.filter(row => centerIds.has(row.id))
   return {ranked: rankedCenters, guidance: chooseOffset(rankedCenters,ranked.filter(row=>!centerIds.has(row.id)))}
@@ -98,10 +123,11 @@ type Progress = (message: string) => void
 export type AnalysisOptions = RecommendationOptions & {
   modelBaseUrl?: string
   framingOnly?: boolean
+  trace?: (stage: string, rows: unknown) => void
   enableGuidance?: boolean
   referenceZoom?: number
   zoomCapabilities?: ZoomCapabilities
-  subjectMetadata?: Pick<PhotoRequest['subject'], 'trackId' | 'label'>
+  subjectMetadata?: Pick<PhotoRequest['subject'], 'trackId' | 'label' | 'scope'>
 }
 
 
@@ -149,6 +175,7 @@ export async function analyzeZoomFrame(frame:AnalysisFrame, box:NormalizedRect, 
     }
   }
   if (options.enableGuidance && !models) compositionCandidates = compositionCandidates.filter(c => c.crop.width === 1)
+  options.trace?.('status',modelStatus)
   const framingStatus = models ? 'model' : 'geometry-fallback'
   const selections=selectZoomSettings(compositionCandidates)
   async function finish(selection: (typeof selections)[number]) {
@@ -213,7 +240,7 @@ export function analysisFailure(input: unknown, status: PhotoAnalysisFailure['st
 
 /** A applies the chosen zoom command to the same camera and uses crop only to preview the reference frame. */
 export async function analyzeFramePhoto(frame: AnalysisFrame, input: unknown,
-  options: Pick<AnalysisOptions, 'signal' | 'modelBaseUrl' | 'lutBaseUrl' | 'framingOnly'> = {}): Promise<BPhotoResponse> {
+  options: Pick<AnalysisOptions, 'signal' | 'modelBaseUrl' | 'lutBaseUrl' | 'framingOnly' | 'trace'> = {}): Promise<BPhotoResponse> {
   if (!validPhotoRequest(frame,input) || !frame.preview || frame.preview.width < 1 || frame.preview.height < 1) {
     return analysisFailure(input,'invalid_input','3.0 分析需要同帧编号、时间戳、有效的尺寸、主体框和设备倍率，以及转正的 sRGB 参考画面。')
   }
@@ -222,7 +249,7 @@ export async function analyzeFramePhoto(frame: AnalysisFrame, input: unknown,
     const label = subject.label
     const type = label === 'person' || label === 'animal' || label === 'object' ? label : 'other'
     const analysis=await analyzeZoomFrame(frame,subject.bbox,type,undefined,{
-      ...options,enableGuidance:input.enableGuidance,referenceZoom:input.image.zoomRatio,zoomCapabilities:input.image,subjectMetadata:{trackId:subject.trackId,label},
+      ...options,enableGuidance:input.enableGuidance,referenceZoom:input.image.zoomRatio,zoomCapabilities:input.image,subjectMetadata:{trackId:subject.trackId,label,scope:subject.scope},
     })
     return analysis.recommendations
   } catch (error) {

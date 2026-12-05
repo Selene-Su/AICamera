@@ -60,13 +60,19 @@ export async function aestheticTrials(source:HTMLCanvasElement, crop:NormalizedR
   return rerankFilterCandidates(candidates.map(c=>updated.get(candidateLookId(c)) ?? c),preference)
 }
 
+/** Quality of measured pixels, independent of the aesthetic model. */
+export function passesNaturalQuality(c: FilterCandidate, cast: number) {
+  const d=c.diagnostics!
+  return cast<=.085 && (d.skinRisk ?? 0)<.4 && (d.riskPenalty ?? 0)<18
+}
+
 /** The same thresholds apply to the SDK's own trials and Android-rendered trials. */
 export function scoreAestheticTrial(c: FilterCandidate, cast: number, score: number, baseline: number,
   features: ImageFeatures, strongTone: boolean): FilterCandidate {
   const d=c.diagnostics!
   if (!Number.isFinite(score)) throw Error('滤镜美学读数无效。')
   const delta=score-baseline
-  const natural=candidateLookId(c)==='standard' || (cast<=.085 && (d.skinRisk ?? 0)<.4 && (d.riskPenalty ?? 0)<18 &&
+  const natural=candidateLookId(c)==='standard' || (passesNaturalQuality(c,cast) &&
     !(strongTone && (features.hueCoverage?.chromatic ?? 0)>.12))
   const castPenalty=Math.min(20,Math.max(0,cast-.032)*130)
   const baseScore=Math.max(0,Math.min(100,d.baseScore+13*Math.tanh(delta/.25)-castPenalty))

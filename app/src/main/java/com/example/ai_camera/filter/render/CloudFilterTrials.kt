@@ -60,13 +60,15 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
 
     private fun recipes(proposals: List<CloudFilterProposal>): List<FilterRecipe> {
         val supported = proposals.filter { it.filterId in PRESETS && validStrength(it.strength) }
-            .distinctBy { it.filterId }.take(2)
+            .distinctBy { it.filterId }.take(3)
         // Reuse the proposed strength and compare its 55% variant on the same frame.
         // Quantize to the thousandth advertised in render_capabilities.
-        return listOf(originalRecipe()) + supported.flatMap { proposal ->
-            listOf(proposal.strength, (proposal.strength * .55f * 1000f).roundToInt().coerceAtLeast(1) / 1000f)
-                .distinct().map { strength -> LookCatalog.recipe(proposal.filterId, strength) }
+        val primary = supported.map { LookCatalog.recipe(it.filterId, it.strength) }
+        val weaker = supported.map { proposal ->
+            val strength = (proposal.strength * .55f * 1000f).roundToInt().coerceAtLeast(1) / 1000f
+            LookCatalog.recipe(proposal.filterId, strength)
         }
+        return (listOf(originalRecipe()) + primary + weaker).distinct()
     }
 
     private fun samplePixels(image: Bitmap) = IntArray(16 * 12) { index ->

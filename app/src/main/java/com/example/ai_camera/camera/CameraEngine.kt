@@ -75,6 +75,7 @@ class CameraEngine(
     // Colour validation is tied to this exact device build and shader revision.
     private val experimentalMedia3: Boolean = verifiedGpuLut(context),
     private val onRendererStatus: (String, String?) -> Unit = { _, _ -> },
+    private val interactiveLake: InteractiveLakeCamera? = null,
 ) : AutoCloseable {
     private val context = context.applicationContext
     private val mainExecutor = ContextCompat.getMainExecutor(context)
@@ -174,6 +175,7 @@ class CameraEngine(
     }
 
     private fun metadataCallback(version: Int) = object : CameraCaptureSession.CaptureCallback() {
+        private val lakeLens = interactiveLake.takeUnless { frontFacing }
         private var lastPhysical: String? = null
         override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
             if (version != generation || closed) return
@@ -186,7 +188,7 @@ class CameraEngine(
             fun cropZoom(crop: android.graphics.Rect?): Float? = if (
                 crop != null && crop.width() > 0 && crop.height() > 0 && sensor != null)
                 minOf(sensor.width().toFloat() / crop.width(), sensor.height().toFloat() / crop.height()) else null
-            val applied = sensorFrameZoom(ratio, requestedRatio, cropZoom(request.get(CaptureRequest.SCALER_CROP_REGION)),
+            val applied = lakeLens?.zoom ?: sensorFrameZoom(ratio, requestedRatio, cropZoom(request.get(CaptureRequest.SCALER_CROP_REGION)),
                 cropZoom(result.get(CaptureResult.SCALER_CROP_REGION)))
             if (timestamp != null && applied != null) synchronized(frameZoomHistory) {
                 if (frameZoomHistory.size >= 32) frameZoomHistory.remove(frameZoomHistory.keys.first())
@@ -633,12 +635,33 @@ class CameraEngine(
         bind()
     }
 
+    fun resetLakeView() {
+        interactiveLake?.reset { success ->
+            if (success && !closed) {
+                rearSettings.zoom = 1f
+                publish(state)
+            }
+        }
+    }
+
     fun setZoom(ratio: Float, completed: (Boolean) -> Unit = {}) {
         val active = camera
         if (active == null || !ratio.isFinite()) { completed(false); return }
         val version = generation
         val request = ++zoomRequestId
         val target = ratio.coerceIn(state.minZoom, state.maxZoom)
+        if (interactiveLake != null && !frontFacing) {
+            interactiveLake.setZoom(target) { success ->
+                if (!closed && version == generation && request == zoomRequestId) {
+                    if (success) {
+                        settings.zoom = target
+                        publish(state)
+                    }
+                    completed(success)
+                }
+            }
+            return
+        }
         val future = try {
             active.cameraControl.setZoomRatio(target)
         } catch (error: Exception) {
@@ -960,6 +983,9 @@ class CameraEngine(
     private fun publish(value: CameraState) {
         if (closed) return
         state = value.copy(capturing = saveSlot.busy, canRetrySave = saveSlot.canRetry)
+        if (interactiveLake != null && !state.isFrontFacing) {
+            state = state.copy(minZoom = 1f, maxZoom = InteractiveLakeCamera.MAX_ZOOM, zoomRatio = interactiveLake.zoom)
+        }
         onState(state)
     }
 

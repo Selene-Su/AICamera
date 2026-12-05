@@ -46,7 +46,7 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
         val shortSide = (captureViewportShortSide / maxOf(1f, anchor.zoomRatio)).toInt().coerceAtLeast(1)
         running = request
         if (!engine.submit(bitmap, frame.frameId, frame.timestampMs, track.toString(), target.label, anchor.box, maxZoom,
-                referenceZoom = anchor.zoomRatio, sourceShortSide = shortSide,
+                referenceZoom = anchor.zoomRatio, sourceShortSide = shortSide, regionSelection = state.targetOrigin == TargetOrigin.USER_REGION,
                 selectLookComposition = { publishFraming(request, it, shortSide, maxZoom) }) {
             finish(request, it)
         }) {

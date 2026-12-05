@@ -5,7 +5,7 @@ import type { ZoomCapabilities } from '../../shared/types/composition.types'
 import type { NormalizedRect } from '../../shared/types/image.types'
 
 /** Place the subject within the destination photograph while keeping all visible edges and margins. */
-export function offsetWindows(request: BRequest, caps: ZoomCapabilities = {}): NormalizedRect[] {
+export function offsetWindows(request: BRequest, caps: ZoomCapabilities = {}, trace?: (stage:string, row:unknown)=>void): NormalizedRect[] {
   const box = request.subject.bbox
   const cx = box.x + box.width/2, cy = box.y + box.height/2
   const windows: NormalizedRect[] = []
@@ -15,15 +15,21 @@ export function offsetWindows(request: BRequest, caps: ZoomCapabilities = {}): N
     const mx = Math.max(.04*size, .05*box.width), my = Math.max(.04*size, .05*box.height)
     const left = Math.max(0,box.x + box.width + mx - size), right = Math.min(1-size,box.x-mx)
     const top = Math.max(0,box.y + box.height + my - size), bottom = Math.min(1-size,box.y-my)
-    if (left > right + EPSILON || top > bottom + EPSILON) continue
-    const placements = [[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3]]
+    if (left > right + EPSILON || top > bottom + EPSILON) {
+      trace?.('rejected', {zoom, reason:'subject-margin', left, right, top, bottom})
+      continue
+    }
+    const placements = [[.5,.5],[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3]]
     // Also keep the existing left/right and vertical relationship to the surroundings.
     placements.push([cx,cy])
     for (const [ax,ay] of placements) {
       const x = Math.min(right, Math.max(left, cx - ax*size))
       const y = Math.min(bottom, Math.max(top, cy - ay*size))
       if (Math.hypot(x+size/2-.5,y+size/2-.5) < .015*size ||
-          windows.some(r => r.width === size && Math.hypot(r.x-x,r.y-y) < .025*size)) continue
+          windows.some(r => r.width === size && Math.hypot(r.x-x,r.y-y) < .025*size)) {
+        trace?.('rejected', {crop:{x,y,width:size,height:size}, zoom, reason:'center-or-duplicate'})
+        continue
+      }
       windows.push({x,y,width:size,height:size})
     }
   }

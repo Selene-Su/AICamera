@@ -126,7 +126,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
                     launch(image, ref, filterRequest = false, run = { api ->
                         api.plan(binding, image, box, anchor.point, anchor.zoomRatio, ref.min, ref.max, label, flip,
                             identity, origin, state.isFrontFacing && state.mirrorSelfie, appContext.takeIf { joint }, look,
-                            state.captureViewportShortSide ?: minOf(image.width, image.height))
+                            state.captureViewportShortSide)
                     }) { result ->
                         answer = result
                         val rect = result.crop
@@ -294,6 +294,13 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         alignedSince = -1L
         lastLuma = null
         return ++zoomAttempt
+    }
+
+    /** A slow anchor recovery must not turn an acknowledged lens position into a zoom failure. */
+    fun onZoomTimeout(attempt: Long, completedZoom: Float?): Boolean {
+        val target = geometry?.targetZoom
+        if (completedZoom != null && target != null && atZoom(completedZoom, target)) return false
+        return onZoomFailed(attempt)
     }
 
     fun onZoomFailed(attempt: Long): Boolean {

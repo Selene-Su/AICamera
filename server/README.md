@@ -2,6 +2,8 @@
 
 Android 负责选定主体、稳定跟踪、变焦及用本机滤镜生成预览。服务端接收 JPEG，以 `qwen3-vl-plus` 比较实际候选，在内存中保留方案绑定。模型请求采用非思考模式、JSON Object 和显式 JSON 提示词。模型每个阶段只调用一次。[阿里云视觉理解](https://help.aliyun.com/zh/model-studio/vision/) · [结构化输出](https://help.aliyun.com/zh/model-studio/qwen-structured-output)
 
+顺序构图可接收整数 `capture_short_side`，表示参考倍率折算前的拍照视口短边。字段存在时，服务按真实可用短边约束裁切，并保留原取景。相机可为至多三种色调生成试片，原色和所有强度合计至多五张。逐图示例见[专项复盘](../docs/核心决策专项复盘.md)。
+
 ## 本机运行
 
 在项目根目录执行下列命令，Python 需要 3.10 或更高版本。服务启动时读取平台工作空间的兼容地址和密钥。

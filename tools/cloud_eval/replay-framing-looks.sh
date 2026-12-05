@@ -54,6 +54,6 @@ created=true
 "${adb[@]}" shell cmd power wakeup
 AICAMERA_SERIAL="$serial" "$root/scripts/run-device-tests.sh" \
     'com.example.ai_camera.camerab.FixedFramingLookReplayTest#testRankAndRenderFixedPhotos' \
-    "$out/instrumentation.txt" -e fixedFramingLooks true
+    "$out/instrumentation.txt" -e fixedFramingLooks true -e decisionTrace "${AICAMERA_DECISION_TRACE:-false}"
 source "$root/tools/cloud_eval/device-files.sh"
 pull_archive "$stage/results" "$out"

@@ -16,6 +16,7 @@ export interface PhotoRequest {
         trackId: string;
         label: string;
         bbox: NormalizedRect;
+        scope?: 'part' | 'whole';
     };
     enableGuidance?: boolean;
 }
@@ -79,6 +80,7 @@ export interface BRequest {
     subject: {
         trackId: string;
         label: string;
+        scope?: 'part' | 'whole';
         bbox: NormalizedRect;
         coordinateSpace: 'normalized-oriented-image';
     };

@@ -67,7 +67,7 @@ internal class CloudCameraApi(private val baseUrl: String) {
              zoom: Float, minZoom: Float, maxZoom: Float, label: String, flipForPhoto: Boolean,
              identity: CloudRequestIdentity? = null, origin: TargetOrigin = TargetOrigin.USER_OBJECT,
              mirrored: Boolean = false, jointContext: Context? = null, look: PhotoLook = PhotoLook(),
-             captureShortSide: Int = minOf(image.width, image.height)): PlanAnswer {
+             captureShortSide: Int? = null): PlanAnswer {
         val pixels = photoOrientation(image, flipForPhoto)
         val bytes = try {
             ByteArrayOutputStream().use { out ->
@@ -90,7 +90,8 @@ internal class CloudCameraApi(private val baseUrl: String) {
             .put("anchor", array(x, anchor.y)).put("reference_zoom", zoom.toDouble())
             .put("zoom_range", array(minZoom, maxZoom)).put("photo_aspect", image.width.toDouble() / image.height)
         if (identity != null) identity.write(request.put("render_capabilities", capabilities()))
-        if (jointContext != null) request.put("selection_strategy", "joint").put("capture_short_side", captureShortSide)
+        captureShortSide?.let { request.put("capture_short_side", it) }
+        if (jointContext != null) request.put("selection_strategy", "joint")
         var response = post("/v1/composition", request, PLAN_TIMEOUT_MS)
         binding.verify(response)
         identity?.verify(response)
@@ -141,6 +142,9 @@ internal class CloudCameraApi(private val baseUrl: String) {
         val crop = NormalizedBox(rect.number(0), rect.number(1), rect.number(2), rect.number(3))
         require(crop.width > 0f && crop.height > 0f && abs(crop.width - crop.height) < .001f &&
             x in crop.left..crop.right && anchor.y in crop.top..crop.bottom)
+        if (captureShortSide != null && decision == "refine") {
+            require(crop.width * captureShortSide / maxOf(1f, zoom) >= 480f - .001f)
+        }
         if (decision == "keep") require(crop == NormalizedBox(0f, 0f, 1f, 1f))
         val center = response.getJSONArray("center")
         val computedZoom = zoom / crop.width

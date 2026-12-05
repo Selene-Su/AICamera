@@ -2,6 +2,9 @@
 
 A 从包内 `dist/index.js` 导入两个本地函数。先用 `analyzePhoto` 获取倍率与滤镜推荐，再用 `renderLook` 把选中的配方画到 Canvas。SDK 包版本为 3.1.0，`analyzePhoto` 的 JSON 契约仍为 3.0，两个函数的 TypeScript 声明均由 `dist/index.d.ts` 导出。
 
+宿主可通过 `subject.scope` 传递已确认的点选范围（`whole` 整体或 `part` 局部）；省略时沿用整体取景逻辑。Android 用 `rankRenderedLooks` 比较原生试片，先检验画质、去除相近像素，再送至多九张进入 NIMA；均衡模式以 0.045 的相对原色分差决定是否自动切换。诊断回调按调用启用，正常拍摄默认关闭。
+
+
 ## A → B 请求
 
 公开入口为 `await analyzePhoto(pixels, request, options?)`。第一个参数接受转正的 sRGB 像素：`ImageData`、`HTMLCanvasElement` 或 `{ width, height, data }`，其中 `data` 是行优先、紧密排列的 RGBA8 字节数组。第二个参数描述同一帧，第三个可选参数提供资源目录和取消信号。返回值是可序列化的 `BPhotoResponse`；函数由宿主直接调用。

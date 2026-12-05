@@ -39,6 +39,7 @@ import com.example.ai_camera.camera.PhotoSaveResult
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.RawFilmThumbnail
 import com.example.ai_camera.camera.PhotoSequence
+import com.example.ai_camera.camera.InteractiveLakeCamera
 import com.example.ai_camera.camera.CameraEngine
 import com.example.ai_camera.camera.CameraState
 import com.example.ai_camera.camera.ZoomTransitionGate
@@ -66,6 +67,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Composition root: camera, detector and guidance can be developed independently. */
 class MainActivity : ComponentActivity() {
+    private val interactiveLake by lazy { InteractiveLakeCamera.create() }
     private val worker = Executors.newSingleThreadExecutor()
     private val frameIngress = Executors.newSingleThreadExecutor()
     private val diagnosticsWorker = Executors.newSingleThreadExecutor()
@@ -439,6 +441,7 @@ class MainActivity : ComponentActivity() {
         if (diagnosticReceiverRegistered) unregisterReceiver(diagnosticReceiver)
         handler.removeCallbacksAndMessages(null)
         camera?.close()
+        interactiveLake?.close()
         imageDispatcher.close()
         tracker?.close()
         levelGuide?.close()
@@ -571,6 +574,14 @@ class MainActivity : ComponentActivity() {
         })
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                val lake = interactiveLake ?: return false
+                if (cameraState.isFrontFacing || !analysisActive() || guidance.currentTrackId == null || manualZoomActive || zoomTransition.isBlocking ||
+                    preview.width == 0 || preview.height == 0) return false
+                lake.pan(distanceX / preview.width, distanceY / preview.height,
+                    preview.width.toFloat() / preview.height)
+                return true
+            }
             override fun onLongPress(e: MotionEvent) {
                 if (!canShoot() || manualZoomActive || !previewTouchActive) return
                 if (cameraState.focusLocked) {
@@ -1010,7 +1021,7 @@ class MainActivity : ComponentActivity() {
                 toast(message)
                 if (!cameraState.ready) { permissionHint.text = message; permissionHint.visibility = View.VISIBLE }
             }
-        }, onRendererStatus = { renderer, error ->
+        }, interactiveLake = interactiveLake, onRendererStatus = { renderer, error ->
             filters.setRendererState(renderer, error)
             cameraUi.updateFilter(filters.currentState(), filterAnalysisAvailable())
         }).also { engine ->
@@ -1173,7 +1184,10 @@ class MainActivity : ComponentActivity() {
         displayedDeviceZoom = canApply && deviceGuide?.phase == GuideVisualPhase.ZOOM
         applyZoom.isEnabled = canApply
         updateDeviceLookRequest(presentation, raw, group, now)
-        cameraUi.updateGuidancePresentation(presentation, canApply, reviewLooks)
+        val instruction = if (interactiveLake != null && !cameraState.isFrontFacing && presentation.phase == GuideVisualPhase.ALIGN &&
+            presentation.destination?.let { kotlin.math.hypot(it.x - .5f, it.y - .5f) > .02f } == true)
+            presentation.copy(message = "拖动取景，将彩环对准中央白点") else presentation
+        cameraUi.updateGuidancePresentation(instruction, canApply, reviewLooks)
     }
 
     private fun updateDeviceLookRequest(p: GuidancePresentation, subject: GuidanceState?, group: org.json.JSONObject?, now: Long) {
@@ -1265,6 +1279,7 @@ class MainActivity : ComponentActivity() {
             (mode == AiMode.DEVICE && cameraState.isFrontFacing) || (mode == AiMode.CLOUD && cloudSession == null)) return
         if (mode == AiMode.DEVICE) prepareDeviceAnalysis()
         aiMode = mode
+        if (mode == null) camera?.resetLakeView()
         aiPaused = false
         basicGuide = aiEnabled && !cameraState.analysisAvailable
         cameraUi.updateAi(aiEnabled && lensSupportsGuidance())
@@ -1410,7 +1425,8 @@ class MainActivity : ComponentActivity() {
         } else if (deviceAttempt == true) renderGuidance(currentGuidance)
         else invalidateForZoom()
         if (guidedAttempt != null) handler.postDelayed({
-            if (cloud === cloudAtRequest && cloudAtRequest.onZoomFailed(guidedAttempt)) {
+            val completedZoom = currentZoom().takeUnless { zoomTransition.isRequestPending }
+            if (cloud === cloudAtRequest && cloudAtRequest.onZoomTimeout(guidedAttempt, completedZoom)) {
                 zoomTransition.reset()
                 PipelineDiagnostics.count("cloud_zoom_confirmation_timeout")
                 renderGuidance(currentGuidance)

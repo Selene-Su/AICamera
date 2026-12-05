@@ -12,7 +12,7 @@ export interface RenderedLookVariant {
     scenes: string[];
     qualityPolicy: string;
 }
-export declare function rankRenderedLooks(variants: RenderedLookVariant[], width: number, height: number, rgba: Uint8ClampedArray, subjectBox: NormalizedRect, subjectType: string, signal?: AbortSignal, modelBaseUrl?: string | URL): Promise<{
+export declare function rankRenderedLooks(variants: RenderedLookVariant[], width: number, height: number, rgba: Uint8ClampedArray, subjectBox: NormalizedRect, subjectType: string, signal?: AbortSignal, modelBaseUrl?: string | URL, trace?: (stage: string, rows: unknown) => void): Promise<{
     looks: {
         role: "original" | "filter";
         lookId: string;

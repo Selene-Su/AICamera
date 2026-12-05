@@ -33,6 +33,21 @@ def proposals(*rects):
 
 
 class SceneGeometryTests(unittest.TestCase):
+    def test_capture_pixel_budget_applies_to_model_and_program_at_nonunit_zoom(self):
+        body = reference_body() | {"capture_short_side": 960}
+        ref = Reference.read(body)
+        checked = []
+        crops = make_candidates(ref, parse_assessment(proposals([.2, .2, .55, .55])), checked)
+        self.assertGreater(len(crops), 1)
+        self.assertTrue(any(r.get("reason") == "PIXEL_BUDGET" for r in checked))
+        for item in crops:
+            left, _, right, _ = item["crop_rect"]
+            self.assertGreaterEqual((right - left)*960/1.6 + 1e-6, 480)
+        self.assertEqual(make_candidates(Reference.read(body | {"capture_short_side": 320}),
+                                         parse_assessment(proposals())), [crops[0]])
+        with self.assertRaises(Invalid):
+            Reference.read(body | {"capture_short_side": -1})
+
     def test_replaces_only_last_program_when_full_and_compares_real_pixels(self):
         body = reference_body()
         raw = proposals([.16, .13, .56, .53], [.05, .12, .59, .66], [.09, .05, .89, .85])

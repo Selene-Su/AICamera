@@ -283,6 +283,24 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
         } finally { ui { session.close() }; source.recycle(); server.close() }
     }
 
+    fun testZoomAcknowledgedDuringAnchorRecoveryKeepsThePlan() {
+        val server = Server(hold = false)
+        val source = coloredSource()
+        val session = CloudCameraSession(instrumentation.targetContext, server.url, { _, _ -> true }, {}, {})
+        try {
+            lock(session)
+            offer(session, source, now)
+            awaitPhase(session, GuideVisualPhase.ALIGN)
+            val attempt = ui { session.onZoomRequested() }
+            assertEquals(GuideVisualPhase.RECOVERING, guide(session, .3f, .6f, zoom = 3f, lost = true).phase)
+            assertFalse(ui { session.onZoomTimeout(attempt, 3f) })
+            assertEquals(1, ui { session.applyingZoomSessionId })
+            assertEquals(1, server.requests)
+            guide(session, .3f, .6f, zoom = 3f)
+            assertNull(ui { session.applyingZoomSessionId })
+        } finally { ui { session.close() }; source.recycle(); server.close() }
+    }
+
     fun testUnconfirmedZoomHasARecoverableExitAndNoFilterUpload() {
         val server = Server(hold = false)
         val source = coloredSource()
@@ -294,7 +312,7 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
             val attempt = ui { session.onZoomRequested() }
             assertEquals(GuideVisualPhase.SETTLING, guide(session, .4f, .55f).phase)
             assertFalse(ui { session.onZoomFailed(attempt - 1) })
-            assertTrue(ui { session.onZoomFailed(attempt) })
+            assertTrue(ui { session.onZoomTimeout(attempt, 1.5f) })
             awaitPhase(session, GuideVisualPhase.PAUSED)
             assertTrue(ui { session.retryFailedRequest() })
             awaitPhase(session, GuideVisualPhase.ALIGN)

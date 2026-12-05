@@ -39,6 +39,7 @@ class Reference:
     selection_scope: str | None = None
     capabilities: dict | None = None
     explicit_context: bool = False
+    capture_short_side: int | None = None
 
     @classmethod
     def read(cls, body):
@@ -55,6 +56,9 @@ class Reference:
         intent = string(body["intent"], "intent") if "intent" in body else None
         source = choice(body["selection_source"], "selection_source", ("object", "region")) if "selection_source" in body else None
         scope = choice(body["selection_scope"], "selection_scope", SELECTION_SCOPES) if "selection_scope" in body else None
+        short_side = body.get("capture_short_side")
+        if short_side is not None and (type(short_side) is not int or not 1 <= short_side <= 32768):
+            raise Invalid("invalid capture_short_side")
         capabilities = read_capabilities(body)
         image = decode_frame(body.get("image_jpeg"))
         try:
@@ -66,7 +70,7 @@ class Reference:
             raise
         explicit = source is not None or scope is not None or capabilities is not None
         return cls(ids, image, subject, anchor, zoom, limits, required, label, intent, source, scope,
-                   capabilities, explicit)
+                   capabilities, explicit, short_side)
 
     @property
     def description(self):
@@ -101,7 +105,7 @@ intent（若用户未写明则保守推断）、required_regions（需要保留�
 proposals 为 0 至 3 项，每项有 crop_rect、shot_type（environmental_portrait/full_body/half_body/object/scene）和 required_regions。
 同画幅裁框的归一化宽度等于高度。若有价值，给出保留环境和突出主体的不同构图；良好原图或不确定的主体允许零提案。
 required_regions 指明确需要保留的可见部分，不得泛指整张照片。不要返回倍率或校准坐标。
-已声明 render_capabilities 时可附 filter_proposals（0 至 2 项 filter_id、strength、goal）。这只是色调草案，稍后由实际试片验证。
+已声明 render_capabilities 时可附 filter_proposals（0 至 3 项不同色调的 filter_id、strength、goal，可保留原色）。这只是色调草案，稍后由实际试片验证。
 元数据："""
 
 
@@ -110,7 +114,7 @@ COMPARE_PROMPT = """逐张比较真实裁图。主体和意图已在 subject_con
 只有原图已合适时选择 keep；其他可执行构图可用时选择 refine。仅当所有候选都明显无法完成意图时才选择 need_reframe，
 并用画面依据给出重新取景建议。只从已提供的照片编号中选择，不提出新框、倍率或精确位移。
 只返回 JSON 对象，含 decision、candidate_id、reason（简短的实际画面依据）。keep 对应 c0，refine 对应已有非 c0，need_reframe 对应 null。
-存在渲染能力时可更新 filter_proposals（0 至 2 项 filter_id、strength、goal），仅是随后生成实际试片的草案。
+存在渲染能力时可更新 filter_proposals（0 至 3 项不同色调的 filter_id、strength、goal，可保留原色），仅是随后生成实际试片的草案。
 元数据："""
 
 
@@ -328,6 +332,14 @@ def make_candidates(ref, assessment, audit=None, *, geometry_enabled=False):
     accepted = [_original()]
     # Keep the Float-converted Android crop inside the zoom limit.
     minimum = min(1.0, (ref.zoom / ref.zoom_range[1]) * (1 + 1e-6))
+
+    if ref.capture_short_side is not None:
+        effective = ref.capture_short_side / max(1, ref.zoom)
+        pixel_minimum = min(1., MIN_GEOMETRY_PIXELS / effective)
+        if pixel_minimum > minimum:
+            audit.append({"source": "capture", "status": "constraint", "reason": "PIXEL_BUDGET",
+                          "effective_short_side": effective, "minimum_fraction": pixel_minimum})
+            minimum = pixel_minimum
 
     def add(rect, shot, regions, **origin):
         entry = {**origin, "crop_rect": rect, "shot_type": shot}

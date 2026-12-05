@@ -50,6 +50,9 @@ export function selectFinishedLooks(candidates: readonly FilterCandidate[], pref
   const filters = selectDiverseFilterIds(eligible, 2).map(result)
     .sort((a, b) => b.lookScore! - a.lookScore!)
   const looks = [result('standard'), ...filters]
-  const preferred = looks.reduce((best, look) => (look.lookScore ?? -1) > (best.lookScore ?? -1) ? look : best)
-  return {looks, recommendedLookId: preferred.lookId}
+  const best = looks.reduce((leader, look) => (look.lookScore ?? -1) > (leader.lookScore ?? -1) ? look : leader)
+  const original = looks[0]
+  const margin = preference === 'balanced' ? .045 : 0
+  const keep = original.lookScore !== null && (best.lookScore ?? 0) - original.lookScore < margin
+  return {looks, recommendedLookId: keep ? original.lookId : best.lookId}
 }

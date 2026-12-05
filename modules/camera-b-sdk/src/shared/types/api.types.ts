@@ -7,7 +7,7 @@ export interface PhotoRequest {
   frameId: string
   timestampMs: number
   image: {width: number; height: number; orientation: 'upright'; colorSpace: 'sRGB'; zoomRatio: number} & ZoomCapabilities
-  subject: {trackId: string; label: string; bbox: NormalizedRect}
+  subject: {trackId: string; label: string; bbox: NormalizedRect; scope?: 'part' | 'whole'}
   enableGuidance?: boolean
 }
 
@@ -68,5 +68,5 @@ export interface BRequest {
   schemaVersion: '1.0'
   frameId: string
   image: { width: number; height: number; orientation: string; zoomRatio: number; colorSpace: string }
-  subject: { trackId: string; label: string; bbox: NormalizedRect; coordinateSpace: 'normalized-oriented-image' }
+  subject: { trackId: string; label: string; scope?: 'part' | 'whole'; bbox: NormalizedRect; coordinateSpace: 'normalized-oriented-image' }
 }

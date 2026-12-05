@@ -10,6 +10,7 @@ export type { NormalizedRect } from '../shared/types/image.types.js';
 export interface AnalyzePhotoOptions {
     /** Stop after geometry when the host will score its own rendered pixels. */
     framingOnly?: boolean;
+    trace?: (stage: string, rows: unknown) => void;
     /** ONNX weights, availability.json and ORT WASM/MJS directory. Relative overrides use the host document URL. */
     modelBaseUrl?: string | URL;
     /** Verified external LUT files, under their original basenames. */

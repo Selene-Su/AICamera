@@ -1,5 +1,5 @@
 // Every plane was rendered from the same ungraded crop by the Android photo renderer.
-async function rankCrop(job, group, rankRenderedLooks, signal) {
+async function rankCrop(job, group, rankRenderedLooks, signal, trace) {
   const {crop} = group;
   const box = job.request.subject.bbox;
   const left = Math.max(0, (box.x - crop.x) / crop.width);
@@ -13,7 +13,7 @@ async function rankCrop(job, group, rankRenderedLooks, signal) {
     const buffer = await response.arrayBuffer();
     const dimensions = new DataView(buffer);
     return await rankRenderedLooks(job.variants, dimensions.getUint32(0), dimensions.getUint32(4),
-      new Uint8ClampedArray(buffer, 8), subject, job.request.subject.label, signal);
+      new Uint8ClampedArray(buffer, 8), subject, job.request.subject.label, signal, undefined, trace);
   } catch (error) {
     signal.throwIfAborted();
     const recipe = job.variants[0].recipe;
@@ -46,8 +46,10 @@ window.addEventListener("message", event => {
       if (!response.ok) throw Error("相机画面已过期");
       const {width, height} = job.request.image;
       const pixels = new Uint8Array(await response.arrayBuffer());
+      const stages = {};
+      const trace = job.diagnostics ? (name, item) => (stages[name] ??= []).push(item) : undefined;
       const result = await analyzePhoto({width, height, data: pixels}, job.request, {
-        signal: controller.signal, framingOnly: Boolean(job.variants)
+        signal: controller.signal, framingOnly: Boolean(job.variants), trace
       });
       if (job.variants && result.status === "ok") {
         const groups = [...result.compositions];
@@ -67,9 +69,10 @@ window.addEventListener("message", event => {
         }
         for (const group of selected) {
           controller.signal.throwIfAborted();
-          Object.assign(group, await rankCrop(job, group, rankRenderedLooks, controller.signal));
+          Object.assign(group, await rankCrop(job, group, rankRenderedLooks, controller.signal, trace));
         }
       }
+      if (trace) result.decisionTrace = stages;
       if (!controller.signal.aborted) port.postMessage(JSON.stringify({id: job.id, result}));
     } catch (error) {
       if (!controller.signal.aborted) port.postMessage(JSON.stringify({id: job.id, error: String(error)}));

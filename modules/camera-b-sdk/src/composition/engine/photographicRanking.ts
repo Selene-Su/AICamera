@@ -42,17 +42,28 @@ export interface CropTrial {
 }
 
 /** Combine raw GAIC readings and subject framing for candidates of the same aspect ratio. */
-export function cropTrials<T extends CompositionCandidate>(pool: T[], scores: number[], box: NormalizedRect, person: boolean) {
+export function cropTrials<T extends CompositionCandidate>(pool: T[], scores: number[], box: NormalizedRect, person: boolean, localSelection=false) {
   if (!pool.length || scores.length !== pool.length || scores.some(s => !Number.isFinite(s))) throw Error('构图模型候选分数无效。')
   const widest = pool.reduce((a, c) => area(c.crop) > area(a.crop) ? c : a)
   const baseExtent = Math.max(box.width / widest.crop.width, box.height / widest.crop.height)
   const frameEdges=[box.x,box.y,1-box.x-box.width,1-box.y-box.height]
   const protect = baseExtent >= .80 || frameEdges.filter(gap=>gap<=.002).length>=2
+  // A confirmed local tap describes detail, even when the full subject fills the surroundings.
+  // Measure achievable subject size in this legal pool. A tiny remaining zoom interval
+  // should not amplify an imperceptible move into strong evidence for a crop.
+  const maxExtent=Math.max(...pool.map(c=>Math.max(box.width/c.crop.width,box.height/c.crop.height)))
+  const targetExtent=Math.min(person ? .71 : .84,maxExtent)
+  const localGain=targetExtent-baseExtent
   const top = Math.max(...scores), low = Math.min(...scores)
   return pool.map((candidate, i) => {
     // Limit amplification of a tiny raw difference. GAIC scores are local to one photograph.
     const learned = 1 - (top - scores[i]) / Math.max(.65, top - low)
-    const intent = framing(candidate.crop, box, person, area(widest.crop), protect)
+    let intent = framing(candidate.crop, box, person, area(widest.crop), protect)
+    if (localSelection && !protect && localGain >= .08) {
+      const extent=Math.max(box.width/candidate.crop.width,box.height/candidate.crop.height)
+      const detail=unit((extent-baseExtent)/localGain)
+      intent=.65*detail+.20*breathing(candidate.crop,box)+.15*intent
+    }
     const prior = (protect ? .84 : .69) * intent + (protect ? .16 : .31) * learned
     return { candidate, gaic:scores[i], learned, intent, protect, prior }
   })
