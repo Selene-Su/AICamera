@@ -70,8 +70,11 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
 #page-camera.active{display:grid;width:100%;height:100%;animation:none}
 .phone:has(.camera-viewport){min-height:0}
 .phone:has(.camera-viewport)>.statusbar,.phone:has(.camera-viewport)>.app-header,.phone:has(.camera-viewport)::before{display:none}
-:root{--finder-base:#050505;--finder-ink:#f5f5f4;--finder-muted:#aaa9a7;--finder-button:#202020;--finder-current:#bee8e9;--finder-choice:#203638;--finder-line:#484848;--finder-disabled:#838382;--finder-shutter:#fcfbf8}
-:root[data-theme="light"]{--finder-base:#f7f6f3;--finder-ink:#1c1e1d;--finder-muted:#5e625f;--finder-button:#e7e7e2;--finder-current:#075156;--finder-choice:#d5e7e5;--finder-line:#b3b6af;--finder-disabled:#767972;--finder-shutter:#fff}
+:root{--finder-base:#050505;--finder-ink:#f5f5f4;--finder-muted:#aaa9a7;--finder-button:#202020;--finder-current:#bee8e9;--finder-choice:#203638;--finder-line:#484848;--finder-disabled:#838382;
+  --shutter-disc:#fff;--shutter-ring:#fff;--shutter-edge:#000b;--mode-ink:#ffc247;--assisted-mode-ink:#c2f2f4;--assisted-ring:conic-gradient(from 90deg,#c2f2f4,#adccfa,#ecc8e5,#fac2b2,#fff8f1,#c2f2f4)}
+:root[data-theme="light"]{--finder-base:#f7f6f3;--finder-ink:#1c1e1d;--finder-muted:#5e625f;--finder-button:#e7e7e2;--finder-current:#075156;--finder-choice:#d5e7e5;--finder-line:#b3b6af;--finder-disabled:#767972;
+  --shutter-disc:#2d2d2d;--shutter-ring:#232323;--shutter-edge:#fffb;--mode-ink:#754600;--assisted-mode-ink:#15515d;--assisted-ring:conic-gradient(from 90deg,#286976,#395b94,#8a477a,#955144,#555557,#286976)}
+.native-finder:has(.finder-ai[aria-pressed="true"]):has(.finder-shutter:enabled){--mode-ink:var(--assisted-mode-ink);--shutter-ring:var(--assisted-ring);--shutter-disc:linear-gradient(135deg,#f1ffff,#f9f9fb,#fbefec)}
 .native-finder{width:100%;height:100%;min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(40px,1fr) min(133.33cqw,67cqh) minmax(34px,.49fr) minmax(57px,1.35fr);color:var(--finder-ink);background:var(--finder-base);isolation:isolate}
 .native-finder button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .finder-toolbar,.finder-modes,.finder-capture{display:flex;align-items:center}
@@ -98,15 +101,15 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
 .finder-ai[aria-pressed="true"]{color:#132626;background:#d4eee9}
 .finder-modes{grid-area:3/1;justify-content:center;gap:clamp(1px,.8cqw,5px);padding:0 5px}
 .finder-mode{padding:3px 1px;min-width:clamp(36px,11.8cqw,50px);height:100%;max-height:47px;position:relative;font-size:clamp(11px,3.15cqw,14px);color:var(--finder-muted);font-weight:550;white-space:nowrap}
-.finder-mode[aria-pressed="true"]{color:var(--finder-current);font-weight:750}
+.finder-mode[aria-pressed="true"]{color:var(--mode-ink);font-weight:750}
 .finder-mode[aria-pressed="true"]:before{content:"";position:absolute;top:2px;left:50%;width:16px;height:2px;border-radius:2px;background:currentColor;transform:translateX(-50%)}
 .finder-zoom{min-width:38px;height:30px;border:1px solid var(--finder-line);border-radius:20px;color:var(--finder-current);font-size:11px;font-variant-numeric:tabular-nums;margin-left:4px}
 .finder-current-mode{display:none}
 .finder-capture{grid-area:4/1;justify-content:space-around;padding:0 3% min(3.5cqh,25px)}
 .finder-control{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;width:clamp(44px,13cqw,54px);height:clamp(44px,13cqw,54px);padding:0}
 .finder-thumb{width:82%;height:82%;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px var(--finder-line)}
-.finder-shutter{width:clamp(49px,16.9cqw,69px);height:clamp(49px,16.9cqw,69px);border-radius:50%;background:conic-gradient(from 25deg,#c5e5e2,#b5d3e7,#d6c4dd,#edbcb0,#c5e5e2);padding:3px;box-shadow:0 0 0 1px var(--finder-line)}
-.finder-shutter span{width:100%;height:100%;border:2px solid #282a2b;border-radius:50%;background:var(--finder-shutter)}
+.finder-shutter{width:clamp(49px,16.9cqw,69px);height:clamp(49px,16.9cqw,69px);border:1px solid var(--shutter-edge);border-radius:50%;background:var(--shutter-ring);padding:2px}
+.finder-shutter span{width:100%;height:100%;border:2px solid var(--finder-base);border-radius:50%;background:var(--shutter-disc)}
 .finder-shutter:active:not(:disabled){transform:scale(.96)}
 .finder-switch{border-radius:50%;background:var(--finder-button)}
 .finder-panel{position:absolute;z-index:4;inset:clamp(43px,8cqh,76px) 9px auto;max-height:calc(100% - 78px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 10px 32px #0004}
@@ -123,7 +126,7 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
  .finder-frame{grid-area:2/1;justify-self:center;width:min(100%,calc((100cqh - clamp(40px,14cqh,54px)) * 1.3333))}
  .finder-modes{grid-area:1/2;gap:2px;padding:0;justify-content:space-evenly}
  .finder-mode{display:none}
- .finder-current-mode{display:inline-grid;font-size:12px;padding:0 4px;min-width:0;color:var(--finder-current)}
+ .finder-current-mode{display:inline-grid;font-size:12px;padding:0 4px;min-width:0;color:var(--mode-ink)}
  .finder-zoom{margin:0}
  .finder-capture{grid-area:2/2;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:2px 0 clamp(5px,3cqh,14px)}
  .finder-control{width:clamp(35px,11.8cqh,54px);height:clamp(35px,11.8cqh,54px)}
