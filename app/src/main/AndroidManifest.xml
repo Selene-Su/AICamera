@@ -20,6 +20,7 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
         </provider>
+        <activity android:name=".gallery.GalleryActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ShotReviewActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

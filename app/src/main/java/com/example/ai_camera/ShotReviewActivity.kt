@@ -2,6 +2,9 @@ package com.example.ai_camera
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -12,11 +15,18 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import com.example.ai_camera.filter.FilterPresetId
+import com.example.ai_camera.gallery.GalleryActivity
+import com.example.ai_camera.gallery.GalleryNavigation
+import com.example.ai_camera.gallery.GalleryWidgets
 import com.example.ai_camera.review.ShotReviewModel
 import org.json.JSONObject
 import kotlin.math.roundToInt
@@ -26,6 +36,12 @@ class ShotReviewActivity : ComponentActivity() {
     private lateinit var model: ShotReviewModel
     private lateinit var preview: ImageView
     private lateinit var save: Button
+    private lateinit var submit: Button
+    private val widgets by lazy { GalleryWidgets(this) }
+    private val gallery = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK && it.data?.getStringExtra("tab") == "camera") leave()
+        else if (it.data?.getBooleanExtra("source_unavailable", false) == true) model.sourceUnavailable()
+    }
     private lateinit var resume: Button
     private lateinit var header: Button
     private lateinit var cards: LinearLayout
@@ -42,58 +58,77 @@ class ShotReviewActivity : ComponentActivity() {
         model = ViewModelProvider(this)[ShotReviewModel::class.java]
         model.open(intent, savedInstanceState)
         collapsed = savedInstanceState?.getBoolean("collapsed") ?: false
-        val root = vertical().apply { setBackgroundColor(0xff151515.toInt()) }
+        val root = vertical().apply { setBackgroundColor(widgets.background) }
         setContentView(root)
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = widgets.background
+            if (Build.VERSION.SDK_INT >= 26) window.navigationBarColor = widgets.background
+        }
+        WindowInsetsControllerCompat(window, root).apply {
+            isAppearanceLightStatusBars = !widgets.dark
+            isAppearanceLightNavigationBars = !widgets.dark
+        }
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val sys = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(sys.left + dp(16), sys.top + dp(4), sys.right + dp(16), sys.bottom + dp(12))
+            v.setPadding(sys.left, sys.top, sys.right, sys.bottom)
             insets
         }
+        val content = vertical().apply { setPadding(dp(12), 0, dp(12), dp(4)) }
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         val heading = FrameLayout(this)
-        heading.addView(label("拍照 · 成片", 17), FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
+        heading.addView(label("成片回看", 17), FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
         heading.addView(button("‹", "返回拍摄") { leave() }.apply { textSize = 26f },
-            FrameLayout.LayoutParams(dp(44), -1, Gravity.START))
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(48)))
-        root.addView(label(intent.getStringExtra("meta").orEmpty(), 12).apply {
-            setTextColor(0xffa6a69d.toInt())
-        }, LinearLayout.LayoutParams(-1, dp(26)))
-        preview = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "当前成片"
-            setBackgroundColor(0xff0f0f0f.toInt())
+            FrameLayout.LayoutParams(dp(48), -1, Gravity.START))
+        content.addView(heading, LinearLayout.LayoutParams(-1, dp(48)))
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val body = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        content.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        preview = widgets.picture("当前成片", crop = false)
+        body.addView(preview, if (landscape) LinearLayout.LayoutParams(0, -1, 1.2f)
+            else LinearLayout.LayoutParams(-1, 0, 1f))
+        val controls = vertical()
+        if (landscape) {
+            val scroll = ScrollView(this).apply { addView(controls); isFillViewport = true }
+            body.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(10) })
+        } else body.addView(controls, LinearLayout.LayoutParams(-1, -2))
+        intent.getStringExtra("meta")?.takeIf { it.isNotBlank() }?.let {
+            controls.addView(label(it, 12).apply { setTextColor(widgets.muted) })
         }
-        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
         val tray = vertical().apply {
-            setPadding(dp(8), 0, dp(8), dp(8))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
-                0xff2d2e35.toInt(), 0xff16171d.toInt(), 0xff1b1c22.toInt())).apply {
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0x29ffffff)
-            }
+            setPadding(dp(8), 0, dp(8), dp(6))
+            background = widgets.box(widgets.surface, 16, outline = true)
         }
-        root.addView(tray, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        controls.addView(tray, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         header = button("AI 滤镜推荐") { collapsed = !collapsed; refresh() }
         tray.addView(header, LinearLayout.LayoutParams(-1, dp(42)))
         reason = label(model.reason, 12).apply {
-            setTextColor(0xffceced1.toInt())
-            setPadding(dp(4), 0, dp(4), dp(6))
+            setTextColor(widgets.muted)
+            setPadding(dp(4), 0, dp(4), dp(4))
         }
         tray.addView(reason)
         cards = LinearLayout(this).apply { gravity = Gravity.CENTER }
         trayScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(cards) }
         tray.addView(trayScroll)
-        status = label("", 12).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        root.addView(status, LinearLayout.LayoutParams(-1, dp(26)))
+        status = label("", 12).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setTextColor(widgets.muted)
+        }
+        controls.addView(status)
         val footer = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         save = button("保存副本") { model.save() }
-        resume = button("继续拍摄") { leave() }.apply {
-            background = shape(Color.TRANSPARENT, 22).apply { setStroke(dp(1), 0xff4d4d45.toInt()) }
-        }
-        footer.addView(save, LinearLayout.LayoutParams(-2, dp(44)))
+        resume = button("继续拍摄") { leave() }
+        footer.addView(save, LinearLayout.LayoutParams(-2, dp(48)))
         footer.addView(android.widget.Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        footer.addView(resume, LinearLayout.LayoutParams(-2, dp(44)))
-        root.addView(footer, LinearLayout.LayoutParams(-1, dp(48)))
+        footer.addView(resume, LinearLayout.LayoutParams(-2, dp(48)))
+        controls.addView(footer)
+        submit = widgets.button("投稿到主题", primary = true) { model.save(submit = true) }
+        controls.addView(submit, LinearLayout.LayoutParams(-1, dp(48)))
+        root.addView(GalleryNavigation(this, "camera") { tab ->
+            if (!model.saving) {
+                if (tab == "camera") leave() else openGallery(tab)
+            }
+        }, LinearLayout.LayoutParams(-1, -2))
         model.changed = ::refresh
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = leave()
@@ -116,6 +151,15 @@ class ShotReviewActivity : ComponentActivity() {
         if (model.saving) return
         model.lastCopy?.let { setResult(Activity.RESULT_OK, Intent().setData(it)) }
         finish()
+    }
+
+    private fun openGallery(tab: String, uri: Uri? = null) {
+        gallery.launch(Intent(this, GalleryActivity::class.java).putExtra("tab", tab).setData(uri))
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (::model.isInitialized) model.takeSubmission()?.let { openGallery("submit", it) }
     }
 
     private fun rebuildCards() {
@@ -147,7 +191,7 @@ class ShotReviewActivity : ComponentActivity() {
         if (cardViews.keys.toList() != model.candidates) rebuildCards()
         reason.text = model.reason
         preview.setImageBitmap(model.image)
-        preview.contentDescription = if (model.selected == model.captureKey) "当前成片" else "滤镜预览 · " + model.title(model.selected)
+        preview.contentDescription = if (model.selected == model.captureKey) "当前成片" else "选中版本 · " + model.title(model.selected)
         val heading = if (model.catalogOnly) "滤镜" else "AI 滤镜推荐"
         header.contentDescription = heading
         header.text = if (collapsed) "$heading  ⌃" else "$heading  ⌄"
@@ -155,27 +199,23 @@ class ShotReviewActivity : ComponentActivity() {
         reason.visibility = if (collapsed || reason.text.isEmpty()) View.GONE else View.VISIBLE
         for ((id, views) in cardViews) {
             val chosen = model.selected == id
-            val original = id == FilterPresetId.NATURAL.name
             views.first.isSelected = chosen
             views.first.isEnabled = !model.saving
-            val paper = when {
-                original -> if (chosen) 0x19ffffff else Color.TRANSPARENT
-                chosen -> 0xfffaf5e9.toInt()
-                else -> 0xff49494d.toInt()
-            }
-            views.first.background = shape(paper, if (original) 10 else 5)
-            cardTitles.getValue(id).setTextColor(when {
-                original && chosen -> 0xffffcd76.toInt()
-                chosen -> 0xff18191b.toInt()
-                else -> 0xfff5f2ed.toInt()
-            })
+            views.first.background = widgets.box(if (chosen) widgets.inset else widgets.surface, 12, outline = chosen)
+            cardTitles.getValue(id).setTextColor(if (chosen) widgets.ink else widgets.muted)
             views.second.setImageBitmap(model.thumbnails[id])
         }
         save.visibility = if (model.selectedIsStored) View.GONE else View.VISIBLE
-        save.isEnabled = !model.saving && model.selected !in model.saved && model.ready
-        save.text = when { model.saving -> "正在保存"; model.selected in model.saved -> "副本已保存"; else -> "保存副本" }
+        save.isEnabled = !model.saving && !model.selectedIsStored && model.ready
+        save.text = if (model.saving) "正在处理" else "保存副本"
+        submit.isEnabled = !model.saving && model.ready
+        submit.text = if (model.selectedIsStored) "投稿到主题" else "保存并投稿"
         resume.isEnabled = !model.saving
         status.text = model.message
+        status.visibility = if (model.message.isBlank()) View.GONE else View.VISIBLE
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            model.takeSubmission()?.let { openGallery("submit", it) }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -189,10 +229,10 @@ class ShotReviewActivity : ComponentActivity() {
     }
     private fun vertical() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     private fun label(text: String, size: Int) = TextView(this).apply {
-        this.text = text; textSize = size.toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        this.text = text; textSize = size.toFloat(); gravity = Gravity.CENTER; setTextColor(widgets.ink)
     }
     private fun button(text: String, description: String = text, action: () -> Unit) = Button(this).apply {
-        this.text = text; contentDescription = description; isAllCaps = false; setTextColor(Color.WHITE)
+        this.text = text; contentDescription = description; isAllCaps = false; setTextColor(widgets.ink)
         textSize = 14f; background = shape(Color.TRANSPARENT, 12); setOnClickListener { action() }
     }
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
