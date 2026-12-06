@@ -10,6 +10,8 @@ import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.PhotoStore
 import com.example.ai_camera.camera.toShotRecipe
+import com.example.ai_camera.filter.FilterRecipe
+import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.recommendation.AlignedLookTrials
 import com.example.ai_camera.filter.render.CloudFilterTrials
@@ -124,11 +126,20 @@ class FixedFramingLookReplayTest : InstrumentationTestCase() {
             val verified = AlignedLookTrials.compare(crop, PhotoLook(), ranked, started)
             val winner = verified.first()
             val recipe = LookCatalog.recipe(winner.presetId, checkNotNull(winner.strength))
-            val owned = checkNotNull(crop.copy(Bitmap.Config.ARGB_8888, true))
-            val styled = store.renderReview(owned, recipe, PhotoLook(), false)
-            try {
-                File(output, "chosen.jpg").outputStream().use { check(styled.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
-            } finally { styled.recycle() }
+            fun export(bitmap: Bitmap, look: FilterRecipe, name: String) {
+                val owned = checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, true))
+                val image = store.renderReview(owned, look, PhotoLook(), false)
+                try {
+                    File(output, name).outputStream().use { check(image.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+                } finally { image.recycle() }
+            }
+            export(crop, recipe, "chosen.jpg")
+            if (audit && maxZoom > 1f) {
+                val original = LookCatalog.recipe(FilterPresetId.NATURAL)
+                export(source, original, "full-original.jpg")
+                export(source, recipe, "full-selected.jpg")
+                export(crop, original, "crop-original.jpg")
+            }
             val record = JSONObject().put("source_sha256", item.getString("sha256")).put("crop",
                 JSONArray(listOf(rect.left, rect.top, rect.right, rect.bottom))).put("zoom", plan.targetZoom.toDouble())
                 .put("group", groupId).put("ranked", group.getJSONArray("looks")).put("recipe", recipe.toShotRecipe())

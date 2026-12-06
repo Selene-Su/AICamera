@@ -45,12 +45,12 @@ def jpeg_data_url(image):
 
 
 class QwenClient:
-    def __init__(self):
-        self.key = os.environ.get("DASHSCOPE_API_KEY")
+    def __init__(self, key=None, base_url=None):
+        self.key = key or os.environ.get("DASHSCOPE_API_KEY")
         if not self.key:
             raise ValueError("set DASHSCOPE_API_KEY in the server environment")
-        base = os.environ.get("DASHSCOPE_BASE_URL",
-                              "https://dashscope.aliyuncs.com/compatible-mode/v1").rstrip("/")
+        base = (base_url or os.environ.get("DASHSCOPE_BASE_URL",
+                              "https://dashscope.aliyuncs.com/compatible-mode/v1")).rstrip("/")
         if urlparse(base).scheme != "https":
             raise ValueError("DASHSCOPE_BASE_URL requires HTTPS")
         self.url = base + "/chat/completions"

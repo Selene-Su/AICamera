@@ -41,6 +41,7 @@ import com.example.ai_camera.camera.PhotoFormat
 import com.example.ai_camera.camera.PhotoFlash
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterUiState
+import com.example.ai_camera.guidance.GuideSource
 import com.example.ai_camera.guidance.GuideVisualPhase
 import com.example.ai_camera.guidance.GuidancePresentation
 import com.example.ai_camera.camera.formatZoom
@@ -79,7 +80,6 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val applyGuidedZoom: (Float) -> Unit = presetZoom,
         val startDeviceAi: () -> Unit = toggleAi,
         val startCloudAi: () -> Unit = toggleAi,
-        val configureCloud: () -> Unit = {},
         val openRecent: () -> Unit = {},
         val recordVideo: () -> Unit = {},
     )
@@ -161,11 +161,17 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         ellipsize = TextUtils.TruncateAt.END
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    val zoom = PhotoRuler(context, curved = true).apply { max = 1000; contentDescription = "变焦倍率" }
+    val zoom = PhotoRuler(context, curved = true).apply { max = 10000; contentDescription = "变焦倍率" }
     val exposure = PhotoRuler(context).apply { contentDescription = "曝光补偿" }
     val zoomLabel = text("1×", 15f, gold)
     val exposureLabel = text("0 EV", 15f, gold)
     val applyZoom = button("应用倍率", white) { actions.applyGuidedZoom(recommendedZoom) }
+    private var aiCloud = false
+    private val aiLens = text("", 12f, white).apply {
+        background = aiGlass()
+        setPadding(dp(10), dp(5), dp(10), dp(5))
+        visibility = GONE
+    }
     private val shutterFace = ShutterDrawable()
     val shutter = Button(context).apply {
         text = ""
@@ -210,7 +216,6 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         addView(deviceMode, size(-2, 44))
         addView(View(context).apply { setBackgroundColor(0x40ffffff) }, size(1, 16))
         addView(cloudMode, size(-2, 44))
-        addView(iconButton(CameraIcon.SETTINGS, "云服务设置", actions.configureCloud), size(40, 44))
     }
     private val filterButton = iconButton(CameraIcon.FILTER, "滤镜") { toggle(Tool.FILMS) }
     private val exposureButton = iconButton(CameraIcon.EXPOSURE, "调整曝光") { toggle(Tool.EXPOSURE) }
@@ -338,6 +343,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         frame.addView(permissionHint)
         finderArea.addView(finderControls)
         frame.addView(lockLabel, place(96, 30, Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(6); leftMargin = dp(6) })
+        frame.addView(aiLens, place(-2, -2, Gravity.BOTTOM or Gravity.LEFT).apply {
+            leftMargin = dp(12); bottomMargin = dp(114)
+        })
         frame.addView(guidePill, place(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) })
         guidePill.minimumHeight = dp(36)
         guidePill.addView(guideIcon, size(16, 16).apply { marginEnd = dp(6) })
@@ -347,7 +355,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         applyZoom.background = ripple(aiGlass())
         finderControls.addView(applyZoom, actionRow(44))
         finderControls.addView(aiPicker, actionRow(48))
-        finderControls.addView(recoveryActions, actionRow(44))
+        finderControls.addView(recoveryActions, actionRow(44).apply { bottomMargin = dp(60) })
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGuideWidth() }
         frame.addView(captureLabel, place(-1, 68, Gravity.CENTER))
         listOf(exposureButton, filterButton, beautyButton).forEach { it.background = finderBackground(false) }
@@ -596,7 +604,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         thumbnail.importantForAccessibility = if (bitmap == null) IMPORTANT_FOR_ACCESSIBILITY_NO else IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
-    fun updateAi(enabled: Boolean) {
+    fun updateAi(enabled: Boolean, cloud: Boolean = false) {
+        aiCloud = cloud
         aiEnabled = enabled
         if (enabled) choosingAi = false
         if (!enabled) { aiPaused = false; setFramingPreview(false) }
@@ -719,10 +728,16 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     fun updateGuidancePresentation(presentation: GuidancePresentation, canApply: Boolean = canApplyZoom, reviewLooks: Boolean = false) {
-        guidancePresentation = presentation
+        val previous = guidancePresentation
+        val locked = previous?.recommendedZoom?.takeIf { previous.phase == GuideVisualPhase.ZOOM ||
+            previous.phase == GuideVisualPhase.ALIGNED || previous.phase == GuideVisualPhase.SETTLING }
+        val displayed = if (presentation.phase == GuideVisualPhase.SETTLING && locked != null)
+            presentation.copy(cropFrame = com.example.ai_camera.guidance.calibratedCrop(lastZoom, locked), recommendedZoom = locked)
+        else presentation
+        guidancePresentation = displayed
         hasReviewLooks = reviewLooks
         updateGuideSession()
-        overlay.presentation = presentation
+        overlay.presentation = displayed
         if (presentation.uncertain || presentation.phase == GuideVisualPhase.OFF ||
             (presentation.cropFrame == null && overlay.framingWindow == null)) setFramingPreview(false)
         else if (overlay.framingWindow != null) setFramingPreview(true)
@@ -737,7 +752,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun updateGuidanceInstruction() {
         val presentation = guidancePresentation ?: return
-        if (presentation.phase == GuideVisualPhase.ALIGNED && liveFilmsSelectable && filterState.recommendations.isNotEmpty()) return
+        if (presentation.phase == GuideVisualPhase.ALIGNED && liveFilmsSelectable) return
         val cropPreview = overlay.framingPreview(presentation) != null
         val message = if (cropPreview) context.getString(R.string.guide_crop_preview) else presentation.message
         if (status.text.toString() != message) status.text = message
@@ -755,7 +770,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val assisted = (choosingAi || aiEnabled) && guideLensAvailable
         val picker = choosingAi && !aiEnabled && unobstructed && guideLensAvailable
         finderControls.visibility = if (unobstructed && guideSession.visibility != VISIBLE) VISIBLE else GONE
-        listOf(exposureButton, filterButton, beautyButton, zoomRail).forEach { it.visibility = if (assisted) GONE else VISIBLE }
+        listOf(exposureButton, filterButton, beautyButton).forEach { it.visibility = if (assisted) GONE else VISIBLE }
+        aiLens.visibility = if (active && p?.phase !in listOf(GuideVisualPhase.ZOOM, GuideVisualPhase.ALIGNED, GuideVisualPhase.SETTLING)) VISIBLE else GONE
+        zoomRail.visibility = if (picker) GONE else VISIBLE
+        if (active) updateAiLens()
         aiPicker.visibility = if (picker) VISIBLE else GONE
         val showFilmRow = show && !aiPaused && analysisAvailable
         val planId = p?.filterPlanId
@@ -763,7 +781,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val firstReason = recommendations.firstOrNull()?.reasonCode
         val cloudFilm = firstReason == "cloud" || firstReason == "cloud_original"
         val hasFilms = showFilmRow && p?.phase == GuideVisualPhase.ALIGNED && !p.uncertain &&
-            recommendations.isNotEmpty() && (planId != null || !cloudFilm)
+            (if (recommendations.isEmpty()) p.source == GuideSource.MODEL_FRAMING && !aiCloud
+             else planId != null || !cloudFilm)
         // The cloud session only supplies this key while the same comparison can still be verified.
         val holdingFilms = showFilmRow && !hasFilms && planId != null && planId == displayedFilmPlan &&
             when (p?.phase) {
@@ -794,14 +813,11 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             guidePill.contentDescription = "选择 AI 模式"
         } else if (hasFilms) {
             val selected = filterState.recipe.presetId
-            val best = filterState.recommendations.first().presetId
-            val title = context.getString(selected.titleResource())
-            val applied = (filterState.recipe.intensity * 100).roundToInt()
+            val best = recommendations.firstOrNull()?.presetId ?: filterState.liveFilmChoices[1]
             val message = when {
-                selected != FilterPresetId.NATURAL -> "已应用「$title」 $applied%"
-                filterState.userLocked -> "已选择原图"
-                best == FilterPresetId.NATURAL -> "已对齐，保留原色"
-                else -> "当前为原图，可试「${context.getString(best.titleResource())}」"
+                selected != FilterPresetId.NATURAL -> "已对齐，使用「${context.getString(selected.titleResource())}」拍摄"
+                best == FilterPresetId.NATURAL -> "已对齐，建议保留原图"
+                else -> "已对齐，推荐「${context.getString(best.titleResource())}」滤镜"
             }
             if (status.text != message) status.text = message
             val detail = if (hasReviewLooks) "拍后可试选滤镜。" else ""
@@ -818,7 +834,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             guideIcon.tag = icon
             guideIcon.setImageDrawable(CameraIconDrawable(icon, CameraSpectrum.ice, dp(16)))
         }
-        overlay.guideVisible = show && !aiPaused
+        val wheelOpen = activeTool == Tool.ZOOM && aiEnabled && guideLensAvailable && !busy && !aiPaused
+        if (wheelOpen && p?.recommendedZoom != null) guidePill.visibility = VISIBLE
+        overlay.guideVisible = (show || wheelOpen) && !aiPaused
+        positionZoomRail(offerZoom || hasFilms || holdingFilms)
         updateGuideWidth()
     }
 
@@ -913,8 +932,23 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         enabled(exposureButton, ready && !busy && remainingSeconds == 0 && exposure.isEnabled)
     }
 
+    private fun updateAiLens() {
+        val mode = if (aiCloud) "云端" else "端侧"
+        val plan = guidancePresentation?.takeIf { !it.uncertain && it.source == GuideSource.MODEL_FRAMING }
+        val suggestion = plan?.recommendedZoom
+        val caption = if (suggestion != null && abs(suggestion / lastZoom - 1f) > .015f)
+            "$mode · 当前 ${formatZoom(lastZoom)} · 建议 ${formatZoom(suggestion)}"
+        else "$mode · 当前 ${formatZoom(lastZoom)}"
+        if (aiLens.text != caption) aiLens.text = caption
+    }
+
     fun updateZoom(ratio: Float, min: Float, max: Float, enabled: Boolean) {
         lastZoom = ratio
+        val guide = guidancePresentation
+        if (guide?.recommendedZoom != null && (guide.phase == GuideVisualPhase.ZOOM || guide.phase == GuideVisualPhase.SETTLING)) {
+            overlay.presentation = guide.copy(cropFrame = com.example.ai_camera.guidance.calibratedCrop(ratio, guide.recommendedZoom))
+        }
+        if (aiEnabled) updateAiLens()
         zoom.minZoom = min
         zoom.maxZoom = max
         if (activeTool == Tool.ZOOM) {
@@ -922,8 +956,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             (deck.getChildAt(deck.childCount - 1) as? LinearLayout)?.let(::shadeZoomStops)
         }
         val values = buildList {
-            val outer = minOf(max, 10f)
-            listOf(min, 1f, 2f, 5f, outer).filterTo(this) { it in min..max }
+            val outer = minOf(max, 50f)
+            listOf(min, 1f, 2f, 5f, 10f, outer).filterTo(this) { it in min..max }
         }.distinct()
         if (values != presetValues) {
             presetValues = values
@@ -960,7 +994,23 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             b.isEnabled = enabled
             b.contentDescription = if (selected) "当前变焦 ${formatZoom(ratio)}，上滑精细调节" else "变焦至 ${formatZoom(value)}"
         }
+        positionZoomRail(compactZoomRail)
         zoomRail.alpha = if (enabled) 1f else .45f
+    }
+
+    private var compactZoomRail = false
+
+    private fun positionZoomRail(compact: Boolean) {
+        compactZoomRail = compact
+        val params = zoomRail.layoutParams as? LayoutParams ?: return
+        val gravity = Gravity.BOTTOM or if (compact) Gravity.LEFT else Gravity.CENTER_HORIZONTAL
+        if (params.gravity != gravity) {
+            params.gravity = gravity
+            params.leftMargin = if (compact) dp(8) else 0
+            zoomRail.layoutParams = params
+        }
+        val selected = closestPreset()
+        for ((value, button) in zoomButtons) button.visibility = if (!compact || selected == value) VISIBLE else GONE
     }
 
     private fun closestPreset() = presetValues.minByOrNull { abs(kotlin.math.ln(it / lastZoom)) }
@@ -1038,6 +1088,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 inlinePanel.addView(wheel, size(-1, if (landscape) 72 else 110))
                 mount(wheel, zoom, place(-1, -1, Gravity.FILL))
                 mount(wheel, zoomLabel, place(-1, 30, Gravity.TOP).apply { topMargin = dp(24) })
+                guidancePresentation?.recommendedZoom?.takeIf { aiEnabled && it > 0f }?.let { target ->
+                    val suggestion = text("建议 ${formatZoom(target)}", 13f, CameraSpectrum.ice)
+                    wheel.addView(suggestion, place(-1, 22, Gravity.TOP).apply { topMargin = dp(50) })
+                }
                 val stops = row().apply { gravity = Gravity.CENTER }
                 deck.addView(stops, size(-1, 44))
                 presetValues.forEach { value ->

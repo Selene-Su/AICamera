@@ -21,6 +21,8 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
     private var advice: Advice? = null
     private var latest: TrackedAnchor? = null
     private var heldSince = -1L
+    @Volatile var calibrated = false
+        private set
     private var retryAfter = 0L
     @Volatile var applyingZoom = false
         private set
@@ -36,8 +38,9 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
             anchor.zoomRatio <= 0f || anchor.zoomRatio > maxZoom) return
         val previous = advice
         if (previous != null && previous.request.track == track && previous.request.frame.selectionId == frame.selectionId &&
-            previous.plan.project(anchor) != null) return
+            (calibrated || previous.plan.project(anchor) != null)) return
         advice = null
+        calibrated = false
         heldSince = -1L
         applyingZoom = false
         val request = Request(frame.copy(objects = emptyList()), track, anchor)
@@ -122,7 +125,14 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
 
     @Synchronized fun present(state: GuidanceState?, selection: Long, zoom: Float, now: Long): GuidancePresentation? {
         val active = advice ?: return null
-        if (active.request.frame.selectionId != selection || state?.trackId != active.request.track) return null
+        if (active.request.frame.selectionId != selection) return null
+        if (calibrated) {
+            if (!active.plan.atZoom(zoom)) return calibratedZoom(active.plan.targetZoom, state?.target?.box, zoom)
+            applyingZoom = false
+            return GuidancePresentation(GuideVisualPhase.ALIGNED, subjectBox = state?.target?.box,
+                message = "已采用建议取景，可以拍摄", source = GuideSource.MODEL_FRAMING, recommendedZoom = active.plan.targetZoom)
+        }
+        if (state?.trackId != active.request.track) return null
         if (state.trackingStatus != TrackingStatus.TRACKING || state.identityUncertainty != null) return null
         val view = view(state, selection, zoom, now) ?: return GuidancePresentation(GuideVisualPhase.RECOVERING,
             subjectBox = state.target?.box, message = "正在确认取景位置", uncertain = true)
@@ -136,20 +146,23 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
             !view.plan.atZoom(zoom) -> GuideVisualPhase.ZOOM
             else -> GuideVisualPhase.ALIGNED
         }
+        if (phase == GuideVisualPhase.ZOOM || phase == GuideVisualPhase.ALIGNED) calibrated = true
+        if (phase == GuideVisualPhase.ZOOM) return calibratedZoom(view.plan.targetZoom, state.target?.box, zoom)
         val message = when (phase) {
-            GuideVisualPhase.ALIGN -> "请将中央白点对准彩色圆环"
+            GuideVisualPhase.ALIGN -> "对准彩环，建议取景 ${formatZoom(view.plan.targetZoom)}"
             GuideVisualPhase.ZOOM -> "已对齐，点按应用 ${formatZoom(view.plan.targetZoom)}"
             GuideVisualPhase.ALIGNED -> "已对齐，可以拍摄"
             else -> if (ready) "保持一下，正在确认对齐" else "请微调取景，保留主体边缘"
         }
         return GuidancePresentation(phase, destination = point, subjectBox = view.anchor.box,
             cropFrame = view.crop, source = GuideSource.MODEL_FRAMING, message = message,
-            recommendedZoom = view.plan.targetZoom.takeIf { phase == GuideVisualPhase.ZOOM })
+            recommendedZoom = view.plan.targetZoom)
     }
 
     @Synchronized fun composition(state: GuidanceState?, selection: Long, zoom: Float): JSONObject? {
-        val view = view(state, selection, zoom, SystemClock.uptimeMillis()) ?: return null
-        return advice?.graded.takeIf { view.plan.atZoom(zoom) && view.plan.safeToZoom(view.anchor) }
+        val active = advice ?: return null
+        return active.graded.takeIf { calibrated && active.request.frame.selectionId == selection &&
+            active.plan.atZoom(zoom) && state?.trackId == active.request.track }
     }
 
     /** Null for native fallback, false if a tap raced a stale/out-of-alignment observation. */
@@ -169,6 +182,7 @@ internal class CameraBGuidance(context: Context, private val isCurrent: (Detecti
     @Synchronized fun coolingDown() = SystemClock.uptimeMillis() < retryAfter
     @Synchronized fun clear() {
         advice = null
+        calibrated = false
         heldSince = -1L
         latest = null
         applyingZoom = false

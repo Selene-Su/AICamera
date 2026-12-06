@@ -11,21 +11,21 @@ class FilterControllerTest {
         FilterRecommendation(FilterPresetId.NATURAL, .4f, .9f, "NATURAL_BASELINE", createdAtMs = now),
     )
 
-    @Test fun alignedTrialImmediatelyDrivesPreviewAndShutterUntilTheViewChanges() {
+    @Test fun publishingAlignedTrialsLeavesTheOriginalSelectedUntilTapped() {
         val controller = FilterController { now }
         val trial = recommendations().first().copy(strength = .43f)
         controller.publishAlignedLooks(listOf(trial))
-        val frozen = controller.freezeForCapture()
-        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), frozen)
-        assertEquals(frozen, controller.currentState().recipe)
-        assertFalse(controller.currentState().userLocked)
-        now += 3000L
-        controller.publishAlignedLooks(listOf(trial.copy(presetId = FilterPresetId.MONO)))
-        assertEquals(frozen, controller.freezeForCapture())
-        controller.clearAlignedLooks()
+        assertEquals(listOf(trial), controller.currentState().recommendations)
         assertTrue(controller.freezeForCapture().isNoOp)
-        assertTrue(controller.currentState().recommendations.isEmpty())
-        assertFalse(frozen.isNoOp)
+        assertFalse(controller.currentState().userLocked)
+        controller.selectPreset(trial.presetId)
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), controller.freezeForCapture())
+        controller.publishAlignedLooks(listOf(trial.copy(presetId = FilterPresetId.WARM_LIGHT)))
+        assertEquals(trial.presetId, controller.freezeForCapture().presetId)
+        assertEquals(listOf(FilterPresetId.NATURAL, FilterPresetId.WARM_LIGHT, FilterPresetId.CLEAR),
+            controller.currentState().liveFilmChoices)
+        controller.selectPreset(FilterPresetId.NATURAL)
+        assertTrue(controller.freezeForCapture().isNoOp)
     }
 
     @Test fun acceptedTrialNeverOverridesTappedOriginalOrManualStrength() {

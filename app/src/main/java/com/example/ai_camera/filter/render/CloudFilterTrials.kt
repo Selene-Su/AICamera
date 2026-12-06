@@ -65,7 +65,7 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
         // Quantize to the thousandth advertised in render_capabilities.
         val primary = supported.map { LookCatalog.recipe(it.filterId, it.strength) }
         val weaker = supported.map { proposal ->
-            val strength = (proposal.strength * .55f * 1000f).roundToInt().coerceAtLeast(1) / 1000f
+            val strength = (proposal.strength * (if (proposal.filterId.isFilmStock) .85f else .55f) * 1000f).roundToInt().coerceAtLeast(1) / 1000f
             LookCatalog.recipe(proposal.filterId, strength)
         }
         return (listOf(originalRecipe()) + primary + weaker).distinct()
@@ -91,9 +91,9 @@ class CloudFilterTrials(context: Context) : AutoCloseable {
     override fun close() = renderer.close()
 
     companion object {
-        const val RENDERER_VERSION = LookCatalog.RENDERER_VERSION
+        const val RENDERER_VERSION = "android-srgb-looks-v3"
         private const val MAX_TRIALS = 5
-        val PRESETS = LookCatalog.presets.filter { it != FilterPresetId.NATURAL }
+        val PRESETS = LookCatalog.availablePresets.filter { it != FilterPresetId.NATURAL }
 
         fun originalRecipe(): FilterRecipe = LookCatalog.recipe(FilterPresetId.NATURAL)
 

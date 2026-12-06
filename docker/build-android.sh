@@ -26,7 +26,7 @@ java -version
 
 # Only source/config files are imported. Windows SDK/cache/build outputs and
 # machine-local properties never enter the Linux build directory.
-for path in build.gradle.kts settings.gradle.kts gradle.properties gradlew gradlew.bat app/build.gradle.kts; do
+for path in build.gradle.kts settings.gradle.kts gradle.properties gradlew gradlew.bat app/build.gradle.kts app/personal-cloud.gradle; do
     test -f "$source_dir/$path" || { echo "Missing source file: $path"; exit 4; }
     mkdir -p "$project/$(dirname "$path")"
     cp "$source_dir/$path" "$project/$path"
@@ -37,6 +37,10 @@ if find "$source_dir/gradle" "$source_dir/app/src" -type l -print -quit | grep -
 fi
 cp -a "$source_dir/gradle" "$project/gradle"
 cp -a "$source_dir/app/src" "$project/app/src"
+if [[ ${ORG_GRADLE_PROJECT_personalCloud:-false} == true ]]; then
+    mkdir -p "$project/server"
+    cp "$source_dir"/server/*.py "$project/server/"
+fi
 camera_b_sdk=modules/camera-b-sdk
 mkdir -p "$project/$camera_b_sdk/public"
 cp -a "$source_dir/$camera_b_sdk"/{dist,assets,licenses,ASSETS.json} "$project/$camera_b_sdk/"

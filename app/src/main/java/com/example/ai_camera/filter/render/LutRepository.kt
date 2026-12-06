@@ -17,8 +17,21 @@ class LutRepository(private val assets: AssetManager, private val maxEntries: In
 
     @Synchronized
     fun load(assetPath: String): LutCube {
-        require(assetPath.startsWith("filters/luts/") && ".." !in assetPath)
         cache[assetPath]?.let { return it }
+        val film = com.example.ai_camera.filter.LookCatalog.sunnyFilms.find { it.template.lutAssetPath == assetPath }
+        if (film != null) {
+            val bytes = assets.open(assetPath).use { it.readBytes() }
+            val n = 33
+            require(bytes.size == n * n * n * 3)
+            val colors = IntArray(n * n * n)
+            for (r in 0 until n) for (g in 0 until n) for (b in 0 until n) {
+                val i = 3 * (r + n * (g + n * b))
+                colors[b + n * (g + n * r)] = android.graphics.Color.rgb(
+                    bytes[i].toInt() and 255, bytes[i + 1].toInt() and 255, bytes[i + 2].toInt() and 255)
+            }
+            return remember(assetPath, LutCube(n, colors))
+        }
+        require(assetPath.startsWith("filters/luts/") && ".." !in assetPath)
         val entries = manifest.getJSONArray("presets")
         val expected = (0 until entries.length()).asSequence().map { entries.getJSONObject(it) }
             .firstOrNull { it.getString("lut") == assetPath }
@@ -36,11 +49,14 @@ class LutRepository(private val assets: AssetManager, private val maxEntries: In
             require(bitmap.config == Bitmap.Config.ARGB_8888)
             val pixels = IntArray(size * size * size)
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size * size)
-            return LutCube(size, pixels).also {
-                cache[assetPath] = it
-                while (cache.size > maxEntries) cache.remove(cache.keys.first())
-            }
+            return remember(assetPath, LutCube(size, pixels))
         } finally { bitmap.recycle() }
+    }
+
+    private fun remember(path: String, cube: LutCube): LutCube {
+        cache[path] = cube
+        while (cache.size > maxEntries) cache.remove(cache.keys.first())
+        return cube
     }
 
     @Synchronized override fun close() { cache.clear() }

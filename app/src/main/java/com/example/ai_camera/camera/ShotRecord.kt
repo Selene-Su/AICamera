@@ -21,6 +21,7 @@ internal data class CaptureGeometry(
     val viewport: String? = null,
     val rotationDegrees: Int? = null,
     val frontFacing: Boolean? = null,
+    val digitalScale: Float = 1f,
 ) {
     fun toJson(): JSONObject = JSONObject().put("capture_id", id).put("shutter_zoom", zoom)
         .put("viewport_aspect", viewport).put("rotation_degrees", rotationDegrees).put("front_facing", frontFacing)
@@ -28,16 +29,22 @@ internal data class CaptureGeometry(
 
 internal fun FilterRecipe.toShotRecipe(): JSONObject {
     val canonical = version == LookCatalog.RECIPE_VERSION
-    val renderer = if (canonical) LookCatalog.RENDERER_VERSION else if (useColorMatrix) "android-srgb-matrix-v1" else "android-lut-v1"
+    val renderer = when {
+        presetId.isFilmStock -> LookCatalog.FILM_RENDERER
+        canonical -> LookCatalog.RENDERER_VERSION
+        useColorMatrix -> "android-srgb-matrix-v1"
+        else -> "android-lut-v1"
+    }
     return JSONObject().put("look_id", if (canonical) LookCatalog.definition(presetId).lookId else presetId.name)
         .put("recipe_version", version).put("renderer_version", renderer).put("strength", intensity.toDouble())
 }
 
 /** Versioned records are accepted only when both the catalog and operator contract match. */
 internal fun JSONObject.canonicalRecipe(): FilterRecipe? {
-    if (optDouble("recipe_version", Double.NaN) != LookCatalog.RECIPE_VERSION.toDouble() ||
-        optString("renderer_version") != LookCatalog.RENDERER_VERSION) return null
+    if (optDouble("recipe_version", Double.NaN) != LookCatalog.RECIPE_VERSION.toDouble()) return null
     val entry = LookCatalog.find(optString("look_id")) ?: return null
+    val expected = if (entry.presetId.isFilmStock) LookCatalog.FILM_RENDERER else LookCatalog.RENDERER_VERSION
+    if (optString("renderer_version") != expected) return null
     val strength = optDouble("strength", Double.NaN)
     if (strength !in 0.0..1.0 || entry.presetId == FilterPresetId.NATURAL && strength != 0.0) return null
     return LookCatalog.recipe(entry.presetId, strength.toFloat())

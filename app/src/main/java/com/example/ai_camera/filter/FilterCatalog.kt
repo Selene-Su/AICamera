@@ -20,6 +20,7 @@ object FilterCatalog {
         FilterPresetId.POSITIVE_FILM -> FilterRecipe(id, intensity, contrast = .14f, saturation = .18f, temperature = .075f)
         FilterPresetId.NEGATIVE_FILM -> FilterRecipe(id, intensity, exposure = .1f, contrast = -.1f, saturation = -.12f, temperature = .16f)
         FilterPresetId.MUTED_NATURAL -> FilterRecipe(id, intensity, exposure = .03f, contrast = -.04f, saturation = -.1f)
+        else -> LookCatalog.recipe(id, intensity)
     }
 
     /** 4x5 Android ColorMatrix, applied to encoded sRGB values in [0,255]. */

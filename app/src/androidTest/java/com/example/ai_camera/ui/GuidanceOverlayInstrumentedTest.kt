@@ -114,7 +114,7 @@ class GuidanceOverlayInstrumentedTest : InstrumentationTestCase() {
                 layout(screen, 393, 852)
                 assertEquals(View.VISIBLE, (screen.status.parent as View).visibility)
                 val monoTitle = screen.context.getString(FilterPresetId.MONO.titleResource())
-                assertEquals("已应用「$monoTitle」 100%", screen.status.text.toString())
+                assertEquals("已对齐，使用「$monoTitle」拍摄", screen.status.text.toString())
                 assertTrue(screen.overlay.guideVisible)
                 save(screen, output, "portrait_aligned_fixture.png")
                 report.put(stateReport(screen, "aligned", aligned))

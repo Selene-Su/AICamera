@@ -13,7 +13,7 @@ data class RankingFeatures(val values: FloatArray, val timestampMs: Long, val mo
 /** One shared visual encoding and a single small head produce all seven scores on CPU. */
 class FilterRankingModel(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("filter_preference_v1", Context.MODE_PRIVATE)
-    private val head = PairwisePreferenceModel(FilterPresetId.entries.size, DIMENSIONS)
+    private val head = PairwisePreferenceModel(FilterPresetId.MUTED_NATURAL.ordinal + 1, DIMENSIONS)
     init {
         if (preferences.getString("featureVersion", null) == FEATURE_VERSION)
             preferences.getString("weights", null)?.let { head.restore(it) }
@@ -51,7 +51,7 @@ class FilterRankingModel(context: Context) {
                 FilterRecommendation(it, .5f, 0f, "PREFERENCE_WARMUP", createdAtMs = timestampMs)
             }
         }
-        val personalScores = if (personalized) head.scores(checkNotNull(features).values) else FloatArray(FilterPresetId.entries.size)
+        val personalScores = if (personalized) head.scores(checkNotNull(features).values) else FloatArray(FilterPresetId.MUTED_NATURAL.ordinal + 1)
         val logits = LookCatalog.presets.map { id ->
             // Learned expert-enhancement similarity is a prior, not a human preference probability.
             val distance = validPrior?.presetDistances?.get(id)
@@ -67,8 +67,8 @@ class FilterRankingModel(context: Context) {
     }
 
     fun observeCapture(features: RankingFeatures, selected: FilterPresetId, compared: Set<FilterPresetId>) {
-        if (features.modelId != FEATURE_VERSION) return
-        if (head.observeCapture(features.values, selected.ordinal, compared.map { it.ordinal }.toSet())) {
+        if (features.modelId != FEATURE_VERSION || selected.isFilmStock) return
+        if (head.observeCapture(features.values, selected.ordinal, compared.filterNot { it.isFilmStock }.map { it.ordinal }.toSet())) {
             // Only model coefficients and aggregate counts persist. No image/embedding/event history.
             preferences.edit().putString("featureVersion", FEATURE_VERSION).putString("weights", head.snapshot()).apply()
         }

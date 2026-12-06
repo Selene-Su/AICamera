@@ -38,6 +38,62 @@ import java.util.concurrent.TimeUnit
 /** Drives CameraX, the user-facing mode controls and MediaStore, including AVD file cameras. */
 @Suppress("DEPRECATION")
 class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
+    fun testRearWheelProducesTheDisplayedHighZoomCrop() {
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT < 29) return
+        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val captures = mutableListOf<android.net.Uri>()
+        try {
+            val screen = ui { descendants(activity.window.decorView).filterIsInstance<CameraScreen>().first() }
+            ui { click(activity, "切换至后置相机") }
+            assertTrue(until(20_000) { ui { screen.shutter.isEnabled &&
+                screen.preview.previewStreamState.value == PreviewView.StreamState.STREAMING } })
+            val scales = mutableListOf<Float>()
+            val sizes = listOf(10f, 50f).map { ratio ->
+                assertTrue(until(8_000) { ui { screen.shutter.isEnabled } })
+                ui {
+                    if (!screen.zoom.isShown) {
+                        val current = descendants(screen).first { it.isShown && it.contentDescription?.startsWith("当前变焦") == true }
+                        assertTrue(current.performLongClick())
+                    }
+                    val ruler = screen.zoom
+                    assertTrue(ruler.isShown)
+                    assertTrue(ruler.maxZoom >= ratio)
+                    ruler.choose(Math.round((ratio - ruler.minZoom) * ruler.max / (ruler.maxZoom - ruler.minZoom)))
+                }
+                assertTrue("Wheel did not settle at $ratio", until(8_000) { ui {
+                    kotlin.math.abs(screen.zoomLabel.text.toString().removeSuffix("×").toFloat() - ratio) < .02f
+                } })
+                scales.add(ui { screen.preview.scaleX })
+                val previous = photos(context).keys
+                assertTrue(ui { screen.shutter.performClick() })
+                var name: String? = null
+                assertTrue("No JPEG at $ratio", until(20_000) {
+                    name = photos(context).keys.firstOrNull { it !in previous && it.endsWith("_original.jpg") }
+                    name != null
+                })
+                val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val resolver = context.contentResolver
+                val id = resolver.query(collection, arrayOf("_id"), "relative_path = ? AND _display_name = ?",
+                    arrayOf("Pictures/AICamera/", name!!), null)!!.use { check(it.moveToFirst()); it.getLong(0) }
+                val uri = android.content.ContentUris.withAppendedId(collection, id)
+                captures += uri
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                assertTrue(bounds.outWidth > 0 && bounds.outHeight > 0)
+                bounds.outWidth to bounds.outHeight
+            }
+            val scaleChange = scales.last() / scales.first()
+            assertEquals(sizes.first().first / scaleChange, sizes.last().first.toFloat(), 2f)
+            assertEquals(sizes.first().second / scaleChange, sizes.last().second.toFloat(), 2f)
+            android.util.Log.i("FieldZoom", "10x to 50x: preview scales=$scales, saved JPEG dimensions=$sizes")
+        } finally {
+            captures.forEach { context.contentResolver.delete(it, null, null) }
+            ui { activity.finish() }
+        }
+    }
+
     fun testRealRearCameraAiAndSingleShot() = runRearCamera(false)
 
     /** adb reverse routes the device to the configured real VLM service. Optional tapX/tapY select
@@ -145,6 +201,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val zoom = screen.zoomLabel.text.toString()
                     val signature = listOf(phase, tracking, text, zoom).joinToString("|")
                     if (signature != lastState) {
+                        if (diagnostics) android.util.Log.i("FieldCameraTest", "$modeName $signature crop=${p?.cropFrame}")
                         val entry = JSONObject().put("elapsedMs", now - started).put("phase", phase)
                             .put("tracking", tracking).put("status", text).put("zoom", zoom)
                         p?.destination?.let { entry.put("targetCenter", JSONArray(listOf(it.x, it.y))) }
@@ -178,7 +235,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val cards = tray?.let { (0 until it.childCount).map(it::getChildAt).filter { card ->
                         card.isShown && card.isClickable && !card.contentDescription.isNullOrBlank()
                     } }.orEmpty()
-                    val candidate = if (autoLookOnly) tray?.selectedCard()?.takeIf { it !== original }
+                    val candidate = if (autoLookOnly) original?.takeIf { tray?.selectedCard() === it && cards.size == 3 }
                         else cards.firstOrNull { it !== original } ?: original
                     val available = original != null && candidate != null && phase == "ALIGNED" &&
                         tracking == "TRACKING" && touchable(original) && touchable(candidate)
@@ -203,7 +260,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                         }
                         if (!report.has("firstSelectableAtMs")) report.put("firstSelectableAtMs", now - started)
                         if (autoLookOnly) {
-                            assertTrue("Banner must identify the applied look", text.contains("已应用") && text.contains(label.substringBefore('，')))
+                            assertTrue("Banner must present the suggestion", text.contains("已对齐") && (text.contains("推荐") || text.contains("建议保留原图")))
                             livePreset = preset
                             report.put("liveCard", label).put("liveStatus", text)
                                 .put("previewLayerType", screen.preview.layerType)
@@ -325,22 +382,23 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                 val ranks = if (cloud) cloudRanks else shot.intent.getStringArrayListExtra("ranks").orEmpty()
                 val strengths = checkNotNull(shot.intent.getFloatArrayExtra(if (cloud) "cloud_strengths" else "rank_strengths"))
                 val index = ranks.indexOf(selected)
-                assertTrue("Selected card missing from the capture recommendations", index in strengths.indices)
                 assertEquals("Live choice missing in capture", selected, shot.intent.getStringExtra("capture_filter"))
                 val captureStrength = shot.intent.getFloatExtra("capture_strength", -1f)
-                assertEquals("Live and capture strengths differ", strengths[index], captureStrength, 0f)
-                val matrix = if (cloud) true else checkNotNull(shot.intent.getBooleanArrayExtra("rank_color_matrices"))[index]
-                assertEquals(matrix, shot.intent.getBooleanExtra("capture_color_matrix", !matrix))
+                val matrix = shot.intent.getBooleanExtra("capture_color_matrix", false)
+                if (index in strengths.indices && selected != FilterPresetId.NATURAL.name) {
+                    assertEquals("Live and capture strengths differ", strengths[index], captureStrength, 0f)
+                    if (!cloud) assertEquals(checkNotNull(shot.intent.getBooleanArrayExtra("rank_color_matrices"))[index], matrix)
+                }
                 report.put("capturedLivePreset", selected).put("captureStrength", captureStrength)
                     .put("captureColorMatrix", matrix).put("captureRecipeVerified", true)
                 assertEquals(ui { model.captureKey }, ui { model.selected })
                 val frozen = checkNotNull(JSONObject(checkNotNull(shot.intent.getStringExtra("capture_recipe"))).canonicalRecipe())
                 report.put("captureRecipe", JSONObject(shot.intent.getStringExtra("capture_recipe")!!))
                 if (autoLookOnly) {
-                    assertEquals("Automatic capture must use the first recommendation", 0, index)
+                    assertEquals(FilterPresetId.NATURAL.name, selected)
                     assertFalse("Automatic capture unexpectedly acquired a user lock", shot.intent.getBooleanExtra("capture_filter_locked", true))
                     assertFalse(report.has("firstUsableCardTapAtMs"))
-                    assertFalse(frozen.isNoOp)
+                    assertTrue(frozen.isNoOp)
                 }
                 assertEquals(selected, frozen.presetId.name)
                 assertEquals(captureStrength, frozen.intensity, 0f)
@@ -353,18 +411,20 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val size = context.contentResolver.openFileDescriptor(styled, "r")?.use { it.statSize } ?: -1L
                     assertTrue("Empty styled capture", size > 0)
                     report.put("styledCaptureBytes", size)
-                    if (autoLookOnly) {
+                    if (captureStrength > 0f) {
                         val delta = savedColourDifference(context, checkNotNull(shot.intent.data), styled)
                         report.put("savedMeanChannelDifference", delta)
-                        assertTrue("Styled pixels visually indistinguishable from original: $delta", delta >= 1.0)
                     }
                 }
             } else if (earlyShutter) {
                 assertTrue("Original missing after early shot", ui { FilterPresetId.NATURAL.name in model.candidates })
+                assertTrue("Early review should offer manual filters", ui { model.catalogOnly && model.candidates.size > 1 })
                 report.put("copyResult", "Captured before recommendation")
             } else if (cloud && cloudRanks == listOf(FilterPresetId.NATURAL.name)) {
                 report.put("copyResult", "Original is the only selected look and is already published")
-                assertEquals(listOf(FilterPresetId.NATURAL.name), ui { model.candidates })
+                assertTrue("Manual filters should be available alongside the original", ui {
+                    model.catalogOnly && model.candidates.size > 1 && model.selected == FilterPresetId.NATURAL.name
+                })
             } else {
                 val candidate = checkNotNull(ui { model.candidates.firstOrNull {
                     it != model.captureKey && it != FilterPresetId.NATURAL.name

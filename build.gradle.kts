@@ -2,7 +2,10 @@
 // while retaining built-in Kotlin (no metadata-check suppression or legacy plugin).
 buildscript {
     repositories { google(); mavenCentral() }
-    dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21") }
+    dependencies {
+        if (providers.gradleProperty("personalCloud").orNull == "true") classpath("com.chaquo.python:gradle:17.2.0")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+    }
 }
 
 plugins {

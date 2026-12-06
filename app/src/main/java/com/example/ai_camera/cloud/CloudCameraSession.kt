@@ -48,6 +48,8 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
     private var latestAnchor: TrackedAnchor? = null
     private var latestObservation = -1L
     private var lockedSince = -1L
+    var calibrated = false
+        private set
     private var alignedSince = -1L
     private var exposureAfter = -1L
     private var lastLuma: Float? = null
@@ -161,10 +163,8 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
                     val ref = reference ?: return@post
                     val plan = geometry ?: return@post
                     if (track != ref.track || latestAnchor?.seedId != anchor.seedId) return@post
-                    if (comparison != null && (alignedSince < 0L || frame.timestampMs - alignedSince < 450L ||
-                        abs(frame.timestampMs - latestObservation) > 650L)) return@post
-                    val at = plan.project(anchor, anchor.zoomRatio)
-                    if (at == null || !centered(at) || !atZoom(anchor.zoomRatio, plan.targetZoom)) return@post
+                    if (abs(frame.timestampMs - latestObservation) > 650L) return@post
+                    if (!calibrated || !atZoom(anchor.zoomRatio, plan.targetZoom)) return@post
                     val previous = lastLuma
                     lastLuma = scene.meanLuma
                     if (!scene.deviceStable || previous == null || abs(previous - scene.meanLuma) > .035f) return@post
@@ -229,7 +229,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
 
     private fun <T> launch(image: Bitmap, ref: Reference, filterRequest: Boolean,
                            run: (CloudCameraApi) -> T, accept: (T) -> Unit) {
-        val api = CloudCameraApi(baseUrl)
+        val api = CloudCameraApi(baseUrl, appContext)
         call = api
         val stamp = revision
         val deadline = Runnable {
@@ -325,8 +325,8 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         return true
     }
 
-    fun present(subject: GuidanceState, now: Long, zoom: Float, settling: Boolean): GuidancePresentation {
-        val box = subject.target?.box
+    fun present(subject: GuidanceState?, now: Long, zoom: Float, settling: Boolean): GuidancePresentation {
+        val box = subject?.target?.box
         fun retainedPlan() = answer?.planId.takeIf { comparison?.selected != null }
         fun show(phase: GuideVisualPhase, message: String, detail: String = "", uncertain: Boolean = false) =
             GuidancePresentation(phase, subjectBox = box, message = message, detail = detail, uncertain = uncertain,
@@ -340,6 +340,13 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         if (stage == Stage.PLAN_ERROR || stage == Stage.ZOOM_ERROR || stage == Stage.FILTER_ERROR) {
             return show(GuideVisualPhase.PAUSED, reason, "点按重试，或直接拍摄")
         }
+        val target = geometry?.targetZoom
+        if (calibrated && stage != Stage.APPLYING && target != null && !atZoom(zoom, target)) {
+            if (comparison != null) abandonLooks()
+            stage = Stage.ZOOM
+            return calibratedZoom(target, box, zoom)
+        }
+        if (subject == null) return show(GuideVisualPhase.RECOVERING, "正在确认主体位置，指引已暂停", uncertain = true)
         val reliable = subject.trackingStatus == TrackingStatus.TRACKING && subject.identityUncertainty == null &&
             subject.hasRecentObservation(now)
         // Rendering and VLM comparison can outlast a few LK updates. Hide guidance during
@@ -372,7 +379,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
         }
         if (stage == Stage.APPLYING) stage = Stage.ALIGNING
         val crop = model.project(anchor, anchor.zoomRatio)
-        if (crop == null || subject.trackId != reference?.track) {
+        if ((!calibrated && crop == null) || subject.trackId != reference?.track) {
             invalidateGeometry()
             return show(GuideVisualPhase.RECOVERING, "视角或主体位置已变化，请稳住重新取景", uncertain = true)
         }
@@ -380,28 +387,26 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
             alignedSince = -1L
             return show(GuideVisualPhase.SETTLING, "等待相机倍率生效", uncertain = true)
         }
-        val destination = GuidePoint(crop.centerX, crop.centerY)
-        if (!centered(crop)) {
+        val destination = crop?.let { GuidePoint(it.centerX, it.centerY) }
+        if (!calibrated && crop != null && !centered(crop)) {
             if (comparison != null) abandonLooks()
             stage = Stage.ALIGNING
             alignedSince = -1L
             lastLuma = null
             return GuidancePresentation(GuideVisualPhase.ALIGN, destination = destination, cropFrame = crop, subjectBox = box,
-                message = "请将中央白点对准彩色圆环", detail = answer?.reason.orEmpty(), source = GuideSource.MODEL_FRAMING)
+                recommendedZoom = model.targetZoom, message = "对准彩环，建议取景 ${formatZoom(model.targetZoom)}", detail = answer?.reason.orEmpty(), source = GuideSource.MODEL_FRAMING)
         }
         if (atZoom(zoom, model.targetZoom)) lastVerifiedViewMs = latestObservation
         if (alignedSince < 0L) alignedSince = latestObservation
-        if (latestObservation - alignedSince < 450L) {
+        if (!calibrated && latestObservation - alignedSince < 450L) {
             return GuidancePresentation(GuideVisualPhase.ALIGN, destination = destination, cropFrame = crop,
-                subjectBox = box, message = "保持一下，正在确认对齐", source = GuideSource.MODEL_FRAMING,
+                subjectBox = box, recommendedZoom = model.targetZoom, message = "保持一下，正在确认对齐", source = GuideSource.MODEL_FRAMING,
                 filterPlanId = retainedPlan())
         }
+        calibrated = true
         if (!atZoom(zoom, model.targetZoom)) {
-            if (comparison != null) abandonLooks()
             stage = Stage.ZOOM
-            return GuidancePresentation(GuideVisualPhase.ZOOM, subjectBox = box, cropFrame = crop,
-                recommendedZoom = model.targetZoom, message = "已对齐，点按应用 ${formatZoom(model.targetZoom)}",
-                detail = answer?.reason.orEmpty(), source = GuideSource.MODEL_FRAMING)
+            return calibratedZoom(model.targetZoom, box, zoom)
         }
         if (stage != Stage.FILTERING && stage != Stage.READY && stage != Stage.EXPOSURE) {
             stage = Stage.EXPOSURE
@@ -466,6 +471,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
     }
 
     fun reset() {
+        calibrated = false
         revision++
         abandonLooks()
         reference = null

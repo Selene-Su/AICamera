@@ -158,7 +158,7 @@ def recommend(body, call, context=None):
     if frame:
         response.update(renderer_version=frame["renderer_version"], source_frame_sha256=frame["source_frame_sha256"],
                         trial_sha256=fingerprints)
-    if frame and frame["renderer_version"] == "android-srgb-matrix-v2":
+    if frame and frame["renderer_version"] in {"android-srgb-matrix-v2", "android-srgb-looks-v3"}:
         rejected = clipping_rejections(pixels, original)
         if rejected:
             response["rejected_trials"] = rejected

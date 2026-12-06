@@ -13,7 +13,7 @@ class FilterRecipe(
     val version: Int = 1,
     useColorMatrix: Boolean = false,
 ) {
-    val useColorMatrix = version == LookCatalog.RECIPE_VERSION || useColorMatrix
+    val useColorMatrix = !presetId.isFilmStock && (version == LookCatalog.RECIPE_VERSION || useColorMatrix)
     val intensity = if (version == LookCatalog.RECIPE_VERSION && presetId == FilterPresetId.NATURAL) 0f
         else if (intensity.isFinite()) intensity.coerceIn(0f, 1f) else 0f
     val exposure = safe(exposure, -2f, 2f)

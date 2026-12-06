@@ -8,6 +8,19 @@ import type { NormalizedRect } from '../shared/types/image.types'
 import { selectFinishedLooks } from './finishedLooks'
 import { assetDirectory, snapshot } from './photoPixels'
 
+// Match AlignedLookTrials' channel thresholds on the supplied native trial before
+// a clipped variant can displace a lighter sibling. The aligned-frame check still runs.
+function newClipFraction(source: Uint8ClampedArray, trial: Uint8ClampedArray): number {
+  let clipped = 0
+  for (let pixel = 0; pixel < source.length; pixel += 4) {
+    for (let channel = pixel; channel < pixel + 3; channel++) {
+      if (source[channel] >= 8 && source[channel] <= 247 &&
+          (trial[channel] <= 1 || trial[channel] >= 254)) clipped++
+    }
+  }
+  return clipped / (source.length / 4 * 3)
+}
+
 /** Native catalog metadata and a lossless sRGB thumbnail of exactly this recipe on one crop. */
 export interface RenderedLookVariant {
   recipe: {look_id: string; recipe_version: number; renderer_version: string; strength: number}
@@ -41,13 +54,15 @@ export async function rankRenderedLooks(variants: RenderedLookVariant[], width: 
       defaultFilterConfig:{presetId:'standard' as const,lookId:id,paletteX:.5,paletteY:.5,intensity:variant.recipe.strength}}
     const candidate=scoreCatalogLook(style,features,context,metrics)
     const cast=monochrome ? 0 : neutralCast(plain.data,pixels)
-    const usable=index===0 || passesNaturalQuality(candidate,cast)
+    const clippedFraction = index === 0 ? 0 : newClipFraction(plain.data, pixels)
+    const usable=index===0 || (passesNaturalQuality(candidate,cast) && clippedFraction <= 0.035)
     const signature=new Uint8ClampedArray(16*16*3)
     for (let y=0;y<16;y++) for (let x=0;x<16;x++) {
       const offset=4*(Math.floor((y+.5)*height/16)*width+Math.floor((x+.5)*width/16))
       signature.set(pixels.subarray(offset,offset+3),3*(16*y+x))
     }
-    return {candidate,cast,pixels,signature,usable,index,reason:usable ? 'budget' : 'quality'}
+    const reason = clippedFraction > 0.035 ? 'native-channel-clipping' : usable ? 'budget' : 'quality'
+    return {candidate,cast,pixels,signature,usable,index,clippedFraction,reason}
   })
   // Reserve space for each visibly distinct style before spending a second inference on strength.
   // Compare identical pixel locations, after the actual Android matrix, in encoded 8-bit RGB.
@@ -88,7 +103,7 @@ export async function rankRenderedLooks(variants: RenderedLookVariant[], width: 
     return {recipe:variants[row.index].recipe,score:index>=0 ? measured[index].diagnostics?.baseScore : null,
       nima:index>=0 ? scores[index] : null,quality:diag.qualityScore,risk:diag.riskPenalty,skin:diag.skinRisk,
       highlight:diag.newHighlightClip,shadow:diag.newShadowClip,skinSamples:diag.skinSamples,
-      neutralCast:row.cast,natural:row.usable,stage:index>=0 ? 'measured' : row.reason}
+      newClipFraction:row.clippedFraction,neutralCast:row.cast,natural:row.usable,stage:index>=0 ? 'measured' : row.reason}
   })})
   const looks=selected.looks.map(({role,lookId,config,lookScore})=>{
     const index=role==='original' ? 0 : variants.findIndex(v=>v.recipe.look_id===lookId && v.recipe.strength===config.intensity)

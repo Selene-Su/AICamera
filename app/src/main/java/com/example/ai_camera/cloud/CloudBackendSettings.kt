@@ -26,8 +26,24 @@ internal object CloudBackendSettings {
     private const val JOINT = "joint-composition-and-look"
     private val loopbackHosts = setOf("127.0.0.1", "localhost")
 
-    fun url(context: Context): String = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getString(KEY, null) ?: BuildConfig.CLOUD_CAMERA_URL
+    const val PERSONAL = "内置云服务"
+
+    private fun defaultUrl(context: Context) =
+        if (PersonalCloud.available(context)) PERSONAL else BuildConfig.CLOUD_CAMERA_URL
+
+    fun url(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY, null)
+        if (PersonalCloud.available(context) && !prefs.getBoolean("personal-configured", false)) {
+            val edit = prefs.edit().putBoolean("personal-configured", true)
+            if (saved != null && isLoopback(saved)) {
+                edit.remove(KEY).apply()
+                return PERSONAL
+            }
+            edit.apply()
+        }
+        return saved ?: defaultUrl(context)
+    }
 
     fun jointEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(JOINT, false)
@@ -97,12 +113,14 @@ internal object CloudBackendSettings {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             hint = "HTTPS 服务地址"
-            setText(url(activity))
+            setText(url(activity).takeUnless { it == PERSONAL })
+            if (defaultUrl(activity) == PERSONAL) hint = "内置云服务（可选填其他 HTTPS 地址）"
             setSelectAllOnFocus(true)
         }
         layout.addView(address)
         val status = TextView(activity).apply {
-            text = if (isLoopback(url(activity))) "当前使用 USB 联调。通过移动网络拍摄时，填写手机可访问的 HTTPS 相机服务地址。"
+            text = if (url(activity) == PERSONAL) "手机联网后直接调用视觉模型，留空使用当前配置。"
+            else if (isLoopback(url(activity))) "当前使用 USB 联调。通过移动网络拍摄时，填写手机可访问的 HTTPS 相机服务地址。"
                 else "云端模式会将选中主体的参考帧和滤镜试片发往此地址。留空可恢复默认地址。"
         }
         layout.addView(status)
@@ -124,14 +142,17 @@ internal object CloudBackendSettings {
             }
             val test = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
             test.setOnClickListener {
-                val value = input()?.ifBlank { BuildConfig.CLOUD_CAMERA_URL } ?: return@setOnClickListener
+                val value = input()?.ifBlank { defaultUrl(activity) } ?: return@setOnClickListener
                 if (value.isBlank()) { address.error = "请填写云服务地址"; return@setOnClickListener }
                 status.text = "正在连接云服务…"
                 address.isEnabled = false
                 test.isEnabled = false
                 thread(name = "CloudBackendHealth") {
-                    val message = runCatching { checkHealth(value) }.fold(
-                        onSuccess = { "相机服务已连接。模型将在构图时调用。" },
+                    val message = runCatching {
+                        if (value == PERSONAL) PersonalCloud.request(activity.applicationContext, "/health", JSONObject())
+                        else checkHealth(value)
+                    }.fold(
+                        onSuccess = { if (value == PERSONAL) "视觉模型已响应，可开始取景。" else "相机服务已连接。模型将在构图时调用。" },
                         onFailure = { failureMessage(it, value, "连接") })
                     activity.runOnUiThread {
                         if (dialog.isShowing && !activity.isDestroyed) {

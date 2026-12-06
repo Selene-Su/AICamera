@@ -30,11 +30,12 @@ object CameraBZoomPolicy {
         var bestScore = original.compositionScore?.takeIf { it in 0f..100f } ?: return bestZoom
         for (candidate in safe) {
             val score = candidate.compositionScore?.takeIf { it in 0f..100f } ?: continue
-            // Reward relative growth toward the target (e.g. a 25% larger subject earns 7.5 points).
-            // Cap the adjustment at 12 points on the SDK's 100-point scale to preserve clear model preferences.
+            // A detail tap should still count when the subject is so small that its
+            // absolute growth occupies only a few percent of the original view.
             val gain = TARGET_EXTENT - extent - abs(TARGET_EXTENT - extent * candidate.zoomRatio)
-            val adjusted = score + (30f * gain / extent).coerceIn(0f, 12f)
-            if (gain >= .04f && adjusted > bestScore) {
+            val relativeGain = gain / extent
+            val adjusted = score + (40f * relativeGain).coerceIn(0f, 16f)
+            if (relativeGain >= .10f && adjusted > bestScore) {
                 bestScore = adjusted
                 bestZoom = candidate.zoomRatio
             }

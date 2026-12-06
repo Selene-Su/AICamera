@@ -36,12 +36,12 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
     fun restoreRecipe(id: FilterPresetId, intensity: Float, useColorMatrix: Boolean, version: Int = LookCatalog.RECIPE_VERSION) {
         val restored = when (version) {
             1 -> FilterCatalog.recipe(id, intensity).copy(useColorMatrix = useColorMatrix)
-            LookCatalog.RECIPE_VERSION -> if (id in LookCatalog.presets) LookCatalog.recipe(id, intensity)
+            LookCatalog.RECIPE_VERSION -> if (id in LookCatalog.availablePresets) LookCatalog.recipe(id, intensity)
                 else LookCatalog.recipe(FilterPresetId.NATURAL)
             else -> LookCatalog.recipe(FilterPresetId.NATURAL)
         }
         state = state.copy(recipe = restored, mode = FilterMode.MANUAL, userLocked = true,
-            userAdjustedStrength = id !in LookCatalog.presets || restored.intensity != LookCatalog.definition(id).defaultStrength,
+            userAdjustedStrength = id !in LookCatalog.availablePresets || restored.intensity != LookCatalog.definition(id).defaultStrength,
             selectionSource = FilterSelectionSource.USER)
         stabilizer.reset(clockMs(), resetResidence = true)
     }
@@ -74,15 +74,8 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
     fun publishAlignedLooks(recommendations: List<FilterRecommendation>) {
         val now = clockMs()
         val valid = freshRecommendations(recommendations, now)
-        val winner = valid.firstOrNull() ?: return
+        if (valid.isEmpty()) return
         state = state.copy(recommendations = valid, recommendationUpdatedAtMs = now)
-        if (state.userLocked) return
-        val recipe = state.recipeFor(winner.presetId, LookCatalog.definition(winner.presetId).defaultStrength)
-        if (state.recipe != recipe || state.selectionSource != FilterSelectionSource.AUTO_RECOMMENDATION) {
-            state = state.copy(recipe = recipe, selectionSource = FilterSelectionSource.AUTO_RECOMMENDATION, mode = FilterMode.AUTO)
-            FilterDiagnostics.event("filter_recommendation_accepted", recipe, state.selectionSource)
-            FilterDiagnostics.event("filter_recipe_changed", recipe, state.selectionSource)
-        }
     }
 
     /** Drop the automatic colour together with its scene. A user's choice belongs to the camera. */
@@ -96,7 +89,7 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
     }
 
     private fun freshRecommendations(recommendations: List<FilterRecommendation>, now: Long) =
-        recommendations.filter { it.presetId in LookCatalog.presets && it.score in 0f..1f && it.confidence in 0f..1f &&
+        recommendations.filter { it.presetId in LookCatalog.availablePresets && (!it.presetId.isFilmStock || state.canPreviewFilm) && it.score in 0f..1f && it.confidence in 0f..1f &&
             (it.strength == null || it.strength in 0f..1f) && it.createdAtMs in 0..now &&
             now - it.createdAtMs <= 2500L }.distinctBy { it.presetId }.take(3)
 

@@ -167,6 +167,7 @@ class GuidanceOverlay(context: Context) : View(context) {
                 drawReticle(canvas, from.first, from.second, w)
                 if (ringMotion.moving && isShown) postInvalidateOnAnimation()
             }
+            GuideVisualPhase.SETTLING -> p.cropFrame?.let { drawCrop(canvas, it, w, h) }
             GuideVisualPhase.ZOOM -> if (!p.uncertain) p.cropFrame?.let { drawCrop(canvas, it, w, h) }
             GuideVisualPhase.HOLD_STILL, GuideVisualPhase.ALIGNED -> if (!p.uncertain) {
                 drawCrop(canvas, FULL_FRAME, w, h, confirmed = p.phase == GuideVisualPhase.ALIGNED)

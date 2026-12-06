@@ -27,6 +27,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import com.example.ai_camera.cloud.CloudBackendSettings
 import com.example.ai_camera.cloud.CloudCameraSession
+import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
+import com.example.ai_camera.filter.render.LutRepository
 import com.example.ai_camera.filter.render.CloudFilterTrials
 import com.example.ai_camera.cloud.SelectedLook
 import com.example.ai_camera.camerab.CameraBGuidance
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var currentGuidance: GuidanceState? = null
     @Volatile private var identityTarget: DetectedObject? = null
     private val filters = FilterController { SystemClock.uptimeMillis() }
+    private val sunnyRenderer = lazy { CpuLutCaptureRenderer(LutRepository(assets, maxEntries = 6), mixedCacheSize = 18) }
     private val sceneFilterRanking = RuleBasedFilterRecommender()
     // These statistics belong to the serial CameraX ingress, independent of detector/model latency.
     private var deviceSceneExtractor = SceneFeatureExtractor()
@@ -325,7 +328,7 @@ class MainActivity : ComponentActivity() {
         if (aiMode == AiMode.DEVICE) prepareDeviceAnalysis()
         renderFilter()
         updateAiOptions()
-        cameraUi.updateAi(aiEnabled)
+        cameraUi.updateAi(aiEnabled, aiMode == AiMode.CLOUD)
         cameraUi.updateAiPaused(aiPaused)
         cameraUi.updateTimer(timerSeconds)
         cameraUi.updateBurstCount(intervalShots)
@@ -445,6 +448,7 @@ class MainActivity : ComponentActivity() {
         imageDispatcher.close()
         tracker?.close()
         levelGuide?.close()
+        frameIngress.execute { if (sunnyRenderer.isInitialized()) sunnyRenderer.value.close() }
         frameIngress.shutdown()
         // Close the native task after the last in-flight analysis on the same worker.
         worker.execute { detector?.close() }
@@ -473,7 +477,6 @@ class MainActivity : ComponentActivity() {
             toggleAi = { setAiMode(null) },
             startDeviceAi = { setAiMode(AiMode.DEVICE) },
             startCloudAi = { if (cloudSession == null) configureCloud(true) else setAiMode(AiMode.CLOUD) },
-            configureCloud = { configureCloud(false) },
             openRecent = ::openRecent,
             resetTarget = ::reanalyzeSubject,
             selectFilter = { filter ->
@@ -588,17 +591,17 @@ class MainActivity : ComponentActivity() {
                     camera?.unlockFocus()
                 } else {
                     camera?.focus(e.x, e.y, lock = true)
-                    cameraUi.showFocus(e.x, e.y)
+                    cameraUi.showFocus(viewportX(e.x), viewportY(e.y))
                 }
             }
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (!canShoot() || manualZoomActive) return false
                 if (cameraUi.navigateBack()) return true
                 if (analysisActive() && diagnosticMode == 5) {
-                    selectTarget(e.x, e.y)
+                    selectTarget(viewportX(e.x), viewportY(e.y))
                 } else if (!cameraState.focusLocked) {
                     camera?.focus(e.x, e.y)
-                    cameraUi.showFocus(e.x, e.y)
+                    cameraUi.showFocus(viewportX(e.x), viewportY(e.y))
                 }
                 preview.performClick()
                 return true
@@ -631,7 +634,7 @@ class MainActivity : ComponentActivity() {
                 if (!fromUser) return
                 val min = cameraState.minZoom
                 val max = cameraState.maxZoom
-                changeZoom(min + (max - min) * value / 1000f)
+                changeZoom(min + (max - min) * value / zoom.max.toFloat())
             }
             override fun onStartTrackingTouch(bar: SeekBar) { manualZoomActive = true }
             override fun onStopTrackingTouch(bar: SeekBar) { manualZoomActive = false }
@@ -661,6 +664,9 @@ class MainActivity : ComponentActivity() {
             renderGuidance(currentGuidance)
         }
     }
+
+    private fun viewportX(x: Float) = preview.pivotX + (x - preview.pivotX) * preview.scaleX
+    private fun viewportY(y: Float) = preview.pivotY + (y - preview.pivotY) * preview.scaleY
 
     private fun selectTarget(x: Float, y: Float) {
         if (preview.width <= 0 || preview.height <= 0 || zoomTransition.isBlocking || manualZoomActive) return
@@ -729,7 +735,10 @@ class MainActivity : ComponentActivity() {
             // Keep the selected track alive across a slow lens move. UI actions and appearance
             // evidence stay gated until the camera reports the new zoom and two frames confirm it.
             if (zoomTransition.isBlocking || manualZoomActive) {
-                val observed = guidedZoom && (latest.anchor != null || terminal)
+                // A verified box can keep a selected region alive even if its individual
+                // landmark leaves the crop. Framing still requires the matching anchor above.
+                val observed = guidedZoom && (latest.anchor != null || terminal ||
+                    (cameraB.applyingZoom && latest.box != null && latest.quality >= .60f))
                 if (!observed && !(activeCloud != null && terminal)) return@post
             }
             if (latest.seedId == unconfirmedRegionSeed &&
@@ -794,7 +803,8 @@ class MainActivity : ComponentActivity() {
                 frame.trackId != guidance.currentTrackId ||
                 !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
                 SystemClock.uptimeMillis() - frame.timestampMs !in 0..GuidanceEngine.MAX_IDENTITY_EVIDENCE_AGE_MS ||
-                zoomTransition.isBlocking || manualZoomActive) return@post
+                (zoomTransition.isBlocking && !(cameraB.applyingZoom && !frame.wasSearching &&
+                    tracker?.observedBoxAt(frame.sensorTimestampNs, activeSeedId) != null)) || manualZoomActive) return@post
             val state = guidance.observeAppearance(frame.trackId, frame.timestampMs, frame.candidates,
                 currentZoom(), cameraState.minZoom, cameraState.maxZoom, nowMs = SystemClock.uptimeMillis(),
                 wasSearching = frame.wasSearching, onRecoverySeed = { box ->
@@ -991,7 +1001,7 @@ class MainActivity : ComponentActivity() {
             if (acceptingVisuals && analysisActive() && epoch == detectionEpoch && selection == selectionVersion) {
                 val state = cameraState
                 val subject = currentGuidance
-                if ((aiMode == AiMode.CLOUD && subject?.trackId != null) || cameraUi.needsFilterFrames) {
+                if ((aiMode == AiMode.CLOUD && subject?.trackId != null) || cameraUi.wantsFilterSamples) {
                     dispatchLiveThumbnail(bitmap, features.timestampMs, epoch, session, selection)
                 }
                 // Establish the selected identity before aesthetic ranking competes for CPU.
@@ -1089,16 +1099,24 @@ class MainActivity : ComponentActivity() {
         val plannedLensChange = changedLens && plannedZoomSession != null &&
             cameraState.isFrontFacing == state.isFrontFacing && camera?.isCurrentSession(plannedZoomSession) == true
         val previousZoom = cameraState.zoomRatio
+        val onlyZoomChanged = state.zoomRatio != previousZoom && state.copy(zoomRatio = previousZoom) == cameraState
         val zoomChanged = kotlin.math.abs(state.zoomRatio - previousZoom) > .001f
         cameraState = state
         if (zoomChanged && analysisActive()) {
             zoomTransition.onZoomReported(SystemClock.uptimeMillis())
-            val projected = guidance.onZoomChanged(previousZoom, state.zoomRatio)
-            if (cloud != null || cameraB.applyingZoom) renderGuidance(projected) else invalidateForZoom(projected)
+            // In a guided device move, LK supplies measured boxes from the actual lens
+            // exposures. Reprojecting those a second time erases the appearance history.
+            val projected = if ((cameraB.calibrated || cameraB.applyingZoom) && activeSeedId != 0L) currentGuidance
+                else guidance.onZoomChanged(previousZoom, state.zoomRatio)
+            if (cloud != null || cameraB.calibrated || cameraB.applyingZoom) renderGuidance(projected) else invalidateForZoom(projected)
+        }
+        if (onlyZoomChanged) {
+            updateZoomUi()
+            return
         }
         // A physical camera may change during a logical CameraX zoom. Accept its geometry
         // only after the same track and background pass CloudCropGeometry's verification.
-        if (changedLens && cloud != null && !plannedLensChange) relockTarget()
+        if (changedLens && cloud != null && cloud?.calibrated != true && !plannedLensChange) relockTarget()
         if (state.isFrontFacing != lastFrontFacing) {
             zoomTransition.reset()
             lastFrontFacing = state.isFrontFacing
@@ -1151,7 +1169,7 @@ class MainActivity : ComponentActivity() {
         overlay.levelDegrees = rollDegrees
         val guide = if (pendingTap != null && analysisActive()) {
             GuidancePresentation(GuideVisualPhase.ANALYZING, message = "正在识别点选位置")
-        } else if (cloud != null && analysisActive() && raw != null && guidance.currentTrackId != null) {
+        } else if (cloud != null && analysisActive() && (cloud?.calibrated == true || raw != null && guidance.currentTrackId != null)) {
             checkNotNull(cloud).present(raw, now, currentZoom(), settling)
         } else if (deviceGuide != null) deviceGuide
         else guidePresenter.present(value, compositionAdvice, now,
@@ -1164,7 +1182,7 @@ class MainActivity : ComponentActivity() {
         val waitingForDevicePlan = aiMode == AiMode.DEVICE && deviceGuide == null && analysisActive() &&
             !cameraState.macroEnabled && !cameraB.coolingDown()
         val presentation = if (waitingForDevicePlan && guide.phase in setOf(GuideVisualPhase.ZOOM,
-                GuideVisualPhase.ALIGN, GuideVisualPhase.ALIGNED, GuideVisualPhase.HOLD_STILL)) {
+                GuideVisualPhase.LEVEL, GuideVisualPhase.ALIGN, GuideVisualPhase.ALIGNED, GuideVisualPhase.HOLD_STILL)) {
             val message = when {
                 cameraB.isAnalyzing(selectionVersion) -> "正在比较取景范围，可直接拍摄"
                 now - selectedAtMs > 5000L -> "正在确认主体位置，可重新点选或直接拍摄"
@@ -1179,7 +1197,7 @@ class MainActivity : ComponentActivity() {
         cameraUi.updatePose(poseEnabled, analysisActive() && raw?.target?.label == "person" &&
             raw.trackingStatus == TrackingStatus.TRACKING && raw.targetOrigin == TargetOrigin.USER_OBJECT)
         val canApply = presentation.phase == GuideVisualPhase.ZOOM && presentation.recommendedZoom != null &&
-            value != null && cameraState.ready && !sequence.active
+            (value != null || cameraB.calibrated || cloud?.calibrated == true) && cameraState.ready && !sequence.active
         cameraUi.recommendedZoom = presentation.recommendedZoom ?: currentZoom()
         displayedDeviceZoom = canApply && deviceGuide?.phase == GuideVisualPhase.ZOOM
         applyZoom.isEnabled = canApply
@@ -1282,7 +1300,7 @@ class MainActivity : ComponentActivity() {
         if (mode == null) camera?.resetLakeView()
         aiPaused = false
         basicGuide = aiEnabled && !cameraState.analysisAvailable
-        cameraUi.updateAi(aiEnabled && lensSupportsGuidance())
+        cameraUi.updateAi(aiEnabled && lensSupportsGuidance(), aiMode == AiMode.CLOUD)
         cameraUi.updateAiPaused(false)
         detector?.setEnabled(analysisActive())
         relockTarget()
@@ -1420,9 +1438,9 @@ class MainActivity : ComponentActivity() {
         val cloudAtRequest = cloud
         val guidedAttempt = cloudAtRequest?.takeIf { guided }?.onZoomRequested()
         if (cloud != null) {
-            if (!guided) cloud?.reset()
+            if (!guided && cloud?.calibrated != true) cloud?.reset()
             renderGuidance(currentGuidance)
-        } else if (deviceAttempt == true) renderGuidance(currentGuidance)
+        } else if (deviceAttempt == true || cameraB.calibrated) renderGuidance(currentGuidance)
         else invalidateForZoom()
         if (guidedAttempt != null) handler.postDelayed({
             val completedZoom = currentZoom().takeUnless { zoomTransition.isRequestPending }
@@ -1432,7 +1450,7 @@ class MainActivity : ComponentActivity() {
                 renderGuidance(currentGuidance)
             }
         }, CloudCameraSession.ZOOM_TIMEOUT_MS)
-        activeCamera.setZoom(bounded) { success ->
+        activeCamera.setZoom(bounded, guided = guided) { success ->
             if (zoomTransition.completeRequest(request, SystemClock.uptimeMillis(), success)) {
                 if (!success && deviceAttempt == true) cameraB.zoomFailed()
                 if (!success && guidedAttempt != null && cloud === cloudAtRequest) {
@@ -1449,7 +1467,7 @@ class MainActivity : ComponentActivity() {
         val max = cameraState.maxZoom
         zoomLabel.text = formatZoom(currentZoom())
         zoom.isEnabled = cameraState.ready && max > min
-        zoom.progress = if (max > min) ((currentZoom() - min) / (max - min) * 1000).toInt().coerceIn(0, 1000) else 0
+        if (!zoom.isPressed) zoom.progress = if (max > min) ((currentZoom() - min) / (max - min) * zoom.max).toInt().coerceIn(0, zoom.max) else 0
         cameraUi.updateZoom(currentZoom(), min, max, zoom.isEnabled)
     }
 
@@ -1477,7 +1495,7 @@ class MainActivity : ComponentActivity() {
             state.recommendations.map { state.recipeFor(it.presetId, LookCatalog.definition(it.presetId).defaultStrength) } else emptyList()
         val first = state.recommendations.firstOrNull().takeIf { deviceLooks.isNotEmpty() }
         return Intent(this, ShotReviewActivity::class.java).apply {
-            bGroup?.let { ShotReviewActivity.attachCameraBLooks(this, it) }
+            if (deviceLooks.none { it.presetId.isFilmStock }) bGroup?.let { ShotReviewActivity.attachCameraBLooks(this, it) }
             if (readyCloudLooks.isNotEmpty()) {
                 putStringArrayListExtra("cloud_ranks", ArrayList(readyCloudLooks.map { it.recipe.presetId.name }))
                 putExtra("cloud_strengths", readyCloudLooks.map { it.recipe.intensity }.toFloatArray())
@@ -1497,6 +1515,7 @@ class MainActivity : ComponentActivity() {
                 ?: bGroup?.optString("reason").orEmpty())
             putExtra("capture_filter", captured.presetId.name)
             putExtra("capture_filter_locked", state.userLocked)
+            putExtra("portrait_subject", currentGuidance?.target?.label.equals("person", ignoreCase = true))
             putExtra("classic", photoLook.classic)
             putExtra("beauty", photoLook.beauty)
             putExtra("watermark", cameraState.watermarkEnabled)
@@ -1638,7 +1657,10 @@ class MainActivity : ComponentActivity() {
                     prior.firstOrNull()?.confidence?.let { it > 0f } == true -> (prior + rules).distinctBy { it.presetId }
                     else -> rules
                 }
-                val offers = AlignedLookTrials.compare(sample, request.style, ranked, now)
+                val daylight = if (android.os.Build.VERSION.SDK_INT >= 33)
+                    SunnyFilmTrials.rank(sample, request.style, sunnyRenderer.value, now, scene.personAreaRatio > .02f)
+                    else emptyList()
+                val offers = daylight.take(3).ifEmpty { AlignedLookTrials.compare(sample, request.style, ranked, now) }
                 dispatchLiveThumbnail(sample, now, epoch, session, selection, scene = scene, lookRequest = request, offers = offers)
             }
         } finally { sample.recycle() }
@@ -1721,7 +1743,7 @@ class MainActivity : ComponentActivity() {
             (source.height * scale).toInt().coerceAtLeast(1), true)
         val owned = if (small === source) source.copy(Bitmap.Config.ARGB_8888, false) else small
         synchronized(photographyDeliveryLock) {
-            if (!acceptingVisuals) { owned.recycle(); return }
+            if (!acceptingVisuals || (scene == null && pendingThumbnail?.scene != null)) { owned.recycle(); return }
             pendingThumbnail?.bitmap?.recycle()
             pendingThumbnail = LiveThumbnail(owned, timestampMs, epoch, session, selection, manual, scene, lookRequest, offers)
             if (thumbnailPosted) return
@@ -1750,6 +1772,7 @@ class MainActivity : ComponentActivity() {
                         kotlin.math.abs(scene.meanLuma - prior.meanLuma) >= .08f ||
                         kotlin.math.abs(scene.meanSaturation - prior.meanSaturation) >= .10f ||
                         kotlin.math.abs(scene.warmth - prior.warmth) >= .12f ||
+                        latest.offers.first().presetId.isFilmStock != (filters.currentState().recommendations.firstOrNull()?.presetId?.isFilmStock == true) ||
                         (latest.offers.size == 1) != (filters.currentState().recommendations.size == 1))) {
                         appliedScene = scene
                         filters.publishAlignedLooks(latest.offers)

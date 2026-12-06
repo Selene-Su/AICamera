@@ -5,6 +5,12 @@ import com.example.ai_camera.filter.FilterPresetId
 
 /** Resource mapping stays in the UI; the rule system contains no display strings. */
 internal fun FilterPresetId.titleResource(): Int = when (this) {
+    FilterPresetId.PROVIA_100F -> R.string.filter_provia_100f
+    FilterPresetId.EKTAR_100 -> R.string.filter_ektar_100
+    FilterPresetId.GOLD_200 -> R.string.filter_gold_200
+    FilterPresetId.PRO_400H -> R.string.filter_pro_400h
+    FilterPresetId.VELVIA_50 -> R.string.filter_velvia_50
+    FilterPresetId.KODACHROME_64 -> R.string.filter_kodachrome_64
     FilterPresetId.NATURAL -> R.string.filter_natural
     FilterPresetId.CLEAR -> R.string.filter_clear
     FilterPresetId.WARM_LIGHT -> R.string.filter_warm_light

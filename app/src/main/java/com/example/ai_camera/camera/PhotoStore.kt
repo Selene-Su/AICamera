@@ -44,6 +44,16 @@ internal class PhotoStore(
     fun save(source: File, recipe: FilterRecipe, watermark: Boolean = false, look: PhotoLook = PhotoLook(),
              format: PhotoFormat = PhotoFormat.JPEG, motion: File? = null, motionTimeUs: Long = -1,
              geometry: CaptureGeometry = CaptureGeometry()): PhotoSaveResult<Uri> {
+        if (geometry.digitalScale <= 1f) return saveViewport(source, recipe, watermark, look, format, motion, motionTimeUs, geometry)
+        val cropped = File.createTempFile("zoom-", ".jpg", context.cacheDir)
+        return try {
+            DigitalZoom.cropJpeg(source, cropped, geometry.digitalScale)
+            saveViewport(cropped, recipe, watermark, look, format, motion, motionTimeUs, geometry)
+        } finally { cropped.delete() }
+    }
+
+    private fun saveViewport(source: File, recipe: FilterRecipe, watermark: Boolean, look: PhotoLook,
+                             format: PhotoFormat, motion: File?, motionTimeUs: Long, geometry: CaptureGeometry): PhotoSaveResult<Uri> {
         val started = System.nanoTime()
         val name = "AICamera_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}_${UUID.randomUUID().toString().take(8)}"
         FilterDiagnostics.event("filter_capture_start", recipe, renderer = renderer.javaClass.simpleName)

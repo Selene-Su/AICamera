@@ -16,8 +16,8 @@ class FilterLutGoldenTest {
         val file = candidates.firstOrNull { it.isFile }
             ?: error("Generated filter matrix golden is missing")
         val properties = Properties().apply { file.inputStream().use { load(it) } }
-        assertEquals(FilterPresetId.entries.size, properties.size)
-        for (id in FilterPresetId.entries) {
+        assertEquals(FilterPresetId.entries.filterNot { it.isFilmStock }.size, properties.size)
+        for (id in FilterPresetId.entries.filterNot { it.isFilmStock }) {
             val golden = properties.getProperty(id.name).split(',').map { it.toFloat() }.toFloatArray()
             assertArrayEquals(id.name, golden, FilterCatalog.matrix(FilterCatalog.recipe(id)), .00001f)
         }

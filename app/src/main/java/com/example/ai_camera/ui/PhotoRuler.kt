@@ -152,7 +152,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
         arcFill.addCircle(cx, cy, r, Path.Direction.CW)
         paint.color = Color.argb(170, 44, 42, 39)
         canvas.drawPath(arcFill, paint)
-        val majorStops = listOf(minZoom, 1f, 2f, 5f, 10f, 30f, 60f, maxZoom).distinct()
+        val majorStops = listOf(minZoom, 1f, 2f, 5f, 10f, 30f, 50f, maxZoom).distinct()
         fun drawMark(value: Float, major: Boolean) {
             if (value !in minZoom..maxZoom || value <= 0f) return
             val angle = .473f * ln(value / ratioAt(progress))

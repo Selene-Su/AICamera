@@ -20,8 +20,8 @@ class FilterCatalogTest {
     }
 
     @Test fun catalogContainsEveryUniquePresetAndLegacyMigration() {
-        assertEquals(FilterPresetId.entries.toSet(), FilterCatalog.presets.toSet())
-        assertEquals(FilterPresetId.entries.size, FilterCatalog.presets.size)
+        assertEquals(FilterPresetId.entries.filterNot { it.isFilmStock }.toSet(), FilterCatalog.presets.toSet())
+        assertEquals(FilterPresetId.entries.filterNot { it.isFilmStock }.size, FilterCatalog.presets.size)
         assertEquals(FilterPresetId.NATURAL, FilterPresetId.fromLegacy("NONE"))
         assertEquals(FilterPresetId.WARM_LIGHT, FilterPresetId.fromLegacy("WARM"))
         assertEquals(FilterPresetId.MONO, FilterPresetId.fromLegacy("MONO"))

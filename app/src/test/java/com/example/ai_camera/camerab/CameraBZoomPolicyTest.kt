@@ -18,6 +18,12 @@ class CameraBZoomPolicyTest {
         assertEquals("1.25×", formatZoom(requireNotNull(zoom)))
     }
 
+    @Test fun smallSelectedSubjectCanBenefitFromAQuarterStep() {
+        val small = NormalizedBox(.45f, .46f, .55f, .54f)
+        val candidates = listOf(CameraBZoomCandidate(1f, 73f), CameraBZoomCandidate(1.25f, 65f))
+        assertEquals(1.25f, CameraBZoomPolicy.choose(candidates, small, 960))
+    }
+
     @Test fun respectsModelPreferenceForWiderCompositionAndForAlreadyGoodZoom() {
         val wide = listOf(CameraBZoomCandidate(1f, 80f), CameraBZoomCandidate(1.5f, 60f))
         assertEquals(1f, CameraBZoomPolicy.choose(wide, detail, 960))

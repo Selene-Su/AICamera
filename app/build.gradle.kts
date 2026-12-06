@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+val personalCloud = providers.gradleProperty("personalCloud").orNull == "true"
+if (personalCloud) apply(from = "personal-cloud.gradle")
+
 val cameraBSdkPath = "modules/camera-b-sdk"
 val cameraBSdk = rootProject.file(cameraBSdkPath)
 val cameraBRuntimeFiles = listOf("dist/**/*.js", "assets/**", "licenses/**", "public/licenses/**", "ASSETS.json")
@@ -20,6 +23,7 @@ val diagnosticDigest = MessageDigest.getInstance("SHA-256")
 val diagnosticInputs = rootProject.fileTree(rootProject.projectDir) {
     include("app/src/**", "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts",
         "gradle.properties", "gradlew", "gradle/**")
+    if (personalCloud) include("app/personal-cloud.gradle", "server/*.py")
     include(cameraBRuntimeFiles.map { "$cameraBSdkPath/$it" })
 }.files.sortedBy { it.relativeTo(rootProject.projectDir).invariantSeparatorsPath }
 diagnosticInputs.forEach { input ->
@@ -55,6 +59,7 @@ android {
     defaultConfig {
         applicationId = "com.example.ai_camera"
         minSdk = 24
+        if (personalCloud) ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         targetSdk = 37
         versionCode = 19
         versionName = "0.8.1"
@@ -66,6 +71,7 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+    sourceSets.getByName("main").kotlin.directories.add(if (personalCloud) "src/personal/java" else "src/remote/java")
     sourceSets.getByName("main").assets.directories.add(cameraBAssets.path)
 
     // Installable, non-debuggable build for lower-overhead on-device profiling.

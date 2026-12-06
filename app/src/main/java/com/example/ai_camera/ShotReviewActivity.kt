@@ -83,25 +83,6 @@ class ShotReviewActivity : ComponentActivity() {
         cards = LinearLayout(this).apply { gravity = Gravity.CENTER }
         trayScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(cards) }
         tray.addView(trayScroll)
-        for (id in model.candidates) {
-            val original = id == FilterPresetId.NATURAL.name
-            val card = vertical().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(7), dp(5), dp(7), dp(5))
-                isFocusable = true
-                setOnClickListener { model.select(id) }
-                contentDescription = model.title(id)
-            }
-            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-            if (original) card.addView(label("⊘", 26), LinearLayout.LayoutParams(-1, dp(54)))
-            else card.addView(image, LinearLayout.LayoutParams(-1, dp(54)))
-            val title = label(card.contentDescription.toString(), 12)
-            card.addView(title)
-            cardTitles[id] = title
-            cards.addView(card, LinearLayout.LayoutParams(dp(if (original) 52 else 86), -2)
-                .apply { marginEnd = dp(5) })
-            cardViews[id] = card to image
-        }
         status = label("", 12).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(status, LinearLayout.LayoutParams(-1, dp(26)))
         val footer = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
@@ -137,10 +118,38 @@ class ShotReviewActivity : ComponentActivity() {
         finish()
     }
 
+    private fun rebuildCards() {
+        cards.removeAllViews()
+        cardViews.clear()
+        cardTitles.clear()
+        for (id in model.candidates) {
+            val original = id == FilterPresetId.NATURAL.name
+            val card = vertical().apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(7), dp(5), dp(7), dp(5))
+                isFocusable = true
+                setOnClickListener { model.select(id) }
+                contentDescription = model.title(id)
+            }
+            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            if (original) card.addView(label("⊘", 26), LinearLayout.LayoutParams(-1, dp(54)))
+            else card.addView(image, LinearLayout.LayoutParams(-1, dp(54)))
+            val title = label(card.contentDescription.toString(), 12)
+            card.addView(title)
+            cardTitles[id] = title
+            cards.addView(card, LinearLayout.LayoutParams(dp(if (original) 52 else 86), -2)
+                .apply { marginEnd = dp(5) })
+            cardViews[id] = card to image
+        }
+    }
+
     private fun refresh() {
+        if (cardViews.keys.toList() != model.candidates) rebuildCards()
+        reason.text = model.reason
         preview.setImageBitmap(model.image)
         preview.contentDescription = if (model.selected == model.captureKey) "当前成片" else "滤镜预览 · " + model.title(model.selected)
         val heading = if (model.catalogOnly) "滤镜" else "AI 滤镜推荐"
+        header.contentDescription = heading
         header.text = if (collapsed) "$heading  ⌃" else "$heading  ⌄"
         trayScroll.visibility = if (collapsed) View.GONE else View.VISIBLE
         reason.visibility = if (collapsed || reason.text.isEmpty()) View.GONE else View.VISIBLE

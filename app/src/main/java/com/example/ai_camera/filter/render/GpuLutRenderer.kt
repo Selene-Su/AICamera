@@ -135,7 +135,12 @@ class GpuLutRenderer : GlEffect {
             void main() {
                 vec4 source = texture2D(uFrame, vUv);
                 vec3 encoded = uEncoded > 0.5 ? source.rgb : encodeSrgb(source.rgb);
+                // Film assets and the capture bitmap use RGB8 at both sides of the cube.
+                // Match those boundaries when Media3 supplies a floating-point linear frame.
+                bool film = uSize == 33.0 && uEncoded < 0.5;
+                if (film) encoded = floor(encoded * 255.0 + 0.5) / 255.0;
                 vec3 filtered = lookup(encoded);
+                if (film) filtered = floor(filtered * 255.0 + 0.5) / 255.0;
                 gl_FragColor = vec4(uEncoded > 0.5 ? filtered : decodeSrgb(filtered), source.a);
             }
         """

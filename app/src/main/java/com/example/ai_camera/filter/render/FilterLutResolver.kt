@@ -6,14 +6,15 @@ import com.example.ai_camera.filter.FilterRecipe
 import kotlin.math.roundToInt
 
 /** The encoded-sRGB lookup used by preview, thumbnails and saved derivatives. */
-class FilterLutResolver(private val repository: LutRepository) : AutoCloseable {
-    private val mixer = LutMixer()
+class FilterLutResolver(private val repository: LutRepository, mixedCacheSize: Int = 8) : AutoCloseable {
+    private val mixer = LutMixer(mixedCacheSize)
     private var generatedRecipe: FilterRecipe? = null
     private var generated: LutCube? = null
 
     @Synchronized
     fun resolve(recipe: FilterRecipe): LutCube {
         if (recipe.isNoOp) return LutCube.identity(16)
+        if (recipe.presetId.isFilmStock) return mixer.mix(repository.load(checkNotNull(recipe.lutAssetPath)), recipe.intensity)
         val canonical = FilterCatalog.recipe(recipe.presetId).copy(lutAssetPath = recipe.lutAssetPath)
         val base = if (sameParameters(recipe, canonical)) {
             repository.load(recipe.lutAssetPath ?: assetPath(recipe.presetId))
@@ -34,7 +35,7 @@ class FilterLutResolver(private val repository: LutRepository) : AutoCloseable {
     }
 
     companion object {
-        fun assetPath(preset: FilterPresetId): String = "filters/luts/" + when (preset) {
+        fun assetPath(preset: FilterPresetId): String = if (preset.isFilmStock) checkNotNull(FilterCatalog.recipe(preset).lutAssetPath) else "filters/luts/" + when (preset) {
             FilterPresetId.NATURAL -> "identity"
             else -> preset.name.lowercase(java.util.Locale.ROOT)
         } + "_n16.png"

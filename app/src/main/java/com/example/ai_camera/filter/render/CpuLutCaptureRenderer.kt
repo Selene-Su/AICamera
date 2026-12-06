@@ -4,8 +4,8 @@ import android.graphics.Bitmap
 import com.example.ai_camera.filter.FilterRecipe
 
 /** Encoded-sRGB renderer shared by current-frame cards and saved derivatives. */
-class CpuLutCaptureRenderer(repository: LutRepository) : CaptureFilterRenderer, AutoCloseable {
-    private val resolver = FilterLutResolver(repository)
+class CpuLutCaptureRenderer(repository: LutRepository, mixedCacheSize: Int = 8) : CaptureFilterRenderer, AutoCloseable {
+    private val resolver = FilterLutResolver(repository, mixedCacheSize)
     private var rowBuffer = IntArray(0)
 
     @Synchronized

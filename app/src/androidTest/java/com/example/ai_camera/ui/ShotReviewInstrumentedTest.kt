@@ -27,6 +27,77 @@ import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class ShotReviewInstrumentedTest : InstrumentationTestCase() {
+    fun testSunnyShotBeforeAlignmentOffersRankedFilmAndSavesTheDisplayedRecipe() {
+        val context = instrumentation.targetContext
+        val replay = (instrumentation as com.example.ai_camera.ai.runtime.CompatibilityTestRunner).replayArguments
+        val source = File.createTempFile("sunny-review", ".jpg", context.cacheDir)
+        val uris = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        try {
+            if (replay.getString("sunnyPhoto") == "1") {
+                File(context.cacheDir, "sunny-test-source.jpg").copyTo(source, overwrite = true)
+            } else {
+                val scene = Bitmap.createBitmap(IntArray(128*96) { i ->
+                    if (i/128 < 48) Color.rgb(142,184,217) else Color.rgb(110 + i%35,148,62)
+                },128,96,Bitmap.Config.ARGB_8888)
+                try { source.outputStream().use { check(scene.compress(Bitmap.CompressFormat.JPEG, 95, it)) } }
+                finally { scene.recycle() }
+            }
+            val store = PhotoStore(context)
+            val original = checkNotNull(store.save(source, LookCatalog.recipe(FilterPresetId.NATURAL)).originalUri)
+            uris += original
+            val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
+                data = original
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra("rank_recipes", "[]")
+                putExtra("format", "PNG")
+            }) as ShotReviewActivity
+            activity = shot
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
+            waitUi { model.ready && !model.catalogOnly && model.candidates.size == 7 }
+            val first = model.candidates[1]
+            assertEquals(LookCatalog.sunnyFilms.map { it.lookId }.toSet(), model.candidates.drop(1).map { it.substringBefore('/') }.toSet())
+            instrumentation.runOnMainSync { model.select(first) }
+            waitUi { model.ready && model.selected == first }
+            val preview = checkNotNull(model.image)
+            instrumentation.runOnMainSync { model.save() }
+            waitUi { model.lastCopy != null }
+            val copy = checkNotNull(model.lastCopy)
+            uris += copy
+            val applied = checkNotNull(ShotRecords(context).read(copy)).getJSONObject("recipe")
+            assertEquals(first.substringBefore('/'), applied.getString("look_id"))
+            val strength = first.substringAfter('/', "").toDoubleOrNull()
+                ?: checkNotNull(LookCatalog.find(first)).defaultStrength.toDouble()
+            assertEquals(strength, applied.getDouble("strength"), .00001)
+            assertEquals(LookCatalog.FILM_RENDERER, applied.getString("renderer_version"))
+            val full = context.contentResolver.openInputStream(copy).use { checkNotNull(BitmapFactory.decodeStream(it)) }
+            try {
+                // Compare patch means at two output resolutions so fine detail and JPEG subsampling
+                // don't masquerade as a different colour transform.
+                fun patch(image: Bitmap, col: Int, row: Int): IntArray {
+                    val sum = IntArray(3)
+                    var count = 0
+                    for (y in row*image.height/6 until (row+1)*image.height/6)
+                        for (x in col*image.width/6 until (col+1)*image.width/6) {
+                            val pixel = image.getPixel(x,y)
+                            for (c in 0..2) sum[c] += pixel ushr (8*c) and 255
+                            count++
+                        }
+                    return IntArray(3) { sum[it]/count }
+                }
+                for (row in listOf(1,3,4)) for (col in listOf(1,3,4)) {
+                    val a = patch(preview,col,row); val b = patch(full,col,row)
+                    assertTrue("Review and saved pixels differ", (0..2).all { abs(a[it]-b[it]) <= 4 })
+                }
+            } finally { full.recycle() }
+        } finally {
+            activity?.let { instrumentation.runOnMainSync { it.finish() } }
+            uris.forEach { uri -> context.contentResolver.delete(uri,null,null); ShotRecords(context).remove(uri) }
+            source.delete()
+        }
+    }
+
     fun testAlignedShotReviewSelectsFromOriginalAndKeepsOneCopy() {
         val context = instrumentation.targetContext
         val source = File.createTempFile("review-ui-", ".jpg", context.cacheDir)

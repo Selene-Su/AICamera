@@ -76,6 +76,9 @@ class CameraBGuidanceInstrumentedTest : InstrumentationTestCase() {
             current = observe(1f,crop.centerX,crop.centerY)
             if (preferred > 1.015f) {
                 assertEquals(GuideVisualPhase.ZOOM,guide().phase)
+                current = observe(1f, crop.centerX + .07f, crop.centerY)
+                assertEquals(GuideVisualPhase.ZOOM, guide().phase)
+                assertEquals(GuideVisualPhase.ZOOM, guidance.present(null, selection, 1f, SystemClock.uptimeMillis())?.phase)
                 assertNull(guidance.composition(observation(current), selection,1f))
                 assertEquals(true,guidance.requestZoom(observation(current),selection,1f,preferred))
                 current = observe(preferred,crop.centerX,crop.centerY)

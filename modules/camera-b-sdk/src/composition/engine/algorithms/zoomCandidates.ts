@@ -37,7 +37,12 @@ export function framingZooms(request: BRequest, caps: ZoomCapabilities): number[
   const fills = request.subject.label === 'person' ? [.44,.59,.71] : [.42,.63,.82]
   const tight = Math.min(limit, base * fills[2] / extent)
   if (tight <= base) return [base]
-  const commands = [Math.sqrt(base*tight), ...fills.map(fill => Math.min(tight,base*fill/extent))]
+  // For a small off-centre subject the first fill-based zoom can already cut it off.
+  // Sample a modest enlargement and the tightest centred crop with 4% breathing room.
+  const margin = Math.min(box.x, box.y, 1-box.x-box.width, 1-box.y-box.height)
+  const centered = base * .46 / Math.max(.001, .5-margin)
+  const commands = [Math.min(tight,base*1.25), Math.min(tight,centered),
+    Math.sqrt(base*tight), ...fills.map(fill => Math.min(tight,base*fill/extent))]
   const levels = [base]
   for (const command of commands.sort((a,b) => a-b)) {
     // Round down to hundredths without exceeding the requested pixel budget or lens range.

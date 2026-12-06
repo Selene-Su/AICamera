@@ -1,0 +1,16 @@
+// The field build runs the same Python decision service in-process on the phone.
+apply plugin: 'com.chaquo.python'
+
+chaquopy {
+    defaultConfig {
+        version = '3.12'
+        buildPython '/opt/aicamera-python312/bin/python3.12'
+        pip { install 'Pillow==11.0.0' }
+    }
+    sourceSets {
+        main {
+            srcDir rootProject.projectDir
+            include 'server/*.py', 'field_cloud.py'
+        }
+    }
+}

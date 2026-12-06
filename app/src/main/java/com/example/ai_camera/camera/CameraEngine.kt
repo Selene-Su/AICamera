@@ -170,8 +170,14 @@ class CameraEngine(
     @Volatile private var sensorArray: android.graphics.Rect? = null
     @Volatile private var usesRatioControl = false
     private val frameZoomHistory = LinkedHashMap<Long, Float>()
+    @Volatile private var digitalScale = 1f
+    private var nativeZoomLimit = 1f
+    private val frameCrops = LinkedHashMap<Long, Float>()
+    private fun zoomLimit(native: Float) = if (!frontFacing && interactiveLake == null) maxOf(native, 50f) else native
+
     fun frameZoom(timestamp: Long, reported: CameraState): Float = synchronized(frameZoomHistory) {
-        frameZoomHistory[timestamp]?.takeIf { it in reported.minZoom..reported.maxZoom } ?: reported.zoomRatio
+        val hardware = frameZoomHistory[timestamp] ?: (reported.zoomRatio / digitalScale)
+        (hardware * (frameCrops[timestamp] ?: digitalScale)).coerceIn(reported.minZoom, reported.maxZoom)
     }
 
     private fun metadataCallback(version: Int) = object : CameraCaptureSession.CaptureCallback() {
@@ -285,6 +291,12 @@ class CameraEngine(
             if (closed || version != generation || sessionId != analysisSessionId) {
                 image.close()
             } else {
+                val scale = digitalScale
+                if (scale > 1f) image.setCropRect(DigitalZoom.crop(image.cropRect, scale))
+                synchronized(frameZoomHistory) {
+                    if (frameCrops.size >= 64) frameCrops.remove(frameCrops.keys.first())
+                    frameCrops[image.imageInfo.timestamp] = scale
+                }
                 val id = activeHdrMeter
                 if (id != 0L) {
                     if (id != meterId) {
@@ -439,6 +451,9 @@ class CameraEngine(
         val version = ++generation
         analysisSessionId++
         releaseUseCases()
+        digitalScale = 1f
+        previewView.scaleX = 1f
+        previewView.scaleY = 1f
         boundAspect = viewportRatio
         hdrRequested = false
         activeHdrMeter = 0L
@@ -512,6 +527,7 @@ class CameraEngine(
             val controlModes = interop.getCameraCharacteristic(CameraCharacteristics.CONTROL_AVAILABLE_MODES)
             aeLockSupported = interop.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true
             val afModes = interop.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            nativeZoomLimit = zoom?.maxZoomRatio ?: 1f
             val photoSize = imageCapture?.resolutionInfo?.resolution
             val streamMap = interop.getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             val sizes = photoSizeOptions(streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty(), photoSize)
@@ -526,7 +542,7 @@ class CameraEngine(
             publish(CameraState(
                 ready = false,
                 minZoom = zoom?.minZoomRatio ?: 1f,
-                maxZoom = zoom?.maxZoomRatio ?: 1f,
+                maxZoom = zoomLimit(nativeZoomLimit),
                 zoomRatio = zoom?.zoomRatio ?: 1f,
                 exposureMin = if (exposure.isExposureCompensationSupported) exposure.exposureCompensationRange.lower else 0,
                 exposureMax = if (exposure.isExposureCompensationSupported) exposure.exposureCompensationRange.upper else 0,
@@ -555,7 +571,7 @@ class CameraEngine(
             }
             info.zoomState.observe(lifecycleOwner) { value ->
                 if (!closed && version == generation && value != null) publish(state.copy(
-                    minZoom = value.minZoomRatio, maxZoom = value.maxZoomRatio, zoomRatio = value.zoomRatio))
+                    minZoom = value.minZoomRatio, maxZoom = zoomLimit(value.maxZoomRatio), zoomRatio = value.zoomRatio * digitalScale))
             }
             info.cameraState.observe(lifecycleOwner) { value ->
                 if (closed || version != generation || value == null) return@observe
@@ -644,7 +660,7 @@ class CameraEngine(
         }
     }
 
-    fun setZoom(ratio: Float, completed: (Boolean) -> Unit = {}) {
+    fun setZoom(ratio: Float, guided: Boolean = false, completed: (Boolean) -> Unit = {}) {
         val active = camera
         if (active == null || !ratio.isFinite()) { completed(false); return }
         val version = generation
@@ -662,26 +678,49 @@ class CameraEngine(
             }
             return
         }
-        val future = try {
-            active.cameraControl.setZoomRatio(target)
-        } catch (error: Exception) {
-            fail("变焦调整失败", error)
-            completed(false)
-            return
-        }
-        future.addListener({
-            if (closed || version != generation || request != zoomRequestId) return@addListener
-            try {
-                future.get()
-                settings.zoom = target
-                completed(true)
-            } catch (error: Exception) {
-                if (error.cause !is CameraControl.OperationCanceledException && error !is CameraControl.OperationCanceledException) {
-                    fail("变焦调整失败", error)
-                }
-                completed(false)
+        fun send(value: Float, final: Boolean) {
+            val sensor = minOf(value, nativeZoomLimit)
+            val crop = value / sensor
+            if (crop != digitalScale) {
+                digitalScale = crop
+                previewView.scaleX = crop
+                previewView.scaleY = crop
+                val applied = active.cameraInfo.zoomState.value?.zoomRatio ?: sensor
+                publish(state.copy(zoomRatio = applied * crop))
             }
-        }, mainExecutor)
+            val future = try { active.cameraControl.setZoomRatio(sensor) } catch (error: Exception) {
+                if (final) { fail("变焦调整失败", error); completed(false) }
+                return
+            }
+            if (final) future.addListener({
+                if (closed || version != generation || request != zoomRequestId) return@addListener
+                try {
+                    future.get()
+                    settings.zoom = target
+                    completed(true)
+                } catch (error: Exception) {
+                    if (error.cause !is CameraControl.OperationCanceledException) fail("变焦调整失败", error)
+                    completed(false)
+                }
+            }, mainExecutor)
+        }
+        if (!guided) { send(target, true); return }
+        // Drive the crop on display frames. Only the last command needs acknowledgement.
+        val start = state.zoomRatio
+        val logScale = kotlin.math.ln(target / start)
+        val startNs = System.nanoTime()
+        val durationNs = (240L + (180 * kotlin.math.abs(logScale)).toLong()).coerceAtMost(700L) * 1_000_000L
+        val animate = object : Runnable {
+            override fun run() {
+                if (closed || version != generation || request != zoomRequestId) return
+                val t = ((System.nanoTime() - startNs).toFloat() / durationNs).coerceIn(0f, 1f)
+                if (t >= 1f) { send(target, true); return }
+                val eased = t * t * (3f - 2f * t)
+                send(start * kotlin.math.exp(logScale * eased), false)
+                previewView.postOnAnimation(this)
+            }
+        }
+        previewView.postOnAnimation(animate)
     }
 
     fun setExposureIndex(index: Int) {
@@ -881,7 +920,7 @@ class CameraEngine(
             return
         }
         val motion = if (state.analysisAvailable) motionBuffer.capture() else null
-        val geometry = CaptureGeometry(zoom = state.zoomRatio, viewport = boundAspect?.toString(),
+        val geometry = CaptureGeometry(zoom = state.zoomRatio, digitalScale = digitalScale, viewport = boundAspect?.toString(),
             rotationDegrees = capture.resolutionInfo?.rotationDegrees, frontFacing = frontFacing)
         val shot = CapturedPhoto(temporary, recipe, watermark, photoLook, photoFormat, motion, geometry)
         val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = frontFacing && mirrorSelfie }

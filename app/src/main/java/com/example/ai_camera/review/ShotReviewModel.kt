@@ -18,6 +18,7 @@ import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterRecipe
+import com.example.ai_camera.filter.recommendation.SunnyFilmTrials
 import com.example.ai_camera.filter.render.CameraBLook
 import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
 import com.example.ai_camera.filter.render.LutRepository
@@ -83,7 +84,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         val fromCloud = cloudRanks.isNotEmpty()
         val ranked = intent.getStringExtra("rank_recipes")?.let(::JSONArray)
         if (catalogOnly) {
-            LookCatalog.looks.forEach { addRecipe(LookCatalog.recipe(it.presetId)) }
+            LookCatalog.allLooks.forEach { addRecipe(LookCatalog.recipe(it.presetId)) }
         } else if (ranked != null) {
             for (index in 0 until ranked.length()) ranked.optJSONObject(index)?.nativeRecipe()?.let(::addRecipe)
         } else {
@@ -98,6 +99,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
                     useColorMatrix = fromCloud || useMatrices?.getOrNull(index) == true)
             }
         }
+        val offeredFilms = if (catalogOnly) emptyMap() else liveRecipes.filterValues { it.presetId.isFilmStock }
         val b = intent.getStringExtra(ShotReviewActivity.B_COMPOSITION)?.let { runCatching { JSONObject(it) }.getOrNull() }
         val looks = b?.optJSONArray("looks")
         if (looks != null) for (i in 0 until minOf(3, looks.length())) {
@@ -122,8 +124,12 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
                     intent.getBooleanExtra("capture_color_matrix", false) != offered.useColorMatrix) -> styledCaptureKey
             else -> capturePreset
         }
-        candidates = (listOf(originalKey) + liveRecipes.keys + captureKey + sdkLooks.keys).distinct()
         val recommended = if (fromCloud) liveRecipes.keys.firstOrNull() else b?.optString("recommendedLookId")?.takeIf { it in sdkLooks }
+        if (!catalogOnly && sdkLooks.isEmpty() && liveRecipes.keys.none { it != originalKey }) {
+            catalogOnly = true
+            LookCatalog.allLooks.forEach { addRecipe(LookCatalog.recipe(it.presetId)) }
+        }
+        candidates = (listOf(originalKey) + liveRecipes.keys + captureKey + sdkLooks.keys).distinct()
         selected = restored?.getString("selected")?.takeIf { it in candidates }
             ?: recommended?.takeIf { frozen == null && !intent.hasExtra("capture_strength") &&
                 capturePreset == originalKey && !intent.getBooleanExtra("capture_filter_locked", false) } ?: captureKey
@@ -132,8 +138,36 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         reason = intent.getStringExtra("reason")?.takeIf { it.isNotBlank() }
             ?: b?.optString("reason").orEmpty()
         requestPreview()
+        val needsTrials = offeredFilms.size < LookCatalog.sunnyFilms.size
+        if (needsTrials) worker.execute {
+            val offers = runCatching {
+                val sample = loadShotThumbnail(getApplication(), original, 192, srgb = true) ?: return@runCatching emptyList()
+                try { SunnyFilmTrials.rank(sample, look, renderer, 0L, intent.getBooleanExtra("portrait_subject", false)) }
+                finally { sample.recycle() }
+            }.getOrDefault(emptyList())
+            main.post {
+                if (!dead) {
+                    if (offers.isNotEmpty()) {
+                        val existing = offeredFilms.values.map { it.presetId }.toSet()
+                        val choices = offeredFilms.keys + offers.filter { it.presetId !in existing }.map {
+                            addRecipe(LookCatalog.recipe(it.presetId, checkNotNull(it.strength)))
+                        }
+                        candidates = (listOf(originalKey) + choices + captureKey + listOfNotNull(selected.takeIf { it != originalKey })).distinct()
+                        catalogOnly = false
+                        if (offeredFilms.isEmpty() || reason.isBlank()) reason = "晴天试片首选「${title(choices.first())}」"
+                        restored?.getString("selected")?.takeIf { it in candidates && it != selected }?.let(::select)
+                        changed?.invoke()
+                    }
+                    loadThumbnails()
+                }
+            }
+        } else loadThumbnails()
+    }
+
+    private fun loadThumbnails() {
+        val pending = candidates.toList()
         worker.execute {
-            candidates.filter { it != FilterPresetId.NATURAL.name }.forEach { id ->
+            pending.filter { it != FilterPresetId.NATURAL.name }.forEach { id ->
                 val thumb = runCatching { variant(id, 144) }.getOrNull() ?: return@forEach
                 main.post { if (!dead) { thumbnails[id] = thumb; changed?.invoke() } else thumb.recycle() }
             }

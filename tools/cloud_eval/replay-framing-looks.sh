@@ -37,7 +37,7 @@ with tarfile.open(target, "w") as bundle:
         photo = source / name
         if hashlib.sha256(photo.read_bytes()).hexdigest() != row["sha256"]:
             raise ValueError("Input digest changed: " + name)
-        bundle.add(photo, arcname=name)
+        bundle.add(photo.resolve(strict=True), arcname=name)
 PY
 for package in com.example.ai_camera com.example.ai_camera.test; do
     apk=$("${adb[@]}" shell pm path "$package" | tr -d '\r' | sed -n 's/^package://p' | head -1)
@@ -48,7 +48,7 @@ if "${adb[@]}" shell run-as com.example.ai_camera test -d "$stage"; then
     "${adb[@]}" shell run-as com.example.ai_camera mv "$stage" "$backup"
     saved=true
 fi
-"${adb[@]}" shell run-as com.example.ai_camera mkdir "$stage"
+"${adb[@]}" shell run-as com.example.ai_camera mkdir -p "$stage"
 created=true
 "${adb[@]}" shell "run-as com.example.ai_camera tar -C $stage -xf - < '$remote'"
 "${adb[@]}" shell cmd power wakeup

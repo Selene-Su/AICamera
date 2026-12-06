@@ -38,9 +38,11 @@ class CameraBFramingPlanInstrumentedTest : InstrumentationTestCase() {
         assertNotNull(CameraBFramingPlan.from(response(.1),12,anchor.copy(frame = frame.copy(frameId=17)),box,960,3f,123L))
     }
 
-    fun testTieAndUnsupportedZoomKeepHighestSafeCenter() {
-        for (plan in listOf(CameraBFramingPlan.from(response(0.0),12,anchor,box,960,3f),
-            CameraBFramingPlan.from(response(8.0),12,anchor,box,960,1f),
+    fun testSelectedSubjectWinsCloseCenterScoresWithinHardwareAndDetailLimits() {
+        val centered = checkNotNull(CameraBFramingPlan.from(response(0.0),12,anchor,box,960,3f))
+        assertFalse(centered.offset)
+        assertEquals(2f, centered.targetZoom, .00001f)
+        for (plan in listOf(CameraBFramingPlan.from(response(8.0),12,anchor,box,960,1f),
             CameraBFramingPlan.from(response(.1),12,anchor,box,500,3f))) {
             checkNotNull(plan)
             assertFalse(plan.offset)
@@ -59,7 +61,10 @@ class CameraBFramingPlanInstrumentedTest : InstrumentationTestCase() {
         assertTrue(plan.offset)
         assertEquals(3.2f,plan.targetZoom,.0001f)
         assertEquals(.5f,plan.sourceCrop.width,.0001f)
-        val small = checkNotNull(CameraBFramingPlan.from(reply,12,source,box,900,4f))
+        val closer = checkNotNull(CameraBFramingPlan.from(reply,12,source,box,900,4f))
+        assertFalse(closer.offset)
+        assertEquals(2f, closer.targetZoom, .0001f)
+        val small = checkNotNull(CameraBFramingPlan.from(reply,12,source,box,580,4f))
         assertFalse(small.offset)
         assertEquals(1.6f,small.targetZoom,.0001f)
         assertTrue(small.safeToZoom(source))

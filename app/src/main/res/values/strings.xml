@@ -2,4 +2,10 @@
     <string name="app_name">AICamera</string>
     <string name="guide_crop_preview">推荐取景范围</string>
     <string name="guide_crop_preview_detail">查看建议保留的画面，点击返回指引继续对齐；长按可选择其他方案</string>
+    <string name="filter_provia_100f">晴空</string>
+    <string name="filter_ektar_100">明艳</string>
+    <string name="filter_gold_200">金色日光</string>
+    <string name="filter_pro_400h">日系清新</string>
+    <string name="filter_velvia_50">浓彩风光</string>
+    <string name="filter_kodachrome_64">经典纪实</string>
 </resources>

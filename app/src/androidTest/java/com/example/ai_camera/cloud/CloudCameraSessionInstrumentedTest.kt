@@ -50,12 +50,13 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
             }
             assertEquals(GuideVisualPhase.ALIGN, guide.phase)
             assertEquals(.4f, guide.destination!!.x, .001f)
-            assertNull(guide.recommendedZoom)
+            assertEquals(3f, guide.recommendedZoom!!, .001f)
             guide(session, .4f, .55f)
             SystemClock.sleep(510)
             val advice = guide(session, .4f, .55f)
             assertEquals(GuideVisualPhase.ZOOM, advice.phase)
             assertEquals(3f, advice.recommendedZoom!!, .001f)
+            assertEquals(GuideVisualPhase.ZOOM, guide(session, .34f, .55f).phase)
             ui { session.onZoomRequested() }
             assertEquals(1, ui { session.applyingZoomSessionId })
             assertEquals(GuideVisualPhase.SETTLING, guide(session, .3f, .6f, zoom = 3f, settling = true).phase)
@@ -63,9 +64,8 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
             assertNull(ui { session.applyingZoomSessionId })
             SystemClock.sleep(510)
             assertEquals(GuideVisualPhase.HOLD_STILL, guide(session, .3f, .6f, zoom = 3f).phase)
-            // Zoom has doubled relative to the reference; the same anchored target is now centered.
-            // A new off-center observation must request fine alignment, never a second 2× zoom.
-            assertEquals(GuideVisualPhase.ALIGN, guide(session, .23f, .6f, zoom = 3f).phase)
+            // Hand movement after accepting the plan must not restart calibration.
+            assertEquals(GuideVisualPhase.HOLD_STILL, guide(session, .23f, .6f, zoom = 3f).phase)
             guide(session, .3f, .6f, zoom = 3f)
             SystemClock.sleep(520)
             guide(session, .3f, .6f, zoom = 3f)
@@ -235,11 +235,10 @@ class CloudCameraSessionInstrumentedTest : InstrumentationTestCase() {
             server.filterRelease.countDown()
             awaitPhase(session, GuideVisualPhase.ALIGNED)
             assertEquals(2, server.requests)
-            // A measured change of crop still requires a fresh comparison for the new picture.
+            // A small shift on the same subject keeps the confirmed plan and live looks.
             val displaced = guide(session, .2f, .5f)
-            assertEquals(GuideVisualPhase.ALIGN, displaced.phase)
-            assertNull(displaced.filterPlanId)
-            awaitPhase(session, GuideVisualPhase.HOLD_STILL)
+            assertEquals(GuideVisualPhase.ALIGNED, displaced.phase)
+            assertEquals("p-test", displaced.filterPlanId)
         } finally { ui { session.close() }; source.recycle(); server.close() }
     }
 

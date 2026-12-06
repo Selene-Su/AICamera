@@ -28,6 +28,17 @@ data class GuidancePresentation(
     val filterPlanId: String? = null,
 )
 
+/** Both decision routes offer the same action once the photographer has aligned a plan. */
+internal fun calibratedCrop(zoom: Float, target: Float): NormalizedBox {
+    val margin = (1f - (zoom / target).coerceIn(0.01f, 1f)) * .5f
+    return NormalizedBox(margin, margin, 1f - margin, 1f - margin)
+}
+
+internal fun calibratedZoom(target: Float, subject: NormalizedBox?, zoom: Float) = GuidancePresentation(
+    GuideVisualPhase.ZOOM, cropFrame = calibratedCrop(zoom, target), subjectBox = subject, recommendedZoom = target, source = GuideSource.MODEL_FRAMING,
+    message = "调至 ${formatZoom(target)}，让取景范围吻合",
+)
+
 /** User-facing guidance remains available independently of the slow aesthetic scorer. Main thread. */
 class GuidePresentationController {
     private var rememberedTrack: Long? = null

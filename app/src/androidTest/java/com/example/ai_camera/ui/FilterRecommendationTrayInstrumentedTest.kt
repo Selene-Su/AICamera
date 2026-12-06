@@ -23,7 +23,7 @@ import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class FilterRecommendationTrayInstrumentedTest : InstrumentationTestCase() {
-    fun testAlignedViewUsesTheWinningTrialAndSuppressesVisuallyIdenticalCandidates() {
+    fun testAlignedViewOffersTheWinningTrialAndSuppressesVisuallyIdenticalCandidates() {
         val mono = LookCatalog.recipe(FilterPresetId.MONO, .8f)
         val original = LookCatalog.recipe(FilterPresetId.NATURAL)
         val recipes = listOf(original, mono, LookCatalog.recipe(FilterPresetId.CLEAR, .01f))
@@ -40,6 +40,8 @@ class FilterRecommendationTrayInstrumentedTest : InstrumentationTestCase() {
             assertEquals(listOf(FilterPresetId.MONO, FilterPresetId.NATURAL), checked.map { it.presetId })
             val controller = FilterController { 120L }
             controller.publishAlignedLooks(checked)
+            assertEquals(original, controller.freezeForCapture())
+            controller.selectPreset(checked.first().presetId)
             assertEquals(mono, controller.freezeForCapture())
             frame.eraseColor(Color.rgb(127, 127, 127))
             val identical = AlignedLookTrials.compare(frame, PhotoLook(), ranked, 121L)

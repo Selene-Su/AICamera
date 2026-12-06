@@ -8,6 +8,9 @@ import android.util.Base64
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterRecipe
+import com.example.ai_camera.filter.recommendation.SunnyFilmTrials
+import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
+import com.example.ai_camera.filter.render.LutRepository
 import com.example.ai_camera.filter.render.CloudFilterBatch
 import com.example.ai_camera.filter.render.CloudFilterProposal
 import com.example.ai_camera.filter.render.CloudFilterTrials
@@ -53,7 +56,7 @@ internal data class FilterAnswer(val looks: List<SelectedLook>, val reasonCode: 
 internal class CloudHttpException(val status: Int) : IOException("服务返回 HTTP $status")
 
 /** One bounded, cancelable request. Images and the provider credential never enter logs. */
-internal class CloudCameraApi(private val baseUrl: String) {
+internal class CloudCameraApi(private val baseUrl: String, private val context: Context? = null) {
     @Volatile private var active: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -89,7 +92,7 @@ internal class CloudCameraApi(private val baseUrl: String) {
             .put("subject_box", boxArray(subject))
             .put("anchor", array(x, anchor.y)).put("reference_zoom", zoom.toDouble())
             .put("zoom_range", array(minZoom, maxZoom)).put("photo_aspect", image.width.toDouble() / image.height)
-        if (identity != null) identity.write(request.put("render_capabilities", capabilities()))
+        if (identity != null) identity.write(request.put("render_capabilities", capabilities(image, look, label, context)))
         captureShortSide?.let { request.put("capture_short_side", it) }
         if (jointContext != null) request.put("selection_strategy", "joint")
         var response = post("/v1/composition", request, PLAN_TIMEOUT_MS)
@@ -106,7 +109,7 @@ internal class CloudCameraApi(private val baseUrl: String) {
                 CloudFilterTrials(jointContext).use { JointProofs.render(upright, response, it, look, subject, label == "person") }
             } finally { if (upright !== image) upright.recycle() }
             val select = binding.json().put("plan_id", draftId).put("candidates", proofs)
-                .put("renderer_version", LookCatalog.RENDERER_VERSION).put("recipe_version", LookCatalog.RECIPE_VERSION)
+                .put("renderer_version", CloudFilterTrials.RENDERER_VERSION).put("recipe_version", LookCatalog.RECIPE_VERSION)
                 .put("source_sha256", hash)
             val selection = checkNotNull(identity).copy(requestId = java.util.UUID.randomUUID().toString())
             response = post("/v1/composition/select", selection.write(select), FILTER_TIMEOUT_MS)
@@ -205,6 +208,10 @@ internal class CloudCameraApi(private val baseUrl: String) {
     }
 
     private fun post(path: String, payload: JSONObject, timeoutMs: Long): JSONObject {
+        if (baseUrl == CloudBackendSettings.PERSONAL) {
+            if (cancelled) throw IOException("请求已结束")
+            return PersonalCloud.request(checkNotNull(context), path, payload)
+        }
         val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
         active = connection
         try {
@@ -244,16 +251,23 @@ internal class CloudCameraApi(private val baseUrl: String) {
             }.distinct()
         }
 
-        private fun capabilities() = JSONObject().put("renderer_version", CloudFilterTrials.RENDERER_VERSION)
-            .put("recipe_version", LookCatalog.RECIPE_VERSION)
-            .put("filters", JSONArray().also { filters ->
-                for (id in CloudFilterTrials.PRESETS) {
-                    val look = LookCatalog.definition(id)
-                    filters.put(JSONObject().put("filter_id", id.name).put("look_id", look.lookId)
-                        .put("family", look.family).put("default_strength", look.defaultStrength.toDouble())
-                        .put("strength_min", .001).put("strength_max", 1.0).put("strength_step", .001))
+        private fun capabilities(image: Bitmap, style: PhotoLook, label: String, context: Context?): JSONObject {
+            val daylight = if (context != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                CpuLutCaptureRenderer(LutRepository(context.assets, 6)).use { renderer ->
+                    SunnyFilmTrials.rank(image, style, renderer, 0L, label == "person")
                 }
-            })
+            } else emptyList()
+            val offers = if (daylight.isEmpty()) LookCatalog.looks.filter { it.presetId != FilterPresetId.NATURAL }
+                .map { it to it.defaultStrength } else daylight.map { LookCatalog.definition(it.presetId) to checkNotNull(it.strength) }
+            val filters = JSONArray()
+            for ((look, strength) in offers) {
+                filters.put(JSONObject().put("filter_id", look.presetId.name).put("look_id", look.lookId)
+                    .put("family", look.family).put("default_strength", strength.toDouble())
+                    .put("strength_min", .001).put("strength_max", 1.0).put("strength_step", .001))
+            }
+            return JSONObject().put("renderer_version", CloudFilterTrials.RENDERER_VERSION)
+                .put("recipe_version", LookCatalog.RECIPE_VERSION).put("filters", filters)
+        }
 
         private fun mirror(box: NormalizedBox) = NormalizedBox(1f - box.right, box.top, 1f - box.left, box.bottom)
         private fun boxArray(box: NormalizedBox) = array(box.left, box.top, box.right, box.bottom)

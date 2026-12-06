@@ -61,9 +61,15 @@ python -m tools.cloud_eval.compare_geometry --output artifacts/geometry-replay
 
 配置已有的 Qwen 服务环境后，可给命令加上 `--live --max-live-calls 8 --reverse-case building --reverse-case horizon`。脚本仅对候选发生变化的组请求模型，并在指定组中复跑反序。此对照锁定首轮回复，避免把首轮提案的随机变化算在几何候选上。
 
+## POST /v1/composition/select
+
+手机开启实验性联合比较时，在构图请求中设置 `selection_strategy="joint"` 并声明渲染能力。若收到 `decision="compare"`，手机按草案中的裁框和配方渲染试片，以新的 `request_id` 提交本接口。请求沿用原会话、版本和主体绑定，带上草案的 `plan_id`、`source_sha256`、渲染器和配方版本，以及最多六张组合试片。候选须覆盖每个草案裁框并包含整图原色。
+
+服务校验来源和配方，将选中的匿名编号还原为 `candidate_id`、`filter_id` 与 `crop_rect`。手机核对返回的 `draft_id` 和获选组合后执行对齐与变焦，随后仍可用稳定的新帧复核滤镜。[手机请求与回执检查](../app/src/main/java/com/example/ai_camera/cloud/CloudCameraApi.kt) · [服务端联合比较](joint.py)
+
 ## POST /v1/filters
 
-构图和实际倍率稳定后传入 `plan_id` 及原方案绑定和版本，再传新 `frame_id`、新帧 `subject_box`、`actual_zoom`、`stable=true`、`source_frame_sha256` 和 `renderer_version`。Android 由同帧生成原色和至多两个草案风格，每个风格使用提议强度及其 55%，去重后最多五张实际试片。每张含 `candidate_id`、`filter_id`、`strength`、`image_jpeg`、`image_sha256` 及相同的源帧指纹和渲染器版本。服务核对同帧、版本、实际倍率、渲染参数和 JPEG 字节指纹。原色固定 `NATURAL`、强度 0。比较时附同一主体语义和新帧框，按匿名编号送审并反查实际配方。
+构图和实际倍率稳定后传入 `plan_id` 及原方案绑定和版本，再传新 `frame_id`、新帧 `subject_box`、`actual_zoom`、`stable=true`、`source_frame_sha256` 和 `renderer_version`。Android 从同帧生成原色，并优先覆盖至多三种不同的草案风格，有剩余名额时再尝试提议强度的 55%，含原色最多五张实际试片。每张含 `candidate_id`、`filter_id`、`strength`、`image_jpeg`、`image_sha256` 及相同的源帧指纹和渲染器版本。服务核对同帧、版本、实际倍率、渲染参数和 JPEG 字节指纹。原色固定 `NATURAL`、强度 0。比较时附同一主体语义和新帧框，按匿名编号送审并反查实际配方。
 
 响应回显请求及方案绑定。`selected` 是按优先顺序排列的候选数组。不确定或降级时为空，由手机提供原色和手动选择。以下为字段示意，配方参数均查请求内的候选表取得。
 

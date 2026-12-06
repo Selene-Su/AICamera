@@ -25,7 +25,7 @@ internal object JointProofs {
 
     fun render(source: Bitmap, plan: JSONObject, renderer: CloudFilterTrials, look: PhotoLook,
                subject: NormalizedBox, person: Boolean): JSONArray {
-        require(plan.getString("renderer_version") == LookCatalog.RENDERER_VERSION &&
+        require(plan.getString("renderer_version") in setOf(CloudFilterTrials.RENDERER_VERSION, LookCatalog.RENDERER_VERSION) &&
             plan.getInt("recipe_version") == LookCatalog.RECIPE_VERSION)
         val rows = plan.getJSONArray("candidates")
         require(rows.length() in 1..3)
@@ -43,7 +43,7 @@ internal object JointProofs {
         }
         require(crops.size == rows.length() && crops["c0"] == NormalizedBox(0f, 0f, 1f, 1f))
         val recipes = listOf(CloudFilterTrials.originalRecipe()) + CloudCameraApi.proposals(plan).take(3).map {
-            LookCatalog.recipe(it.filterId).also { recipe -> require(abs(recipe.intensity - it.strength) < .00001f) }
+            LookCatalog.recipe(it.filterId, it.strength)
         }
         val started = SystemClock.elapsedRealtime()
         val scale = minOf(1f, 640f / maxOf(source.width, source.height))

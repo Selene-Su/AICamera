@@ -39,7 +39,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
     private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "filter-thumbnails").apply { isDaemon = true } }
     private val renderer = CpuLutCaptureRenderer(LutRepository(context.assets))
     private val lock = Any()
-    private val cards = List(LookCatalog.presets.size) { Card(context) }
+    private val cards = List(LookCatalog.availablePresets.size) { Card(context) }
     private var state = FilterUiState()
     private var candidates = listOf(FilterPresetId.CLEAR, FilterPresetId.SOFT_FILM, FilterPresetId.WARM_LIGHT)
     private var frame: Bitmap? = null
@@ -126,8 +126,8 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         val recommendations = if (analysisAvailable) value.recommendations.distinctBy { it.presetId }.take(3) else emptyList()
         val ranked = recommendations.map { it.presetId }
         candidates = when {
-            showAll -> LookCatalog.presets
-            includeOriginal -> (listOf(FilterPresetId.NATURAL) + ranked + state.recipe.presetId).distinct()
+            showAll -> if (state.canPreviewFilm) LookCatalog.availablePresets else LookCatalog.presets
+            includeOriginal -> value.liveFilmChoices
             ranked.isNotEmpty() -> ranked
             else -> listOf(FilterPresetId.CLEAR, FilterPresetId.SOFT_FILM, FilterPresetId.WARM_LIGHT)
         }
@@ -154,11 +154,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                 card.imageSlot.foreground = if (selected) GradientDrawable().apply {
                     setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(2), Color.WHITE)
                 } else null
-                if (live) {
-                    card.bindLiveLook(id, selected)
-                    if (state.userLocked && !selected && recommendations.firstOrNull()?.presetId == id)
-                        card.title.text = "$title · 荐"
-                }
+                if (live) card.bindLiveLook(id, selected)
             }
         }
         if (oldRecipes != recipes()) {
@@ -298,8 +294,8 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
             val foreground = if (selected) accent else Color.WHITE
             title.setTextColor(foreground)
             original.setTextColor(foreground)
-            original.text = if (selected) "✓" else "⊘"
-            original.visibility = if (natural || selected) VISIBLE else GONE
+            if (natural) title.text = "原图"
+            original.visibility = if (natural) VISIBLE else GONE
             imageSlot.visibility = if (natural) GONE else VISIBLE
             ribbon.visibility = GONE
             val note = when (id) {
@@ -313,6 +309,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                 FilterPresetId.NEGATIVE_FILM -> "柔暖低反差"
                 FilterPresetId.MUTED_NATURAL -> "自然色调"
                 FilterPresetId.NATURAL -> ""
+                else -> LookCatalog.definition(id).lookId.removePrefix("t3-").replace('-', ' ')
             }
             background = if (selected) GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0x38bdeef4, 0x29b3cefa, 0x2eeed1dd)).apply {

@@ -22,6 +22,7 @@ def prepare(ref, candidates, context, drafts, short_side):
     allowed = {item["filter_id"]: item for item in ref.capabilities["filters"] if "default_strength" in item}
     choices = [d["filter_id"] for d in drafts]
     choices.extend(["SOFT_PORTRAIT" if ref.label == "person" else "CLEAR", "SOFT_FILM", "MONO"])
+    choices.extend(allowed)
     looks = [{"filter_id": key, "strength": allowed[key]["default_strength"]}
              for key in dict.fromkeys(choices) if key in allowed][:3]
     return {**ref.ids, "decision": "compare", "reason_code": "AWAITING_RENDER", "subject_context": context,

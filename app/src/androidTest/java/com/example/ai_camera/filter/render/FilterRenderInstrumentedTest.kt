@@ -16,7 +16,7 @@ class FilterRenderInstrumentedTest : InstrumentationTestCase() {
         val renderer = ColorMatrixPreviewRenderer(view)
         try {
             assertTrue(renderer.isAvailable())
-            FilterPresetId.entries.forEach { preset ->
+            FilterPresetId.entries.filterNot { it.isFilmStock }.forEach { preset ->
                 renderer.apply(FilterCatalog.recipe(preset, .65f))
                 assertEquals(if (preset == FilterPresetId.NATURAL) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE,
                     view.layerType)
@@ -68,7 +68,7 @@ class FilterRenderInstrumentedTest : InstrumentationTestCase() {
         val renderer = ColorMatrixPreviewRenderer(view)
         try {
             repeat(100) { index ->
-                renderer.apply(FilterCatalog.recipe(FilterPresetId.entries[index % FilterPresetId.entries.size],
+                renderer.apply(FilterCatalog.recipe(FilterPresetId.entries.filterNot { it.isFilmStock }[index % FilterPresetId.entries.filterNot { it.isFilmStock }.size],
                     (index % 11) / 10f))
             }
             assertTrue(renderer.isAvailable())

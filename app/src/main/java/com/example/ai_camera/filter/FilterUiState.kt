@@ -13,6 +13,18 @@ data class FilterUiState(
     val rendererState: String = "COLOR_MATRIX",
     val recentError: String? = null,
 ) {
+    val canPreviewFilm get() = android.os.Build.VERSION.SDK_INT >= 33 || rendererState.equals("gpu_lut_srgb", true)
+
+    val liveFilmChoices: List<FilterPresetId> get() {
+        val ranked = recommendations.map { it.presetId }
+        val fallback = if (ranked.any { it.isFilmStock }) LookCatalog.sunnyFilms.map { it.presetId }
+            else listOf(FilterPresetId.NEGATIVE_FILM, FilterPresetId.MUTED_NATURAL)
+        val films = (ranked + fallback).filter { it != FilterPresetId.NATURAL }.distinct().take(2)
+        val selected = recipe.presetId
+        val second = if (selected != FilterPresetId.NATURAL && selected !in films) selected else films[1]
+        return listOf(FilterPresetId.NATURAL, films.first(), second)
+    }
+
     /** A card, its tap action and shot review all use this exact recipe. */
     fun selectionRecipe(id: FilterPresetId): FilterRecipe {
         val fixedStrength = recommendations.firstOrNull { it.presetId == id }?.strength
@@ -31,6 +43,7 @@ data class FilterUiState(
 
     /** On unverified GPU devices CameraX displays the sRGB matrix. Match that path in stored pixels. */
     internal fun displayedRecipe(value: FilterRecipe): FilterRecipe =
-        if (rendererState.equals("color_matrix", ignoreCase = true) && !value.useColorMatrix && value.presetId != FilterPresetId.NATURAL)
+        if (value.presetId.isFilmStock && !canPreviewFilm) LookCatalog.recipe(FilterPresetId.NATURAL)
+        else if (!value.presetId.isFilmStock && rendererState.equals("color_matrix", ignoreCase = true) && !value.useColorMatrix && value.presetId != FilterPresetId.NATURAL)
             value.copy(useColorMatrix = true) else value
 }

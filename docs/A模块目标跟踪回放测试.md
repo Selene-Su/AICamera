@@ -119,4 +119,4 @@ bash tools/cloud_eval/live-evidence.sh "$serial" cloud "$work/camera-cloud" \
 
 ## 仅测试静态构图和滤镜
 
-`tools/cloud_eval/` 保存固定实拍照片、已标注主体框与脚本。端侧利用 Android 的模型和成片管线，云端通过 HTTP 和同一 Android 渲染器试片。该路径便于审美对比，也便于定位滤镜 ID、强度或候选排序错误。[静态照片工具](../tools/cloud_eval/README.md) · [三图效果](三图构图与滤镜对比.md)
+`tools/cloud_eval/` 保存固定实拍照片、已标注主体框与脚本。端侧利用 Android 的模型和成片管线，云端通过 HTTP 和同一 Android 渲染器试片。该路径便于审美对比，也便于定位滤镜 ID、强度或候选排序错误。[静态照片工具](../tools/cloud_eval/README.md) · [三图效果](验证记录.md#三图静态对照)

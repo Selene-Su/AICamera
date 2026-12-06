@@ -18,8 +18,8 @@ class CameraBFramingPlan private constructor(
     fun project(current: TrackedAnchor): NormalizedBox? = geometry.project(current)
 
     fun aligned(projected: NormalizedBox) =
-        abs(projected.centerX - .5f) <= .03f * projected.width &&
-        abs(projected.centerY - .5f) <= .03f * projected.height
+        abs(projected.centerX - .5f) <= .055f * projected.width &&
+        abs(projected.centerY - .5f) <= .055f * projected.height
 
     fun atZoom(zoom: Float) = abs(zoom / targetZoom - 1f) <= .015f
 
@@ -62,11 +62,14 @@ class CameraBFramingPlan private constructor(
                 }
             }
             val valid = center.filter { it.optDouble("zoomRatio").toFloat() in base..maxZoom }
-            // B has already ranked the visual effects. Preserve that order across equally scored frames.
-            val choice = valid.filter {
-                val z = it.optDouble("zoomRatio").toFloat()
-                z == base || (shortSide * (base/z) >= 480f - .0001f && CameraBZoomPolicy.hasSafeMargin(subject, z/base))
-            }.maxByOrNull { it.optDouble("compositionScore").takeIf(Double::isFinite) ?: -1.0 } ?: return null
+            // The SDK returns ranked, absolute camera settings. Compare their effect on the
+            // selected subject in the current viewport (which may already be zoomed).
+            val candidates = valid.map {
+                CameraBZoomCandidate(it.optDouble("zoomRatio").toFloat() / base,
+                    it.optDouble("compositionScore").toFloat().takeIf(Float::isFinite))
+            }
+            val relative = CameraBZoomPolicy.choose(candidates, subject, shortSide) ?: return null
+            val choice = valid[candidates.indexOfFirst { it.zoomRatio == relative }]
             val zoom = choice.optDouble("zoomRatio").toFloat()
             val inset = (1f - base/zoom) / 2f
             val rect = NormalizedBox(inset, inset, 1f-inset, 1f-inset)

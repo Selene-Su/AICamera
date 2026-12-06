@@ -15,10 +15,12 @@ import com.example.ai_camera.camera.PhotoHdr
 import com.example.ai_camera.camera.PhotoFlash
 import com.example.ai_camera.camera.CameraState
 import com.example.ai_camera.R
+import com.example.ai_camera.filter.FilterController
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterUiState
 import com.example.ai_camera.filter.recommendation.FilterRecommendation
 import com.example.ai_camera.guidance.GuidancePresentation
+import com.example.ai_camera.guidance.GuideSource
 import com.example.ai_camera.guidance.GuideVisualPhase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,7 +75,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                         val shutter = rect(screen, screen.shutter)
                         val tray = descendants(screen).filterIsInstance<FilterRecommendationTray>().single { it.parent is CameraFilmReel }
                         val cards = (0 until tray.childCount).map { tray.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
-                        assertEquals("${size.name}: manual film reel exposes all available recipes", FilterPresetId.entries.size, cards.size)
+                        assertEquals("${size.name}: manual film reel exposes all available recipes", (if (FilterUiState().canPreviewFilm) com.example.ai_camera.filter.LookCatalog.availablePresets else com.example.ai_camera.filter.LookCatalog.presets).size, cards.size)
                         assertTrue("${size.name}: tray must have visible, measured bounds", tray.width > 0 && tray.height > 0)
                         val sheet = tray.parent as CameraFilmReel
                         val sheetBounds = rect(screen, sheet)
@@ -109,6 +111,47 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         } finally {
             File(output, "report.json").writeText(JSONObject().put("scope", "Offscreen native View measure/layout at 1x density and default font; black PreviewView has no camera. Screenshots do not establish camera stream quality or physical display presentation.")
                 .put("samples", results).toString(2))
+        }
+    }
+
+    fun testAlignedFinderShowsOriginalAndTwoTappableLooks() {
+        instrumentation.runOnMainSync {
+            val controller = FilterController()
+            lateinit var screen: CameraScreen
+            screen = CameraScreen(instrumentation.targetContext, CameraScreen.Actions(
+                toggleAi = {}, resetTarget = {}, presetZoom = {}, capture = {}, switchLens = {}, permission = {},
+                selectFilter = { controller.selectPreset(it); screen.updateFilter(controller.currentState(), true) },
+            ))
+            try {
+                screen.updateCameraAvailability(true, false, false)
+                screen.updateAi(true)
+                screen.updateFilter(controller.currentState(), true)
+                screen.updateGuidancePresentation(GuidancePresentation(GuideVisualPhase.ALIGNED,
+                    message = "已对齐", source = GuideSource.MODEL_FRAMING))
+                val row = descendants(screen).single { it.contentDescription == "选择推荐滤镜" }
+                val tray = descendants(row).filterIsInstance<FilterRecommendationTray>().single()
+                fun labels() = (0 until tray.childCount).map(tray::getChildAt).filter { it.visibility == View.VISIBLE }
+                    .map { it.contentDescription.toString().substringBefore('，') }
+                assertEquals(View.VISIBLE, row.visibility)
+                assertEquals(listOf("原图", "负片", "自然"), labels())
+                assertTrue(tray.getChildAt(0).isSelected)
+                val ranked = listOf(FilterPresetId.GOLD_200, FilterPresetId.PROVIA_100F, FilterPresetId.EKTAR_100)
+                controller.publishAlignedLooks(ranked.map {
+                    FilterRecommendation(it, .9f, .9f, "daylight", createdAtMs = SystemClock.uptimeMillis(), strength = .64f)
+                })
+                screen.updateFilter(controller.currentState(), true)
+                assertEquals(listOf("原图", "金色日光", "晴空"), labels())
+                assertEquals("已对齐，推荐「金色日光」滤镜", screen.status.text.toString())
+                assertTrue(tray.getChildAt(0).isSelected)
+                assertTrue(tray.getChildAt(2).performClick())
+                assertEquals("已对齐，使用「晴空」拍摄", screen.status.text.toString())
+                assertTrue(tray.getChildAt(2).isSelected)
+                assertEquals(FilterPresetId.PROVIA_100F, controller.freezeForCapture().presetId)
+                assertEquals(.64f, controller.freezeForCapture().intensity, 0f)
+                tray.getChildAt(0).performClick()
+                assertTrue(controller.freezeForCapture().isNoOp)
+                assertEquals("已对齐，推荐「金色日光」滤镜", screen.status.text.toString())
+            } finally { screen.closeFilterPreviews() }
         }
     }
 
@@ -293,12 +336,37 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    fun testCalibratedCropAndWheelShareTheViewfinder() {
+        instrumentation.runOnMainSync {
+            val screen = CameraScreen(instrumentation.targetContext, CameraScreen.Actions({}, {}, {}, {}, {}, {}, {}))
+            try {
+                screen.updateCameraAvailability(ready = true, front = false, busy = false)
+                screen.updateAi(true)
+                screen.updateZoom(1f, .7f, 50f, true)
+                screen.recommendedZoom = 2.4f
+                val guide = com.example.ai_camera.guidance.calibratedZoom(2.4f, null, 1f)
+                screen.updateGuidancePresentation(guide, true)
+                layout(screen, Size(900,1600))
+                assertEquals(1f/2.4f, checkNotNull(screen.overlay.presentation?.cropFrame).width, .0001f)
+                assertEquals(View.VISIBLE, screen.applyZoom.visibility)
+                val chip = descendants(screen).first { it.contentDescription?.toString()?.startsWith("当前变焦") == true && it.visibility == View.VISIBLE }
+                chip.performClick()
+                assertTrue(screen.overlay.guideVisible)
+                screen.updateGuidancePresentation(GuidancePresentation(GuideVisualPhase.SETTLING, message = "正在调整倍率", uncertain = true), false)
+                screen.updateZoom(1.8f, .7f, 50f, true)
+                assertEquals(.75f, checkNotNull(screen.overlay.presentation?.cropFrame).width, .0001f)
+                assertTrue(screen.closeTool())
+                screen.updateGuidancePresentation(GuidancePresentation(GuideVisualPhase.ALIGNED, message = "已对齐"), false)
+                assertTrue(screen.overlay.guideVisible)
+            } finally { screen.closeFilterPreviews() }
+        }
+    }
+
     fun testAiModeChoicesAndCameraModesShareThePhotoViewfinder() {
         instrumentation.runOnMainSync {
             val dimensions = Size(900, 1600)
             lateinit var screen: CameraScreen
             var starts = ""
-            var serviceSettings = 0
             var videos = 0
             var photos = 0
             screen = CameraScreen(instrumentation.targetContext, CameraScreen.Actions(
@@ -306,7 +374,6 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 capture = { photos++ }, switchLens = {}, permission = {},
                 startDeviceAi = { starts += "D"; screen.updateAi(true) },
                 startCloudAi = { starts += "C"; screen.updateAi(true) }, recordVideo = { videos++ },
-                configureCloud = { serviceSettings++ },
             ))
             fun control(label: String) = descendants(screen).first { it.contentDescription == label }
             try {
@@ -335,8 +402,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 control("关闭 AI 构图模式").performClick()
                 screen.updateAiOptions(deviceAvailable = true, cloudAvailable = false)
                 control("开启 AI 构图模式").performClick()
-                control("云服务设置").performClick()
-                assertEquals(1, serviceSettings)
+                assertFalse(descendants(screen).any { it.contentDescription == "云服务设置" })
                 val configure = control("配置云端模式")
                 assertTrue(configure.isEnabled)
                 assertTrue(screen.navigateBack())

@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Usage: ./scripts/fixed-docker-build.sh [--assemble-only] [--benchmark] [--archive]
+Usage: ./scripts/fixed-docker-build.sh [--assemble-only] [--benchmark] [--archive] [--personal-cloud]
        ./scripts/fixed-docker-build.sh --retention-report|--prune
        AICAMERA_HISTORY_THROUGH=<run-id> ./scripts/fixed-docker-build.sh --history-report|--prune-history
 
@@ -19,10 +19,13 @@ AICAMERA_PROTECT_RUNS can protect specific run IDs (space-separated).
 --history-report and --prune-history handle older unmarked container builds.
 Set AICAMERA_DOCKER to the path to Docker Desktop's docker.exe if needed.
 Set AICAMERA_CLOUD_URL to the HTTPS address of the camera backend to override USB loopback.
+--personal-cloud includes the in-process camera service for direct phone networking.
+The fixed container uses /opt/aicamera-python312/bin/python3.12 for this option.
 No container, image, or volume is created, started, stopped, or removed.
 USAGE
 }
 
+personal=false
 checks=1
 benchmark=0
 export_pin=rotating
@@ -31,6 +34,7 @@ for arg in "$@"; do
     case "$arg" in
         --assemble-only) checks=0 ;;
         --benchmark) benchmark=1 ;;
+        --personal-cloud) personal=true ;;
         --archive) export_pin=archive ;;
         --retention-report) operation=report ;;
         --prune) operation=prune ;;
@@ -93,15 +97,19 @@ discard_upload() { docker_command exec "$container" rm -rf -- "$run_dir"; }
 trap discard_upload EXIT
 docker_command exec "$container" touch "$run_dir/.fixed-build-in-progress"
 docker_command exec "$container" mkdir "$run_dir/input"
+backend_sources=()
+if [[ $personal == true ]]; then
+    for source in "$root"/server/*.py; do backend_sources+=("server/${source##*/}"); done
+fi
 tar -C "$root" -cf - \
     build.gradle.kts settings.gradle.kts gradle.properties gradlew gradlew.bat \
-    gradle app/build.gradle.kts app/src docker/build-android.sh docker/Download.java \
+    gradle app/build.gradle.kts app/personal-cloud.gradle app/src "${backend_sources[@]}" docker/build-android.sh docker/Download.java \
     modules/camera-b-sdk/{dist,assets,licenses,public/licenses,ASSETS.json} |
     docker_command exec -i "$container" tar -C "$run_dir/input" -xf -
 
 trap - EXIT
 
-backend_env=()
+backend_env=(--env "ORG_GRADLE_PROJECT_personalCloud=$personal")
 if [[ -n "${AICAMERA_CLOUD_URL:-}" ]]; then
     backend_env+=(--env "ORG_GRADLE_PROJECT_cloudCameraUrl=$AICAMERA_CLOUD_URL")
 fi
