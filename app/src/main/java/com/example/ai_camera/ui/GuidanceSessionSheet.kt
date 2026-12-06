@@ -1,6 +1,7 @@
 package com.example.ai_camera.ui
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -24,13 +25,14 @@ internal class GuidanceSessionSheet(
     private val basic: () -> Unit,
     private val end: () -> Unit,
 ) : FrameLayout(context) {
+    private val controlColors = CameraControlColors(context)
     private val surface = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         isClickable = true
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(0, dp(8), 0, dp(14))
         background = GradientDrawable().apply {
-            setColor(Color.rgb(32, 32, 32))
+            setColor(controlColors.surface)
             val radius = dp(20).toFloat()
             cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
         }
@@ -52,7 +54,7 @@ internal class GuidanceSessionSheet(
         setBackgroundColor(0x77000000)
         setOnClickListener { dismiss() }
         addView(surface, LayoutParams(-1, -2, Gravity.BOTTOM))
-        surface.addView(View(context).apply { background = shape(0xff61615d.toInt(), 2) }, LinearLayout.LayoutParams(dp(30), dp(3)))
+        surface.addView(View(context).apply { background = shape(controlColors.secondary, 2) }, LinearLayout.LayoutParams(dp(30), dp(3)))
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), 0, dp(12), 0)
@@ -113,7 +115,7 @@ internal class GuidanceSessionSheet(
             val pauseControl = action(if (state.paused) "继续" else "暂停") {
                 if (state.paused) dismiss()
                 pause()
-            }.apply { background = shape(Color.TRANSPARENT, 18, 0xff626259.toInt()); setPadding(dp(16), 0, dp(16), 0) }
+            }.apply { background = shape(Color.TRANSPARENT, 18, controlColors.line); setPadding(dp(16), 0, dp(16), 0) }
             row(status, "始终由你决定何时拍摄", pauseControl)
             row("拍摄主体", "在取景画面中轻点即可选择或更换", text(state.target, 12, muted = true))
             if (state.phase == GuideVisualPhase.ALIGNED && state.filterReason.isNotBlank()) row("滤镜建议", state.filterReason)
@@ -121,6 +123,10 @@ internal class GuidanceSessionSheet(
                 contentDescription = "姿势提示"
                 isChecked = state.poseEnabled
                 isEnabled = state.poseAvailable
+                thumbTintList = ColorStateList.valueOf(controlColors.ink)
+                trackTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(controlColors.assist, controlColors.line))
                 setOnCheckedChangeListener { _, _ -> pose() }
             }
             row("姿势提示", if (state.poseAvailable) "与构图一起使用，一次只提示一个动作" else "当前主体不适用人体姿势提示", toggle)
@@ -147,19 +153,19 @@ internal class GuidanceSessionSheet(
         line.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
         if (control != null) line.addView(control, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         body.addView(line)
-        body.addView(View(context).apply { setBackgroundColor(0xff383833.toInt()) }, LinearLayout.LayoutParams(-1, dp(1)))
+        body.addView(View(context).apply { setBackgroundColor(controlColors.line) }, LinearLayout.LayoutParams(-1, dp(1)))
     }
 
     private fun bodyButton(label: String, outline: Boolean, block: () -> Unit) {
         val control = action(label, click = block)
-        if (outline) control.background = shape(Color.TRANSPARENT, 7, 0xff55554f.toInt())
+        if (outline) control.background = shape(Color.TRANSPARENT, 7, controlColors.line)
         body.addView(control, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(if (outline) 12 else 4) })
     }
 
     private fun text(value: String, sp: Int, muted: Boolean = false, bold: Boolean = false) = TextView(context).apply {
         text = value
         textSize = sp.toFloat()
-        setTextColor(if (muted) 0xffa2a29b.toInt() else Color.WHITE)
+        setTextColor(if (muted) controlColors.secondary else controlColors.ink)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
     }

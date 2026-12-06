@@ -89,12 +89,20 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val resetPalette: () -> Unit = {},
         val selectRecommendation: (FilterRecommendation) -> Boolean = { selectFilter(it.presetId); false },
         val resumeRecommendation: (FilterRecommendation) -> Boolean = { true },
+        val openAppearance: () -> Unit = {},
     )
 
     private enum class Tool { ZOOM, EXPOSURE, BEAUTY, FILMS, PALETTE }
-    private val gold = Color.rgb(255, 192, 68)
-    private val glass = Color.argb(155, 24, 23, 22)
-    private val white = Color.WHITE
+    private val colors = CameraControlColors(context)
+    private val dark = colors.dark
+    private val surface = if (dark) Color.BLACK else 0xfff6f6f6.toInt()
+    private val controlFill = colors.inset
+    private val ink = colors.ink
+    private val gold = colors.amber
+    private val ice = colors.assist
+    private val pink = if (dark) CameraSpectrum.pink else 0xff943368.toInt()
+    private val glass = if (dark) 0xc6181716.toInt() else 0xeef8f8f8.toInt()
+    private val glassEdge = if (dark) CameraSpectrum.edge else 0x38919b9f
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     private val prefs = context.getSharedPreferences("camera-viewfinder", Context.MODE_PRIVATE)
     private var hardware = CameraState()
@@ -160,7 +168,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }.apply { visibility = if (prefs.getBoolean("grid", false)) VISIBLE else GONE }
     val permissionHint = text("正在打开相机", 15f).apply {
         setPadding(dp(24), 0, dp(24), 0)
-        setBackgroundColor(Color.rgb(17, 17, 17))
+        setBackgroundColor(surface)
         setOnClickListener { actions.permission() }
     }
     val status = text("", 14f).apply {
@@ -172,14 +180,14 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     val exposure = PhotoRuler(context).apply { contentDescription = "曝光补偿" }
     val zoomLabel = text("1×", 15f, gold)
     val exposureLabel = text("0 EV", 15f, gold)
-    val applyZoom = button("应用倍率", white) { actions.applyGuidedZoom(recommendedZoom) }
+    val applyZoom = button("应用倍率", ink) { actions.applyGuidedZoom(recommendedZoom) }
     private var aiCloud = false
-    private val aiLens = text("", 12f, white).apply {
+    private val aiLens = text("", 12f, ink).apply {
         background = aiGlass()
         setPadding(dp(10), dp(5), dp(10), dp(5))
         visibility = GONE
     }
-    private val shutterFace = ShutterDrawable()
+    private val shutterFace = ShutterDrawable(dark = dark)
     val shutter = Button(context).apply {
         text = ""
         background = shutterFace
@@ -200,7 +208,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         setOnClickListener { actions.openRecent() }
         isEnabled = false
         scaleType = ImageView.ScaleType.CENTER_CROP
-        background = rounded(Color.rgb(28, 28, 28), 9)
+        background = rounded(controlFill, 9)
         clipToOutline = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -214,14 +222,14 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         textSize = 16f
         setOnLongClickListener { if (aiEnabled) { openGuideSession(); true } else false }
     }
-    private val deviceMode = modeButton("端侧模式", CameraIcon.PHONE, CameraSpectrum.ice) { startChoice(false) }
-    private val cloudMode = modeButton("云端模式", CameraIcon.CLOUD, CameraSpectrum.pink) { startChoice(true) }
+    private val deviceMode = modeButton("端侧模式", CameraIcon.PHONE, ice) { startChoice(false) }
+    private val cloudMode = modeButton("云端模式", CameraIcon.CLOUD, pink) { startChoice(true) }
     private val aiPicker = row().apply {
         gravity = Gravity.CENTER
         setPadding(dp(2), dp(2), dp(2), dp(2))
         background = aiGlass()
         addView(deviceMode, size(-2, 44))
-        addView(View(context).apply { setBackgroundColor(0x40ffffff) }, size(1, 16))
+        addView(View(context).apply { setBackgroundColor(glassEdge) }, size(1, 16))
         addView(cloudMode, size(-2, 44))
     }
     private val filterButton = iconButton(CameraIcon.FILTER, "滤镜") { toggle(Tool.FILMS) }
@@ -281,7 +289,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         dismiss = ::closeGuideSession, pause = actions.toggleAiPause, pose = actions.togglePose,
         analyze = actions.resetTarget, basic = actions.toggleBasicGuide, end = actions.toggleAi)
     private val focusRing = View(context).apply {
-        background = rounded(Color.TRANSPARENT, 8).apply { setStroke(dp(2), gold) }
+        val edge = rounded(Color.TRANSPARENT, 8).apply { setStroke(dp(3), 0xb0000000.toInt()) }
+        val marker = rounded(Color.TRANSPARENT, 7).apply { setStroke(dp(2), 0xffffc044.toInt()) }
+        background = LayerDrawable(arrayOf(edge, InsetDrawable(marker, dp(1))))
         visibility = GONE
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -289,7 +299,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         background = rounded(glass, 18)
         visibility = GONE
     }
-    private val captureLabel = text("", 42f).apply {
+    private val captureLabel = text("", 42f, Color.WHITE).apply {
         setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
         visibility = GONE
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -298,11 +308,11 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private val finderControls = FrameLayout(context)
     private val toolLayer = FrameLayout(context).apply { visibility = GONE; setOnClickListener { closeTool() } }
     private val inlinePanel = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
-    private val modeHandle = View(context).apply { background = rounded(Color.LTGRAY, 2) }
+    private val modeHandle = View(context).apply { background = rounded(if (dark) Color.LTGRAY else Color.DKGRAY, 2) }
     private var adjustmentRuler: View? = null
     private val photoMode = CameraModeStrip(context, ::selectCaptureMode)
     private val dock = FrameLayout(context)
-    private val finderArea = FrameLayout(context)
+    private val finderArea = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
     private val captures = FrameLayout(context)
     private val trayCameraControls = FrameLayout(context)
     private val modeAdjustment = row().apply {
@@ -337,7 +347,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     ).apply { background = trayGlass }
 
     init {
-        setBackgroundColor(Color.BLACK)
+        setBackgroundColor(surface)
         ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(safe.left, if (landscape) safe.top else 0, safe.right, if (landscape) safe.bottom else 0)
@@ -436,7 +446,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     private fun setupDock() {
-        flip.background = ripple(rounded(Color.rgb(32, 32, 32), 32))
+        flip.background = ripple(rounded(controlFill, 32))
         if (landscape) {
             dock.addView(photoMode, place(-1, 44, Gravity.TOP).apply { topMargin = dp(4) })
             dock.addView(shutter, place(68, 68, Gravity.CENTER))
@@ -589,10 +599,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         aiButton.visibility = if (guideLensAvailable) VISIBLE else GONE
         enabled(aiButton, available)
         val flashGlyph = flashGlyph(hardware.flashMode)
-        flash.setImageDrawable(iconDrawable(flashGlyph, if (hardware.flashMode == PhotoFlash.OFF) white else gold))
+        flash.setImageDrawable(iconDrawable(flashGlyph, if (hardware.flashMode == PhotoFlash.OFF) ink else gold))
         flash.contentDescription = "闪光灯：" + flashName(hardware.flashMode)
         hdr.text = hdrWordmark(hardware.hdrMode)
-        hdr.setTextColor(if (hardware.hdrMode != PhotoHdr.OFF && hardware.hdrSupported) gold else white)
+        hdr.setTextColor(if (hardware.hdrMode != PhotoHdr.OFF && hardware.hdrSupported) gold else ink)
         hdr.contentDescription = if (hardware.hdrSupported) "HDR：" + hdrName(hardware.hdrMode) else "当前镜头不支持 HDR"
         flip.contentDescription = if (front) "切换至后置相机" else "切换至前置相机"
         finderControls.visibility = if (busy || remainingSeconds > 0 || activeTool != null || quickPanel.visibility == VISIBLE) GONE else VISIBLE
@@ -682,7 +692,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val assisted = (choosingAi || aiEnabled) && guideLensAvailable
         shutterFace.assisted = assisted
         photoMode.select(captureMode, assisted)
-        aiButton.setTextColor(if (assisted) CameraSpectrum.ice else white)
+        aiButton.setTextColor(if (assisted) ice else ink)
         aiButton.background = finderBackground(assisted)
         aiButton.isSelected = assisted
         aiButton.contentDescription = if (aiEnabled) "关闭 AI 构图模式" else if (choosingAi) "收起 AI 模式选择" else "开启 AI 构图模式"
@@ -738,7 +748,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         colorStyle.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         colorStyle.contentDescription = "色彩风格：$style，点按切换"
         beautyButton.contentDescription = "美颜，当前 ${this.beauty}%"
-        beautyButton.setImageDrawable(iconDrawable(CameraIcon.PORTRAIT, if (this.beauty > 0) gold else white))
+        beautyButton.setImageDrawable(iconDrawable(CameraIcon.PORTRAIT, if (this.beauty > 0) gold else ink))
         beautyLabel.text = "${this.beauty}%"
         if (!beautyRuler.isPressed) beautyRuler.progress = this.beauty
         if (changed) {
@@ -851,7 +861,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             val caption = "推荐  $target"
             if (applyZoom.text.toString() != caption) {
                 applyZoom.text = SpannableString(caption).apply {
-                    setSpan(android.text.style.ForegroundColorSpan(CameraSpectrum.ice), 4, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(android.text.style.ForegroundColorSpan(ice), 4, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     setSpan(RelativeSizeSpan(1.16f), 4, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 applyZoom.contentDescription = "采用建议倍率 $target"
@@ -887,7 +897,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val icon = if (hasFilms) CameraIcon.CHECK else CameraIcon.SCAN
         if (guideIcon.tag != icon) {
             guideIcon.tag = icon
-            guideIcon.setImageDrawable(CameraIconDrawable(icon, CameraSpectrum.ice, dp(16)))
+            guideIcon.setImageDrawable(CameraIconDrawable(icon, ice, dp(16)))
         }
         val wheelOpen = activeTool == Tool.ZOOM && aiEnabled && guideLensAvailable && !busy && !aiPaused
         if (wheelOpen && p?.recommendedZoom != null) guidePill.visibility = VISIBLE
@@ -943,6 +953,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 captures.translationY = 0f
                 mount(trayCameraControls, captures, place(-1, 70, Gravity.BOTTOM))
                 mount(trayCameraControls, photoMode, place(-1, 44, Gravity.BOTTOM))
+                photoMode.background = rounded(glass, 20)
             }
         } else {
             paletteTray.hide()
@@ -955,6 +966,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 aiButton.layoutParams = corner(Gravity.RIGHT, if ((choosingAi || aiEnabled) && guideLensAvailable) 8 else 60)
                 mount(dock, captures, place(-1, 70, Gravity.TOP))
                 mount(dock, photoMode, dockModePosition())
+                photoMode.background = null
                 positionDockCaptures()
                 photoMode.translationY = 0f
                 photoMode.visibility = if (activeTool == null) VISIBLE else GONE
@@ -1048,7 +1060,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val selected = state.recipe.presetId
         val title = context.getString(selected.titleResource())
         filterButton.contentDescription = "滤镜：$title"
-        filterButton.setImageDrawable(iconDrawable(CameraIcon.FILTER, if (state.recipe.isNoOp) white else gold))
+        filterButton.setImageDrawable(iconDrawable(CameraIcon.FILTER, if (state.recipe.isNoOp) ink else gold))
         palette.showLook(selected)
         paletteTray.showRecipe(state.recipe, state.resetIntensity)
         if (activeTool == Tool.FILMS) adjustmentRuler?.visibility = if (selected != FilterPresetId.NATURAL) VISIBLE else GONE
@@ -1075,7 +1087,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     fun closeFilterPreviews() { trayGlass.clearFrame(); filterTray.close(); liveFilmCards.close() }
 
     fun updateExposure(value: Float) {
-        exposureButton.setImageDrawable(iconDrawable(CameraIcon.EXPOSURE, if (abs(value) > .01f) gold else white))
+        exposureButton.setImageDrawable(iconDrawable(CameraIcon.EXPOSURE, if (abs(value) > .01f) gold else ink))
         exposureButton.contentDescription = "调整曝光，当前${exposureLabel.text}"
         enabled(exposureButton, ready && !busy && remainingSeconds == 0 && exposure.isEnabled)
     }
@@ -1138,7 +1150,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         zoomButtons.forEach { (value, b) ->
             val selected = value == selectedStop
             b.text = if (selected) formatZoom(ratio) else formatZoom(value).removeSuffix("×")
-            b.setTextColor(if (selected) gold else white)
+            b.setTextColor(if (selected) gold else ink)
             b.isEnabled = enabled
             b.contentDescription = if (selected) "当前变焦 ${formatZoom(ratio)}，上滑精细调节" else "变焦至 ${formatZoom(value)}"
         }
@@ -1242,10 +1254,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 mount(wheel, zoom, place(-1, -1, Gravity.FILL))
                 mount(wheel, zoomLabel, place(-1, 30, Gravity.TOP).apply { topMargin = dp(24) })
                 guidancePresentation?.recommendedZoom?.takeIf { aiEnabled && it > 0f }?.let { target ->
-                    val suggestion = text("建议 ${formatZoom(target)}", 13f, CameraSpectrum.ice)
+                    val suggestion = text("建议 ${formatZoom(target)}", 13f, ice)
                     wheel.addView(suggestion, place(-1, 22, Gravity.TOP).apply { topMargin = dp(50) })
                 }
-                val stops = row().apply { gravity = Gravity.CENTER }
+                val stops = row().apply { gravity = Gravity.CENTER; setBackgroundColor(surface) }
                 deck.addView(stops, size(-1, 44))
                 presetValues.forEach { value ->
                     val stop = button(formatZoom(value).removeSuffix("×")) { actions.presetZoom(value) }
@@ -1256,7 +1268,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             }
             Tool.EXPOSURE -> addRuler(deck, exposure, exposureLabel, "重置曝光补偿") { exposure.choose(-hardware.exposureMin) }
             Tool.BEAUTY -> {
-                inlinePanel.addView(text("美颜", 14f), size(-1, 40))
+                inlinePanel.addView(text("美颜", 14f).apply { setBackgroundColor(glass) }, size(-1, 40))
                 addRuler(deck, beautyRuler, beautyLabel, "重置美颜强度") { beautyRuler.choose(0) }
             }
             Tool.FILMS -> {
@@ -1286,20 +1298,20 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private fun shadeZoomStops(stops: LinearLayout) {
         for (i in 0 until stops.childCount) {
             val stop = stops.getChildAt(i) as? Button ?: continue
-            stop.setTextColor(if (abs((stop.tag as Float) - lastZoom) < .05f) gold else white)
+            stop.setTextColor(if (abs((stop.tag as Float) - lastZoom) < .05f) gold else ink)
         }
     }
 
     private fun addRuler(deck: LinearLayout, bar: PhotoRuler, label: TextView, resetLabel: String? = null, reset: () -> Unit = {}) {
-        val box = FrameLayout(context)
+        val box = FrameLayout(context).apply { setBackgroundColor(surface) }
         deck.addView(box, size(-1, 52))
         adjustmentRuler = box
         mount(box, bar, place(-1, -1, Gravity.FILL))
-        label.setTextColor(white)
+        label.setTextColor(ink)
         mount(box, label, place(-2, 24, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
         if (resetLabel != null) {
             val control = iconButton(CameraIcon.RESET, resetLabel, reset)
-            control.background = ripple(rounded(Color.rgb(32,32,32), 20))
+            control.background = ripple(rounded(controlFill, 20))
             box.addView(control, place(38, 38, Gravity.LEFT or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(16) })
         }
     }
@@ -1318,7 +1330,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun renderMotionButton() {
         val on = motionEnabled && hardware.analysisAvailable
-        motion.setImageDrawable(iconDrawable(if (on) CameraIcon.MOTION else CameraIcon.MOTION_OFF, if (on) gold else white))
+        motion.setImageDrawable(iconDrawable(if (on) CameraIcon.MOTION else CameraIcon.MOTION_OFF, if (on) gold else ink))
         motion.contentDescription = if (hardware.analysisAvailable) "动态照片：" + (if (on) "开" else "关")
             else "动态照片：当前镜头不支持同时采集动态画面"
         motion.isSelected = on
@@ -1339,12 +1351,12 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                     actions.setFlashMode(mode)
                 }
                 control.isSelected = selected
-                control.setImageDrawable(iconDrawable(flashGlyph(mode), if (selected) gold else white))
+                control.setImageDrawable(iconDrawable(flashGlyph(mode), if (selected) gold else ink))
                 toolbar.addView(control, weighted(48))
             }
             ToolbarPicker.HDR -> PhotoHdr.entries.filter { it != PhotoHdr.AUTO || hardware.hdrAutoSupported }.forEach { mode ->
                 val selected = mode == hardware.hdrMode
-                val control = button("", if (selected) gold else white) {
+                val control = button("", if (selected) gold else ink) {
                     closeQuickControls()
                     if (motionEnabled && mode == PhotoHdr.ON) actions.setMotionEnabled(false)
                     actions.setHdrMode(mode)
@@ -1373,12 +1385,14 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     private fun toggleQuickTools() {
-        if (quickPanel.visibility == VISIBLE) {
-            closeQuickControls()
-            return
-        }
+        if (quickPanel.visibility == VISIBLE) closeQuickControls() else openQuickTools()
+    }
+
+    internal val settingsOpen: Boolean get() = quickPanel.settingsOpen
+
+    internal fun openQuickTools(settings: Boolean = false) {
         closeTool()
-        quickPanel.open()
+        quickPanel.open(settings)
         getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         refreshQuickPanel()
         dock.visibility = INVISIBLE
@@ -1388,7 +1402,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         renderAvailability()
     }
 
-    private fun refreshQuickPanel() {
+    internal fun refreshQuickPanel() {
         if (quickPanel.visibility == VISIBLE) {
             quickPanel.update(hardware, photoRatio, timerSeconds, burstCount, front,
                 motionEnabled, compositionGrid.visibility == VISIBLE)
@@ -1452,7 +1466,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         background = ripple(rounded(Color.TRANSPARENT, 24))
         setOnClickListener { click() }
     }
-    private fun button(title: String, color: Int = Color.WHITE, action: () -> Unit) = Button(context).apply {
+    private fun button(title: String, color: Int = ink, action: () -> Unit) = Button(context).apply {
         text = title
         textSize = 13f
         isAllCaps = false
@@ -1463,18 +1477,18 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         background = ripple(rounded(Color.TRANSPARENT, 24))
         setOnClickListener { action() }
     }
-    private fun text(value: String, size: Float, color: Int = Color.WHITE) = TextView(context).apply {
+    private fun text(value: String, size: Float, color: Int = ink) = TextView(context).apply {
         text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER; includeFontPadding = false
     }
     private fun row() = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private fun iconDrawable(icon: CameraIcon, tint: Int = Color.WHITE) = CameraIconDrawable(icon, tint, dp(23))
-    private fun modeButton(label: String, icon: CameraIcon, tint: Int, click: () -> Unit) = button(label, white, click).apply {
+    private fun iconDrawable(icon: CameraIcon, tint: Int = ink) = CameraIconDrawable(icon, tint, dp(23))
+    private fun modeButton(label: String, icon: CameraIcon, tint: Int, click: () -> Unit) = button(label, ink, click).apply {
         setPadding(dp(8), 0, dp(8), 0)
         setCompoundDrawablesWithIntrinsicBounds(CameraIconDrawable(icon, tint, dp(16)), null, null, null)
         compoundDrawablePadding = dp(4)
     }
-    private fun aiGlass() = rounded(CameraSpectrum.glass, 30).apply { setStroke(dp(1), CameraSpectrum.edge) }
+    private fun aiGlass() = rounded(if (dark) CameraSpectrum.glass else glass, 30).apply { setStroke(dp(1), glassEdge) }
     private fun actionRow(height: Int) = place(-2, height, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = dp(8) }
     private fun finderBackground(assist: Boolean): android.graphics.drawable.Drawable {
         val inset = dp(4)
@@ -1483,12 +1497,12 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 gradientType = GradientDrawable.SWEEP_GRADIENT
                 shape = GradientDrawable.OVAL
             }
-            LayerDrawable(arrayOf(ring, InsetDrawable(rounded(0xff18202b.toInt(), 25), dp(2))))
-        } else rounded(Color.argb(115, 17, 17, 17), 25)
-        return RippleDrawable(ColorStateList.valueOf(0x44ffffff), InsetDrawable(disk, inset), rounded(white, 25))
+            LayerDrawable(arrayOf(ring, InsetDrawable(rounded(if (dark) 0xff18202b.toInt() else 0xfff3fbfc.toInt(), 25), dp(2))))
+        } else rounded(glass, 25)
+        return RippleDrawable(ColorStateList.valueOf(colors.ripple), InsetDrawable(disk, inset), rounded(Color.WHITE, 25))
     }
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
-    private fun ripple(content: GradientDrawable) = RippleDrawable(ColorStateList.valueOf(Color.argb(44, 255, 255, 255)), content, rounded(white, 24))
+    private fun ripple(content: GradientDrawable) = RippleDrawable(ColorStateList.valueOf(colors.ripple), content, rounded(Color.WHITE, 24))
     private fun dp(v: Int) = if (v < 0) v else (v * resources.displayMetrics.density).roundToInt()
     private fun size(w: Int, h: Int) = LinearLayout.LayoutParams(dp(w), dp(h))
     private fun weighted(h: Int) = LinearLayout.LayoutParams(0, dp(h), 1f)

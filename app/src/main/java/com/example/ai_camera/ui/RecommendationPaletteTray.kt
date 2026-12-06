@@ -3,7 +3,6 @@ package com.example.ai_camera.ui
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -35,6 +34,7 @@ internal class RecommendationPaletteTray(
     private val onHeight: (height: Int, screenHeight: Int) -> Unit,
     onStrength: (Int) -> Unit,
 ) : FrameLayout(context) {
+    private val controlColors = CameraControlColors(context)
     private val recommendations = FrameLayout(context)
     private val editor = FrameLayout(context)
     private val handle = FrameLayout(context)
@@ -45,9 +45,9 @@ internal class RecommendationPaletteTray(
     private val strength = SeekBar(context).apply {
         max = 100
         contentDescription = "滤镜强度"
-        progressTintList = ColorStateList.valueOf(0xffede0cd.toInt())
-        progressBackgroundTintList = ColorStateList.valueOf(0x55ffffff)
-        thumbTintList = ColorStateList.valueOf(0xfffffaf3.toInt())
+        progressTintList = ColorStateList.valueOf(controlColors.ink)
+        progressBackgroundTintList = ColorStateList.valueOf(controlColors.line)
+        thumbTintList = ColorStateList.valueOf(controlColors.ink)
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                 if (fromUser) onStrength(value)
@@ -75,7 +75,7 @@ internal class RecommendationPaletteTray(
         contentDescription = "推荐与调色托盘"
         // The handle's touch target extends below its visible 34dp line. Keep the reset clear.
         handle.addView(View(context).apply {
-            background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(0x99ffffff.toInt()) }
+            background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(controlColors.secondary) }
         }, box(34, 4, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(11) })
         handle.setOnClickListener { if (expanded) onCollapse() else if (canReopen) onExpand() }
         val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -219,7 +219,7 @@ internal class RecommendationPaletteTray(
 
     private fun label(value: String, size: Int) = TextView(context).apply {
         text = value; textSize = size.toFloat(); gravity = Gravity.CENTER
-        setTextColor(Color.WHITE); includeFontPadding = false; maxLines = 1
+        setTextColor(controlColors.ink); includeFontPadding = false; maxLines = 1
     }
     private fun dp(value: Int) = if (value < 0) value else (value * resources.displayMetrics.density).roundToInt()
     private fun box(width: Int, height: Int, gravity: Int) = LayoutParams(dp(width), dp(height), gravity)

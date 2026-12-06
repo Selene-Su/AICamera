@@ -25,4 +25,12 @@ class CloudBackendSettingsTest {
         assertTrue(CloudBackendSettings.failureMessage(ConnectException(), "http://127.0.0.1:8787", "构图").contains("USB"))
         assertTrue(CloudBackendSettings.failureMessage(ConnectException(), "https://camera.example", "构图").contains("服务状态"))
     }
+
+    @Test fun teamSessionExpiryAndDisabledInferenceHaveDifferentRemedies() {
+        val url = "https://camera.example"
+        assertTrue(CloudBackendSettings.failureMessage(CloudHttpException(401, "AUTH_REQUIRED"), url, "构图")
+            .contains("登录"))
+        assertTrue(CloudBackendSettings.failureMessage(CloudHttpException(403, "CLOUD_DISABLED"), url, "构图")
+            .contains("本机拍照"))
+    }
 }

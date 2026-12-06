@@ -20,12 +20,13 @@ import kotlin.math.roundToInt
 /** Frosted material made from the lower part of the existing camera thumbnail stream. */
 internal class PaletteGlassDrawable(context: Context) : Drawable() {
     private val density = context.resources.displayMetrics.density
+    private val dark = Appearance.isDark(context)
     private val samplePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = density
-        color = 0x55ffffff
+        color = if (dark) 0x55ffffff else 0x44000000
     }
     private val outline = Path()
     private val textureMatrix = Matrix()
@@ -90,8 +91,9 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
         val radius = minOf(32f * density, area.width() / 2f, area.height() / 2f)
         outline.reset()
         outline.addRoundRect(area, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f), Path.Direction.CW)
-        tintPaint.shader = LinearGradient(area.left, area.top, area.right, area.bottom,
-            intArrayOf(0x762a292a, 0x9118171a.toInt(), 0xb1171618.toInt()), null, Shader.TileMode.CLAMP)
+        val stops = if (dark) intArrayOf(0xb3262626.toInt(), 0xbd191919.toInt(), 0xc61a1a1a.toInt())
+            else intArrayOf(0xc4ffffff.toInt(), 0xd0fbfbfb.toInt(), 0xd6f4f4f4.toInt())
+        tintPaint.shader = LinearGradient(area.left, area.top, area.right, area.bottom, stops, null, Shader.TileMode.CLAMP)
         alignSample()
     }
 
@@ -106,7 +108,7 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
 
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
-        samplePaint.color = if (sample == null) 0xff353438.toInt() else Color.WHITE
+        samplePaint.color = if (sample != null) Color.WHITE else if (dark) 0xff353438.toInt() else 0xffefefef.toInt()
         samplePaint.alpha = opacity
         canvas.drawPath(outline, samplePaint)
         canvas.drawPath(outline, tintPaint)

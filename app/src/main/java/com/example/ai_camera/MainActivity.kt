@@ -19,12 +19,17 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.example.ai_camera.gallery.GalleryActivity
+import com.example.ai_camera.gallery.GalleryNavigation
 import com.example.ai_camera.cloud.CloudBackendSettings
 import com.example.ai_camera.cloud.CloudCameraSession
 import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
@@ -61,6 +66,7 @@ import com.example.ai_camera.intelligence.*
 import com.example.ai_camera.review.loadShotThumbnail
 import com.example.ai_camera.review.loadVideoThumbnail
 import com.example.ai_camera.ui.CameraScreen
+import com.example.ai_camera.ui.Appearance
 import com.example.ai_camera.ui.GuidanceOverlay
 import java.util.Locale
 import java.io.File
@@ -69,6 +75,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Composition root: camera, detector and guidance can be developed independently. */
 class MainActivity : ComponentActivity() {
+    private var darkAppearance = false
     private val interactiveLake by lazy { InteractiveLakeCamera.create() }
     private val worker = Executors.newSingleThreadExecutor()
     private val frameIngress = Executors.newSingleThreadExecutor()
@@ -85,6 +92,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var aiMode: AiMode? = null
     private val aiEnabled get() = aiMode != null
     private var cloudSession: CloudCameraSession? = null
+    private var boundCloudUrl = ""
     private val cloud get() = cloudSession?.takeIf { aiMode == AiMode.CLOUD }
     private var cloudLooks = emptyList<SelectedLook>()
     private var camera: CameraEngine? = null
@@ -215,6 +223,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var shutter: Button
 
     private var pendingReview: Intent? = null
+    private var afterCaptureTab: String? = null
     private val reviewShot = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.data?.let(::showCapturedThumbnail)
     }
@@ -288,6 +297,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        darkAppearance = Appearance.isDark(this)
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         pendingReview = savedInstanceState?.getBundle("pending_review")?.let {
             Intent(this, ShotReviewActivity::class.java).putExtras(it)
@@ -338,6 +349,7 @@ class MainActivity : ComponentActivity() {
         cameraUi.updateRatio(photoRatio)
         cameraUi.updateLook(photoLook.classic, photoLook.beauty)
         renderCamera(cameraState)
+        if (savedInstanceState?.getBoolean("camera_settings_open") == true) cameraUi.openQuickTools(settings = true)
         (photoPrefs.getString("last_shot", null) ?: savedInstanceState?.getString("last_shot"))
             ?.let { showCapturedThumbnail(Uri.parse(it)) }
         renderGuidance(null)
@@ -356,6 +368,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Appearance.isDark(this) != darkAppearance) {
+            recreate()
+            return
+        }
+        if (boundCloudUrl != CloudBackendSettings.url(this)) {
+            bindCloudBackend()
+            if (cloudSession == null && aiMode == AiMode.CLOUD) setAiMode(null)
+            updateAiOptions()
+        }
         if (!systemVideoOpen) camera?.resumeAfterSystemVideo()
         // Frames captured while the activity was paused cannot restore old guidance.
         resetDetection()
@@ -402,7 +423,7 @@ class MainActivity : ComponentActivity() {
         levelGuide?.stop()
         handler.removeCallbacks(staleCheck)
         camera?.suspendAnalysis()
-        cameraUi.closeTool()
+        if (!cameraUi.settingsOpen) cameraUi.closeTool()
         previewTouchActive = false
         camera?.clearPreviewFilter()
         resetDetection()
@@ -436,6 +457,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("ai", aiEnabled)
         outState.putString("ai_mode", aiMode?.name)
         outState.putString("capture_mode", cameraUi.selectedCaptureMode)
+        outState.putBoolean("camera_settings_open", cameraUi.settingsOpen)
         outState.putBoolean("paused", aiPaused)
         outState.putBoolean("basic", basicGuide)
         super.onSaveInstanceState(outState)
@@ -472,7 +494,7 @@ class MainActivity : ComponentActivity() {
     private fun hideStatusBar() {
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightNavigationBars = !darkAppearance
             hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
     }
@@ -495,6 +517,11 @@ class MainActivity : ComponentActivity() {
             startDeviceAi = { setAiMode(AiMode.DEVICE) },
             startCloudAi = { if (cloudSession == null) configureCloud(true) else setAiMode(AiMode.CLOUD) },
             openRecent = ::openRecent,
+            openAppearance = {
+                Appearance.choose(this) {
+                    if (Appearance.isDark(this) != darkAppearance) recreate() else cameraUi.refreshQuickPanel()
+                }
+            },
             resetTarget = ::reanalyzeSubject,
             selectFilter = { selectFilter(it) },
             selectRecommendation = { selectFilter(it.presetId, it) },
@@ -566,8 +593,19 @@ class MainActivity : ComponentActivity() {
         exposure = cameraUi.exposure
         applyZoom = cameraUi.applyZoom
         shutter = cameraUi.shutter
-        setContentView(cameraUi)
-        androidx.core.view.ViewCompat.requestApplyInsets(cameraUi)
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Appearance.navigationColor(context))
+            addView(cameraUi, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(GalleryNavigation(context, "camera", ::openTab), LinearLayout.LayoutParams(-1, -2))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(shell) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        setContentView(shell)
+        ViewCompat.requestApplyInsets(shell)
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
@@ -1288,6 +1326,7 @@ class MainActivity : ComponentActivity() {
     private fun bindCloudBackend() {
         cloudSession?.close()
         val url = CloudBackendSettings.url(this)
+        boundCloudUrl = url
         cloudSession = if (url.isBlank()) null else CloudCameraSession(this, url, { frame, track ->
             aiMode == AiMode.CLOUD && acceptingVisuals && analysisActive() && !isDestroyed && frame.requestEpoch == detectionEpoch &&
                 frame.selectionId == selectionVersion && camera?.isCurrentSession(frame.cameraSessionId) == true &&
@@ -1586,7 +1625,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openTab(tab: String) {
+        if (tab == "camera") { afterCaptureTab = null; return }
+        sequence.cancel()
+        if (cameraState.capturing) {
+            afterCaptureTab = tab
+            return
+        }
+        if (acceptingVisuals) {
+            if (cameraUi.settingsOpen) cameraUi.closeTool()
+            acceptingVisuals = false
+            startActivity(Intent(this, GalleryActivity::class.java).putExtra("tab", tab))
+        }
+    }
+
     private fun notifySaved(result: PhotoSaveResult<Uri>) {
+        val nextTab = afterCaptureTab
+        afterCaptureTab = null
         val review = pendingReview
         if (result.originalUri != null && review != null) {
             pendingReview = null
@@ -1599,9 +1654,13 @@ class MainActivity : ComponentActivity() {
                     toast(getString(R.string.filter_saved_partial))
                 }
                 latestReview = Intent(review)
-                reviewShot.launch(review)
+                if (nextTab != null) openTab(nextTab) else reviewShot.launch(review)
                 return
             }
+        }
+        if (nextTab != null && result.originalSaved) {
+            openTab(nextTab)
+            return
         }
         if (!result.originalSaved && cameraState.canRetrySave) {
             offerSaveRecovery()

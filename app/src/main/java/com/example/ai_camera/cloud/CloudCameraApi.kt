@@ -53,7 +53,8 @@ internal data class PlanAnswer(val planId: String, val reason: String, val crop:
                                val reasonCode: String, val proposals: List<CloudFilterProposal>)
 internal data class SelectedLook(val recipe: FilterRecipe, val reason: String, val automatic: Boolean = true)
 internal data class FilterAnswer(val looks: List<SelectedLook>, val reasonCode: String, val reason: String)
-internal class CloudHttpException(val status: Int) : IOException("服务返回 HTTP $status")
+internal class CloudHttpException(val status: Int, val reasonCode: String = "", val detail: String = "") :
+    IOException("服务返回 HTTP $status")
 
 /** One bounded, cancelable request. Images and the provider credential never enter logs. */
 internal class CloudCameraApi(private val baseUrl: String, private val context: Context? = null) {
@@ -218,6 +219,9 @@ internal class CloudCameraApi(private val baseUrl: String, private val context: 
             if (cancelled) throw IOException("请求已结束")
             connection.requestMethod = "POST"
             connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            val team = context?.let { TeamAccountStore.current(it) }?.takeIf { it.address == baseUrl }
+            team?.let { connection.setRequestProperty("Authorization", "Bearer " + it.token) }
             connection.connectTimeout = 8_000
             connection.readTimeout = timeoutMs.toInt()
             connection.doOutput = true
@@ -226,7 +230,11 @@ internal class CloudCameraApi(private val baseUrl: String, private val context: 
             connection.setFixedLengthStreamingMode(bytes.size)
             connection.outputStream.use { it.write(bytes) }
             val code = connection.responseCode
-            if (code != 200) throw CloudHttpException(code)
+            if (code != 200) {
+                if (code == 401 && team != null && context != null) TeamAccountStore.invalidate(context, team.token)
+                val error = teamHttpError(connection, code)
+                throw CloudHttpException(code, error.reasonCode, error.detail)
+            }
             return connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
         } finally { active = null; connection.disconnect() }
     }

@@ -16,6 +16,10 @@ import com.example.ai_camera.review.ShotReviewModel
 import com.example.ai_camera.camera.CaptureGeometry
 import com.example.ai_camera.camera.PhotoFormat
 import com.example.ai_camera.camera.ShotRecords
+import com.example.ai_camera.camera.toShotRecipe
+import com.example.ai_camera.gallery.GalleryActivity
+import com.example.ai_camera.gallery.GalleryShareImage
+import org.json.JSONArray
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.PhotoStore
 import com.example.ai_camera.filter.FilterCatalog
@@ -28,6 +32,128 @@ import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class ShotReviewInstrumentedTest : InstrumentationTestCase() {
+    fun testTwoSavedGradesSubmitTheSelectedFileAfterReopen() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("review-versions", ".jpg", context.cacheDir)
+        val output = File.createTempFile("review-share", ".jpg", context.cacheDir)
+        val uris = mutableListOf<Uri>()
+        var review: ShotReviewActivity? = null
+        var gallery: GalleryActivity? = null
+        try {
+            val input = Bitmap.createBitmap(180, 120, Bitmap.Config.ARGB_8888)
+            try {
+                input.eraseColor(Color.rgb(115, 125, 135))
+                source.outputStream().use { assertTrue(input.compress(Bitmap.CompressFormat.JPEG, 95, it)) }
+            } finally { input.recycle() }
+            val original = checkNotNull(PhotoStore(context).save(source, LookCatalog.recipe(FilterPresetId.NATURAL)).originalUri)
+            uris += original
+            val warm = LookCatalog.recipe(FilterPresetId.WARM_LIGHT, 1f, .9f, .8f)
+            val cool = LookCatalog.recipe(FilterPresetId.CLEAR, 1f, .1f, .2f)
+            val ranks = JSONArray()
+            for (recipe in listOf(warm, cool) + LookCatalog.sunnyFilms.map { LookCatalog.recipe(it.presetId) }) {
+                ranks.put(recipe.toShotRecipe())
+            }
+            fun launch(copy: Uri? = null): ShotReviewActivity {
+                val intent = Intent(context, ShotReviewActivity::class.java).setData(original).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra("rank_recipes", ranks.toString())
+                    putExtra("format", "PNG")
+                    if (copy != null) {
+                        putExtra("captured", copy.toString())
+                        putExtra("stored_record", checkNotNull(ShotRecords(context).read(copy)).toString())
+                    }
+                }
+                return instrumentation.startActivitySync(intent) as ShotReviewActivity
+            }
+            fun click(activity: ShotReviewActivity, text: String) = instrumentation.runOnMainSync {
+                assertTrue(all(activity.window.decorView).filterIsInstance<Button>().single { it.text == text }.performClick())
+            }
+            fun submit(activity: ShotReviewActivity, action: String): Uri {
+                // A monitor may observe both create and resume of one activity.
+                // Register per tap so the second check cannot consume the earlier window.
+                val monitor = instrumentation.addMonitor(GalleryActivity::class.java.name, null, false)
+                val opened = try {
+                    click(activity, action)
+                    checkNotNull(monitor.waitForActivityWithTimeout(5000) as? GalleryActivity)
+                } finally { instrumentation.removeMonitor(monitor) }
+                gallery = opened
+                val file = checkNotNull(opened.intent.data)
+                assertEquals("submit", opened.intent.getStringExtra("tab"))
+                instrumentation.runOnMainSync { opened.finish() }
+                instrumentation.waitForIdleSync()
+                gallery = null
+                return file
+            }
+            fun pixel(uri: Uri): Int {
+                GalleryShareImage.prepare(context, uri, output)
+                val bitmap = checkNotNull(BitmapFactory.decodeFile(output.path))
+                return try { bitmap.getPixel(60, 60) } finally { bitmap.recycle() }
+            }
+            val first = launch()
+            review = first
+            lateinit var model: ShotReviewModel
+            instrumentation.runOnMainSync { model = ViewModelProvider(first)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            val warmKey = model.candidates.single { it.startsWith("warm_soft/") }
+            val coolKey = model.candidates.single { it.startsWith("natural_clean/") }
+            instrumentation.runOnMainSync { model.select(warmKey) }
+            waitUi { model.ready && model.selected == warmKey }
+            click(first, "保存副本")
+            waitUi { model.selectedUri != null }
+            val warmFile = checkNotNull(model.selectedUri).also { uris += it }
+            instrumentation.runOnMainSync { model.select(coolKey) }
+            waitUi { model.ready && model.selected == coolKey }
+            val coolFile = submit(first, "保存并投稿").also { uris += it }
+            assertEquals(coolFile, model.lastCopy)
+            assertTrue(warmFile != coolFile)
+            val warmPixel = pixel(warmFile)
+            val coolPixel = pixel(coolFile)
+            assertTrue(abs(Color.red(warmPixel) - Color.red(coolPixel)) +
+                abs(Color.blue(warmPixel) - Color.blue(coolPixel)) > 8)
+
+            instrumentation.runOnMainSync { first.finish() }
+            instrumentation.waitForIdleSync()
+            val reopened = launch(coolFile)
+            review = reopened
+            instrumentation.runOnMainSync { model = ViewModelProvider(reopened)[ShotReviewModel::class.java] }
+            waitUi { model.ready && model.selectedUri == coolFile }
+            instrumentation.runOnMainSync {
+                // A reopened copy loads its frozen catalog plus remembered siblings.
+                val choices = model.candidates.toList()
+                choices.first { id -> model.select(id); model.selectedUri == warmFile }
+            }
+            waitUi { model.ready && model.selectedUri == warmFile }
+            val savedState = android.os.Bundle()
+            instrumentation.runOnMainSync { model.storeState(savedState) }
+            assertEquals(warmFile.toString(), savedState.getString("selected_uri"))
+            val recreations = instrumentation.addMonitor(ShotReviewActivity::class.java.name, null, false)
+            val recreated = try {
+                instrumentation.runOnMainSync { reopened.recreate() }
+                checkNotNull(recreations.waitForActivityWithTimeout(5000) as? ShotReviewActivity)
+            } finally { instrumentation.removeMonitor(recreations) }
+            review = recreated
+            instrumentation.runOnMainSync { model = ViewModelProvider(recreated)[ShotReviewModel::class.java] }
+            waitUi { model.ready && model.selectedUri == warmFile }
+            val chosen = submit(recreated, "投稿到主题")
+            assertEquals(warmFile, chosen)
+            assertEquals(warmPixel, pixel(chosen))
+            deleteOutputs(listOf(warmFile))
+            uris.remove(warmFile)
+            val unavailable = instrumentation.addMonitor(GalleryActivity::class.java.name, null, false)
+            try {
+                click(recreated, "投稿到主题")
+                waitUi { !model.saving && model.message.contains("重新选择") }
+                assertEquals(0, unavailable.hits)
+            } finally { instrumentation.removeMonitor(unavailable) }
+            assertTrue(context.contentResolver.openInputStream(original)!!.use { it.readBytes() }.contentEquals(source.readBytes()))
+        } finally {
+            instrumentation.runOnMainSync { gallery?.finish(); review?.finish() }
+            output.delete()
+            source.delete()
+            deleteOutputs(uris)
+        }
+    }
+
     fun testSunnyShotBeforeAlignmentOffersRankedFilmAndSavesTheDisplayedRecipe() {
         val context = instrumentation.targetContext
         val replay = (instrumentation as com.example.ai_camera.ai.runtime.CompatibilityTestRunner).replayArguments

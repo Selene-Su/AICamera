@@ -2,7 +2,6 @@ package com.example.ai_camera.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -17,6 +16,7 @@ import kotlin.math.roundToInt
 /** The selected camera mode stays on the shutter axis. Either tap its neighbors or swipe the strip. */
 internal class CameraModeStrip(context: Context, private val choose: (String) -> Unit) : FrameLayout(context) {
     companion object { val modes = listOf("专业", "录像", "拍照", "人像", "文档") }
+    private val controlColors = CameraControlColors(context)
     private val buttons = modes.map { name ->
         TextView(context).apply {
             text = name
@@ -58,7 +58,7 @@ internal class CameraModeStrip(context: Context, private val choose: (String) ->
         buttons.forEachIndexed { index, button ->
             val current = selected == index
             button.isSelected = current
-            button.setTextColor(if (!current) Color.WHITE else if (assist) CameraSpectrum.ice else Color.rgb(255, 194, 71))
+            button.setTextColor(if (!current) controlColors.ink else if (assist) controlColors.assist else controlColors.amber)
             button.setTypeface(Typeface.DEFAULT, if (current) Typeface.BOLD else Typeface.NORMAL)
         }
         requestLayout()

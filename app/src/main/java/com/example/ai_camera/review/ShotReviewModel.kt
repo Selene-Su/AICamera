@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.example.ai_camera.ShotReviewActivity
 import com.example.ai_camera.camera.nativeRecipe
 import com.example.ai_camera.camera.canonicalRecipe
+import com.example.ai_camera.camera.toShotRecipe
 import com.example.ai_camera.camera.PhotoFormat
 import com.example.ai_camera.camera.PhotoLook
 import com.example.ai_camera.camera.PhotoStore
@@ -51,7 +52,12 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     private val styledCaptureKey = "captured_photo"
     var captureKey = originalKey
         private set
-    val selectedIsStored: Boolean get() = selected == captureKey || selected == originalKey
+    private lateinit var versionIndex: ReviewVersions
+    private var versions = emptyList<ReviewVersions.Version>()
+    private val savedVersions = mutableMapOf<String, ReviewVersions.Version>()
+    val selectedUri: Uri? get() = storedUri(selected)
+    val selectedIsStored: Boolean get() = selectedUri != null
+    private var submitUri: Uri? = null
     var selected = FilterPresetId.NATURAL.name
         private set
     var candidates = emptyList<String>()
@@ -65,13 +71,13 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     var message = ""
         private set
     val thumbnails = mutableMapOf<String, Bitmap>()
-    val saved = mutableSetOf<String>()
     var lastCopy: Uri? = null
         private set
 
     fun open(intent: Intent, restored: Bundle?) {
         if (::original.isInitialized) return
         original = checkNotNull(intent.data)
+        versionIndex = ReviewVersions(getApplication(), original)
         captured = Uri.parse(intent.getStringExtra("captured") ?: original.toString())
         val record = intent.getStringExtra("stored_record")?.let(::JSONObject)
         catalogOnly = record != null
@@ -129,12 +135,16 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
             catalogOnly = true
             LookCatalog.allLooks.forEach { addRecipe(LookCatalog.recipe(it.presetId)) }
         }
-        candidates = (listOf(originalKey) + liveRecipes.keys + captureKey + sdkLooks.keys).distinct()
-        selected = restored?.getString("selected")?.takeIf { it in candidates }
+        if (captured != original) {
+            versionIndex.remember(ReviewVersions.Version(captured, title(captureKey), versionKey(captureKey)))
+        }
+        versions = versionIndex.read()
+        updateCandidates(listOf(originalKey) + liveRecipes.keys + captureKey + sdkLooks.keys)
+        selected = restoredSelection(restored)
             ?: recommended?.takeIf { frozen == null && !intent.hasExtra("capture_strength") &&
                 capturePreset == originalKey && !intent.getBooleanExtra("capture_filter_locked", false) } ?: captureKey
-        saved += restored?.getStringArrayList("copies").orEmpty().filter { it in candidates }
         lastCopy = restored?.getString("last_copy")?.let(Uri::parse)
+        submitUri = restored?.getString("submit_uri")?.let(Uri::parse)
         reason = intent.getStringExtra("reason")?.takeIf { it.isNotBlank() }
             ?: b?.optString("reason").orEmpty()
         requestPreview()
@@ -152,10 +162,10 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
                         val choices = offeredFilms.keys + offers.filter { it.presetId !in existing }.map {
                             addRecipe(LookCatalog.recipe(it.presetId, checkNotNull(it.strength)))
                         }
-                        candidates = (listOf(originalKey) + choices + captureKey + listOfNotNull(selected.takeIf { it != originalKey })).distinct()
+                        updateCandidates(listOf(originalKey) + choices + captureKey + selected)
                         catalogOnly = false
                         if (offeredFilms.isEmpty() || reason.isBlank()) reason = "晴天试片首选「${title(choices.first())}」"
-                        restored?.getString("selected")?.takeIf { it in candidates && it != selected }?.let(::select)
+                        if (revision == 1) restoredSelection(restored)?.takeIf { it != selected }?.let(::select)
                         changed?.invoke()
                     }
                     loadThumbnails()
@@ -165,18 +175,53 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadThumbnails() {
-        val pending = candidates.toList()
+        val pending = candidates.associateWith(::storedUri)
         worker.execute {
-            pending.filter { it != FilterPresetId.NATURAL.name }.forEach { id ->
-                val thumb = runCatching { variant(id, 144) }.getOrNull() ?: return@forEach
+            pending.filterKeys { it != FilterPresetId.NATURAL.name }.forEach { (id, file) ->
+                val thumb = runCatching { variant(id, 144, file) }.getOrNull() ?: return@forEach
                 main.post { if (!dead) { thumbnails[id] = thumb; changed?.invoke() } else thumb.recycle() }
             }
         }
     }
     fun storeState(out: Bundle) {
         out.putString("selected", selected)
-        out.putStringArrayList("copies", ArrayList(saved))
+        out.putString("selected_uri", selectedUri?.toString())
         out.putString("last_copy", lastCopy?.toString())
+        out.putString("submit_uri", submitUri?.toString())
+    }
+
+    private fun restoredSelection(state: Bundle?): String? {
+        val uri = state?.getString("selected_uri")?.let(Uri::parse)
+        return uri?.let { candidates.firstOrNull { id -> storedUri(id) == uri } }
+            ?: state?.getString("selected")?.takeIf { it in candidates }
+    }
+
+    private fun versionKey(id: String): String {
+        if (id == styledCaptureKey) return captured.toString()
+        val style = sdkLooks[id]?.let {
+            JSONArray().put(it.presetId).put(it.lookId).put(it.paletteX).put(it.paletteY).put(it.intensity)
+        } ?: recipe(id).toShotRecipe()
+        return JSONArray().put(style).put(look.classic).put(look.beauty).put(watermark).put(format.name).toString()
+    }
+
+    private fun updateCandidates(offers: List<String>) {
+        val selectedFile = storedUri(selected)
+        val available = offers.distinct().filterNot { it.startsWith("saved:") }
+        val byRecipe = available.filter { it != captureKey && it != originalKey }.associateBy(::versionKey)
+        savedVersions.clear()
+        for (v in versions) {
+            if (v.uri == captured) continue
+            val matching = byRecipe[v.recipeKey]?.takeUnless { it in savedVersions }
+            savedVersions[matching ?: "saved:${v.uri}"] = v
+        }
+        candidates = (available + savedVersions.keys).distinct()
+        if (selectedFile != null) candidates.firstOrNull { storedUri(it) == selectedFile }?.let { selected = it }
+    }
+
+    private fun storedUri(id: String): Uri? = when (id) {
+        originalKey -> original
+        captureKey -> captured
+        else -> savedVersions[id]?.uri
     }
     private fun addRecipe(recipe: FilterRecipe): String {
         if (recipe.presetId == FilterPresetId.NATURAL && !recipe.hasPaletteAdjustment) return originalKey
@@ -193,10 +238,13 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun title(id: String): String {
+        savedVersions[id]?.let { return it.title }
         if (id == originalKey) return "原图"
         if (id == styledCaptureKey) return "拍摄成片"
         sdkLooks[id]?.let { return store.cameraB.name(it) ?: id }
-        if (liveRecipes[id]?.hasPaletteAdjustment == true) return "手动调色"
+        liveRecipes[id]?.takeIf { it.hasPaletteAdjustment }?.let { recipe ->
+            return getApplication<Application>().getString(recipe.presetId.titleResource()) + " · 手动调色"
+        }
         liveRecipes[id]?.takeIf { it.version == LookCatalog.RECIPE_VERSION }?.let { recipe ->
             val name = LookCatalog.definition(recipe.presetId).displayName
             return if (liveRecipes.values.count { it.presetId == recipe.presetId } > 1)
@@ -213,44 +261,79 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun recipe(id: String) = liveRecipes[id] ?: FilterCatalog.recipe(FilterPresetId.fromLegacy(id))
 
-    private fun variant(id: String, max: Int): Bitmap {
+    private fun variant(id: String, max: Int, file: Uri?): Bitmap {
         val context = getApplication<Application>()
-        if (id == originalKey) return checkNotNull(loadShotThumbnail(context, original, max))
-        if (id == captureKey) return checkNotNull(loadShotThumbnail(context, captured, max))
+        if (file != null) return checkNotNull(loadShotThumbnail(context, file, max))
         val neutral = checkNotNull(loadShotThumbnail(context, original, max, srgb = true))
         return store.renderReview(neutral, recipe(id), look, watermark, sdkLooks[id])
     }
     private fun requestPreview() {
         val token = ++revision
         val id = selected
+        val file = selectedUri
         ready = false
+        image = null
         message = "正在载入成片"
         changed?.invoke()
         worker.execute {
-            val output = runCatching { variant(id, 1024) }.getOrNull()
+            val output = runCatching { variant(id, 1024, file) }.getOrNull()
             main.post {
                 if (dead || token != revision) { output?.recycle(); return@post }
                 image = output
                 ready = output != null
-                message = if (output == null) "预览载入失败，点选滤镜可重试" else ""
+                message = when {
+                    output != null -> ""
+                    file != null -> "所选成片已不可读，请重新选择"
+                    else -> "预览载入失败，点选滤镜可重试"
+                }
                 changed?.invoke()
             }
         }
     }
-    fun save() {
-        if (saving || !ready || selectedIsStored || selected in saved) return
+    fun save(submit: Boolean = false) {
+        if (saving || !ready || !submit && selectedIsStored) return
         val id = selected
-        saving = true; message = "正在保存滤镜副本"; changed?.invoke()
+        val existing = selectedUri
+        val name = title(id)
+        val fingerprint = if (existing == null) versionKey(id) else ""
+        saving = true
+        message = if (existing == null) "正在保存滤镜副本" else "正在读取所选成片"
+        changed?.invoke()
         worker.execute {
-            val output = runCatching { store.saveReviewCopy(original, recipe(id), watermark, look, format, sdkLooks[id]) }.getOrNull()
+            val output = existing ?: runCatching {
+                store.saveReviewCopy(original, recipe(id), watermark, look, format, sdkLooks[id])
+            }.getOrNull()
+            val version = if (output != null && existing == null) {
+                ReviewVersions.Version(output, name, fingerprint).also(versionIndex::remember)
+            } else null
+            val readable = submit && output != null && runCatching {
+                getApplication<Application>().contentResolver.openInputStream(output)?.use { it.read() != -1 } == true
+            }.getOrDefault(false)
             main.post {
                 if (dead) return@post
                 saving = false
-                if (output != null) { lastCopy = output; saved += id }
-                message = if (output != null) "滤镜副本已保存" else "副本保存失败，可以重试"
+                if (version != null) {
+                    lastCopy = version.uri
+                    versions = versions + version
+                    updateCandidates(candidates + id)
+                }
+                if (readable) submitUri = output
+                message = when {
+                    output == null -> "副本保存失败，请重新选择或重试"
+                    submit && !readable -> "所选成片已不可读，请重新选择"
+                    version != null -> "滤镜副本已保存"
+                    else -> ""
+                }
                 changed?.invoke()
             }
         }
+    }
+
+    fun takeSubmission(): Uri? = submitUri.also { submitUri = null }
+
+    fun sourceUnavailable() {
+        message = "所选成片已不可读，请重新选择"
+        changed?.invoke()
     }
     override fun onCleared() {
         dead = true
