@@ -12,6 +12,8 @@ local.properties
 /artifacts/
 /app/build/
 __pycache__/
+.venv/
+/.gallery-data/
 *.pyc
 
 # Local reference packages, delivery materials, and development credentials.

@@ -1,0 +1,16 @@
+{% extends 'console/base.html' %}
+{% block header_actions %}{% if perms.admin_backend.add_account %}<a class="admin-button primary" href="{% url 'console:account_new' %}">开通用户</a>{% endif %}{% endblock %}
+{% block content %}
+<form method="get" class="admin-toolbar">
+  <input name="q" value="{{ request.GET.q }}" placeholder="搜索用户名或账号 ID" aria-label="搜索用户名或账号 ID">
+  <select name="cloud" aria-label="团队云权限"><option value="">全部云权限</option><option value="enabled" {% if request.GET.cloud == 'enabled' %}selected{% endif %}>已启用</option><option value="disabled" {% if request.GET.cloud == 'disabled' %}selected{% endif %}>已停用</option></select>
+  <button class="admin-button">搜索</button>
+</form>
+<section class="admin-panel"><div class="admin-panel-head"><h2>团队账号</h2><span>{{ page.paginator.count }} 个账号</span></div>
+  <div class="table-scroll"><table class="admin-table"><thead><tr><th>用户名</th><th>账号 ID</th><th>团队云 AI</th>{% if perms.admin_backend.view_cloudrequest %}<th>最近云端使用（北京）</th>{% endif %}<th>操作</th></tr></thead><tbody>
+    {% for account in page %}<tr><td>{{ account.username }}</td><td>{{ account.pk }}</td><td><span class="table-status {% if account.cloud_enabled %}strong{% endif %}">{% if account.cloud_enabled %}已启用{% else %}已停用{% endif %}</span></td>
+      {% if perms.admin_backend.view_cloudrequest %}<td>{{ account.last_entered|date:'Y-m-d H:i'|default:'尚未使用' }}</td>{% endif %}
+      <td><a class="admin-button" href="{% url 'console:account' account.pk %}">查看账号</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="admin-empty">没有找到符合条件的账号。</td></tr>{% endfor %}
+  </tbody></table></div>{% include 'console/pager.html' %}
+</section>{% endblock %}

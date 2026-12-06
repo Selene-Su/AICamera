@@ -1,0 +1,6 @@
+<div class="table-scroll"><table class="admin-table"><thead><tr><th>时间（北京）</th><th>操作者</th><th>动作</th><th>对象</th><th>变更</th><th>原因</th></tr></thead><tbody>
+{% for row in rows %}<tr><td>{{ row.created_at|date:'Y-m-d H:i:s' }}</td><td>{{ row.actor.username }}</td><td>{{ row.action_label }}</td>
+  <td>{% if row.work_id %}作品 #{{ row.work_id }} · {{ row.work.title }}{% elif row.theme_id %}主题 #{{ row.theme_id }} · {{ row.theme.name }}{% elif row.target_account_id %}账号 #{{ row.target_account_id }} · {{ row.target_account.username }}{% endif %}</td>
+  <td>{{ row.before_label|default:'—' }} → {{ row.after_label|default:'—' }}</td><td>{{ row.reason|default:'—' }}</td></tr>
+{% empty %}<tr><td colspan="6" class="admin-empty">还没有操作记录。</td></tr>{% endfor %}
+</tbody></table></div>

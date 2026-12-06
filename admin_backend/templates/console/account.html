@@ -1,0 +1,13 @@
+{% extends 'console/base.html' %}
+{% block content %}<section class="admin-panel"><div class="admin-panel-head"><h2>{{ account.username }}</h2><span>账号 #{{ account.pk }}</span></div>
+  <p>团队云 AI <span class="table-status {% if account.cloud_enabled %}strong{% endif %}">{% if account.cloud_enabled %}已启用{% else %}已停用{% endif %}</span></p>
+  {% if perms.admin_backend.set_cloud %}<form class="form-panel" method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ account.cloud_version }}">
+    <label class="field">操作原因（选填）<input name="reason"></label>
+    {% if account.cloud_enabled %}<button class="admin-button" name="enabled" value="no">停用团队云</button>{% else %}<button class="admin-button primary" name="enabled" value="yes">恢复团队云</button>{% endif %}
+  </form>{% endif %}
+</section>
+{% if perms.admin_backend.view_cloudrequest %}<section class="admin-panel"><div class="admin-panel-head"><h2>近期调用</h2><a href="{% url 'console:requests' %}?account={{ account.username|urlencode }}">查询请求 →</a></div>
+  {% include 'console/request_table.html' with rows=recent %}</section>{% endif %}
+{% if perms.admin_backend.view_adminaction %}<section class="admin-panel"><div class="admin-panel-head"><h2>账号操作记录</h2><a href="{% url 'console:audit' %}?account={{ account.username|urlencode }}">查看全部 →</a></div>
+  {% include 'console/audit_table.html' with rows=actions %}</section>{% endif %}
+{% endblock %}

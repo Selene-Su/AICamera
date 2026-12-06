@@ -1,0 +1,13 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ title }}{% endblock %} · AI Camera 管理后台</title>
+  <link rel="icon" href="{% static 'console/camera.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'console/console.css' %}">
+  <script src="{% static 'console/appearance.js' %}"></script>
+</head>
+<body>{% block body %}{% endblock %}</body>
+</html>

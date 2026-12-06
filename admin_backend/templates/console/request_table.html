@@ -1,0 +1,13 @@
+<div class="table-scroll"><table class="admin-table"><thead><tr><th>时间（北京）</th><th>账号</th><th>功能</th><th>结果</th><th>耗时</th><th>模型次数</th><th>元数据</th></tr></thead><tbody>
+{% for row in rows %}<tr>
+  <td>{{ row.created_at|date:'m-d H:i:s' }}</td><td>{% if perms.admin_backend.view_account %}<a href="{% url 'console:account' row.account_id %}">{{ row.account.username }}</a>{% else %}{{ row.account.username }}{% endif %}</td>
+  <td>{{ row.route_label }}</td><td><span class="table-status {% if row.outcome == 'success' %}strong{% endif %}">{{ row.outcome_label }}</span>{% if row.cache_hit %} <span class="table-status">缓存命中</span>{% endif %}</td>
+  <td>{% if row.elapsed_ms != None %}{{ row.elapsed_ms }} ms{% else %}—{% endif %}</td><td>{{ row.model_calls|default_if_none:'未知' }}</td>
+  <td><details><summary>查看</summary><dl class="metadata">
+    <dt>请求流水</dt><dd>{{ row.attempt_id }}</dd><dt>路由</dt><dd>{{ row.route }}</dd>
+    <dt>客户端会话 / 请求</dt><dd>{{ row.session_id|default:'—' }} / {{ row.request_id|default:'—' }}</dd>
+    <dt>版本</dt><dd>{{ row.revision|default_if_none:'—' }}</dd><dt>进入 AI</dt><dd>{{ row.entered_at|date:'Y-m-d H:i:s'|default:'—' }}</dd>
+    <dt>HTTP 状态</dt><dd>{{ row.http_status|default_if_none:'—' }}</dd><dt>原因码</dt><dd>{{ row.reason_code|default:'—' }}</dd>
+  </dl></details></td>
+</tr>{% empty %}<tr><td colspan="7" class="admin-empty">还没有符合条件的团队云请求。</td></tr>{% endfor %}
+</tbody></table></div>

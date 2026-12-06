@@ -10,7 +10,7 @@
 | 修改点选后的构图、对齐或变焦 | [构图算法](构图算法.md) · [A/B 接口契约](../modules/camera-b-sdk/docs/API_CONTRACT.md) |
 | 修改滤镜评分、实际试片或成片配方 | [滤镜算法](滤镜算法.md) · [Android 风格目录](../app/src/main/java/com/example/ai_camera/filter/LookCatalog.kt) |
 | 连接云端、调试模拟器或检查请求字段 | [云端相机](云端相机.md) · [HTTP 接口](../server/README.md) |
-| 评审管理后台首版的技术选型、账号权限与手机接口 | [管理后台后端设计](admin-backend.md) |
+| 启动班级后台、开通职员与手机账号、验证投稿和团队云 | [启动与联调](../admin_backend/README.md) · [管理后台后端设计](admin-backend.md) |
 | 实现手机与管理网页，或接入主题投稿、审核与撤回 | [定稿交互原型（HTML）](../prototypes/ai-camera-ui-rebuild.html) · [广场接口、导航和验收](theme-gallery.md) |
 | 复现主体掉线、瞄点漂移或选片差异 | [跟踪回放](A模块目标跟踪回放测试.md) · [固定照片对比](../tools/cloud_eval/README.md) · [端云决策回归](../tools/core_eval/README.md) |
 | 查团队新建 Android 项目的约定 | [Android 项目搭建与交付规范](ANDROID_PROJECT_STANDARD.md) |

@@ -1,0 +1,7 @@
+{% extends 'console/base.html' %}
+{% block content %}<section class="admin-panel form-panel"><h2>开通团队账号</h2>
+  <form method="post">{% csrf_token %}<label class="field">用户名<input autocomplete="off" name="username" value="{{ request.POST.username }}" maxlength="150" required></label>
+    <label class="field">初始密码<input type="password" name="password" autocomplete="new-password" required></label>
+    <button class="admin-button primary">开通用户</button>
+  </form>
+</section>{% endblock %}

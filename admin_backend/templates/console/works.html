@@ -1,0 +1,45 @@
+{% extends 'console/base.html' %}
+{% block content %}
+<form method="get" action="{% if section == 'works' %}{% url 'console:works' %}{% else %}{% url 'console:reviews' %}{% endif %}" class="admin-toolbar">
+  <select name="theme" aria-label="主题"><option value="">全部主题</option>{% for theme in themes %}<option value="{{ theme.pk }}" {% if request.GET.theme == theme.pk|stringformat:'s' %}selected{% endif %}>{{ theme.name }}</option>{% endfor %}</select>
+  {% if section == 'works' %}<select name="featured" aria-label="展示状态"><option value="">全部展示状态</option><option value="yes" {% if request.GET.featured == 'yes' %}selected{% endif %}>精选</option><option value="no" {% if request.GET.featured == 'no' %}selected{% endif %}>普通</option></select>
+  {% else %}<select name="status" aria-label="审核状态"><option value="all" {% if state_filter == 'all' %}selected{% endif %}>全部状态</option>{% for code,label in states %}<option value="{{ code }}" {% if state_filter == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+  <input name="author" aria-label="作者账号" placeholder="搜索作者账号" value="{{ request.GET.author }}"><button class="admin-button">筛选</button>
+</form>
+<div {% if section == 'reviews' or selected %}class="admin-two-col"{% endif %}>
+<section class="admin-panel"><div class="admin-panel-head"><h2>{% if section == 'reviews' %}投稿队列{% else %}作品列表{% endif %}</h2><span>{{ page.paginator.count }} 件</span></div>
+  {% if section == 'reviews' %}
+    {% for work in page %}<a class="list-row {% if selected.pk == work.pk %}selected{% endif %}" href="{% url 'console:review' work.pk %}{% querystring %}">
+      {% if work.status != 'withdrawn' %}<img class="thumb" alt="" loading="lazy" src="/v1/gallery/works/{{ work.pk }}/image?size=thumb">{% endif %}
+      <span class="row-copy"><strong>{{ work.title }}</strong><small>{{ work.author.username }} · {{ work.theme.name }}</small></span><span class="table-status">{{ work.state_label }}</span>
+    </a>{% empty %}<p class="admin-empty">当前筛选下没有投稿。</p>{% endfor %}
+  {% else %}
+    <div class="table-scroll"><table class="admin-table"><thead><tr><th>作品</th><th>作者</th><th>主题</th><th>展示状态</th><th>操作</th></tr></thead><tbody>
+    {% for work in page %}<tr><td><span class="with-thumb"><img class="thumb" alt="" loading="lazy" src="/v1/gallery/works/{{ work.pk }}/image?size=thumb">{{ work.title }}</span></td><td>{{ work.author.username }}</td><td>{{ work.theme.name }}</td><td>{% if work.featured %}精选{% else %}普通{% endif %}</td><td><a class="admin-button" href="{% url 'console:work' work.pk %}{% querystring %}">管理作品</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="admin-empty">当前筛选下没有已发布作品。</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% endif %}
+  {% include 'console/pager.html' %}
+</section>
+{% if selected %}
+  <section class="admin-panel">
+    <div class="admin-panel-head"><h2>{{ selected.title }}</h2><span>{{ selected.author.username }}</span></div>
+    {% if selected.status != 'withdrawn' %}<a href="/v1/gallery/works/{{ selected.pk }}/image?size=display"><img class="admin-preview" src="/v1/gallery/works/{{ selected.pk }}/image?size=display" alt="{{ selected.title }}"></a>{% endif %}
+    <p class="muted">{{ selected.theme.name }} · {{ selected.state_label }} · {{ selected.created_at|date:'Y-m-d H:i' }}</p>
+    {% if selected.reason %}<p class="note">处置原因 · {{ selected.reason }}</p>{% endif %}
+    {% if selected.status == 'pending' and section == 'reviews' %}
+      <form method="post" action="{% url 'console:review' selected.pk %}">{% csrf_token %}
+        <input type="hidden" name="version" value="{{ selected.version }}"><label class="field">给作者的原因（驳回时必填）<textarea rows="2" name="reason" required>{{ request.POST.reason }}</textarea></label>
+        <div class="table-actions"><button class="admin-button" name="action" value="reject">驳回</button><button class="admin-button primary" name="action" value="approve" formnovalidate>审核通过</button></div>
+      </form>
+    {% elif selected.status == 'published' and section == 'works' %}
+      <form method="post" action="{% url 'console:work' selected.pk %}">{% csrf_token %}
+        <input type="hidden" name="version" value="{{ selected.version }}"><label class="field">下架原因（对作者可见）<textarea rows="2" name="reason" required>{{ request.POST.reason }}</textarea></label>
+        <div class="table-actions"><button class="admin-button" name="action" value="remove">下架作品</button>
+          {% if selected.featured %}<button class="admin-button primary" name="action" value="unfeature" formnovalidate>取消精选</button>{% else %}<button class="admin-button primary" name="action" value="feature" formnovalidate>设为精选</button>{% endif %}
+        </div>
+      </form>
+    {% endif %}
+  </section>
+{% elif section == 'reviews' %}<section class="admin-panel"><h2>审核详情</h2><p class="admin-empty">选择投稿后可预览分享图。</p></section>{% endif %}
+</div>{% endblock %}

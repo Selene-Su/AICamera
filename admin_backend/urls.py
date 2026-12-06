@@ -1,0 +1,22 @@
+from django.http import JsonResponse
+from django.urls import include, path
+from django.views.decorators.http import require_GET
+
+from . import auth
+from server.qwen import MODEL_NAME
+
+
+@require_GET
+def health(request):
+    return JsonResponse({"status": "ok", "model": MODEL_NAME})
+
+
+urlpatterns = [
+    path("health", health),
+    path("v1/auth/login", auth.login),
+    path("v1/auth/me", auth.me),
+    path("v1/auth/logout", auth.logout),
+    path("v1/gallery/", include("admin_backend.gallery_urls")),
+    path("admin/", include("admin_backend.console_urls")),
+    path("", include("admin_backend.cloud_urls")),
+]

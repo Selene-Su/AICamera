@@ -26,24 +26,29 @@ class RequestIdentity:
     session_id: str
     request_id: str
     revision: int
+    account_id: int | None = None
 
     @classmethod
-    def read(cls, body):
-        if not any(name in body for name in IDENTITY_FIELDS):
+    def read(cls, body, *, account_id=None):
+        if account_id is None and not any(name in body for name in IDENTITY_FIELDS):
             return None
         revision = body.get("revision")
         if type(revision) is not int or not 0 <= revision <= (2**53 - 1):
             raise Invalid("invalid revision")
         return cls(identifier(body.get("session_id"), "session_id"),
-                   identifier(body.get("request_id"), "request_id"), revision)
+                   identifier(body.get("request_id"), "request_id"), revision, account_id)
+
+    @property
+    def session_key(self):
+        return self.account_id, self.session_id
 
     @property
     def owner(self):
-        return self.session_id, self.revision
+        return self.account_id, self.session_id, self.revision
 
     @property
     def key(self):
-        return self.session_id, self.request_id
+        return self.account_id, self.session_id, self.request_id
 
     def json(self):
         return {"session_id": self.session_id, "request_id": self.request_id, "revision": self.revision}
@@ -101,7 +106,7 @@ class Service:
         self._requests = OrderedDict()
 
     def _current(self, route, identity):
-        session = self._sessions.get(identity.session_id)
+        session = self._sessions.get(identity.session_key)
         if (session is None or session[1] <= time.monotonic() or session[0].revision != identity.revision or
                 (route == "/v1/composition" and session[0].request_id != identity.request_id)):
             raise StalePlan("a newer request superseded this request", "REQUEST_SUPERSEDED")
@@ -115,13 +120,13 @@ class Service:
                 raise Invalid("request_id already refers to a different payload")
             while self._sessions and next(iter(self._sessions.values()))[1] <= now:
                 self._sessions.popitem(last=False)
-            session = self._sessions.get(identity.session_id)
+            session = self._sessions.get(identity.session_key)
             if session is None and previous is not None and previous.response is not None and previous.expires > now:
                 raise StalePlan("request session expired")
             # A filter request can use an accepted revision but cannot advance it.
             if route == "/v1/composition" and (session is None or session[0].revision < identity.revision):
-                self._sessions[identity.session_id] = (identity, now + PLAN_TTL)
-                self._sessions.move_to_end(identity.session_id)
+                self._sessions[identity.session_key] = (identity, now + PLAN_TTL)
+                self._sessions.move_to_end(identity.session_key)
                 if len(self._sessions) > STATE_LIMIT:
                     self._sessions.popitem(last=False)
                 self._state.notify_all()
@@ -170,8 +175,8 @@ class Service:
                     if len(self._plans) > STATE_LIMIT:
                         self._plans.popitem(last=False)
                     if identity and route == "/v1/composition":
-                        self._sessions[identity.session_id] = (identity, self._plans[key].expires)
-                        self._sessions.move_to_end(identity.session_id)
+                        self._sessions[identity.session_key] = (identity, self._plans[key].expires)
+                        self._sessions.move_to_end(identity.session_key)
             else:
                 self._require_plan(result["plan_id"], ids, identity)
             if record is not None:
@@ -182,7 +187,7 @@ class Service:
                         self._requests.pop(oldest)
                 self._state.notify_all()
 
-    def run(self, route, body):
+    def run(self, route, body, *, account_id=None):
         start = time.monotonic()
         stages = []
         failure = None
@@ -215,7 +220,7 @@ class Service:
                 raise Invalid("unknown route")
             body = object_value(body, "body")
             ids = binding(body)
-            identity = RequestIdentity.read(body)
+            identity = RequestIdentity.read(body, account_id=account_id)
             keys = {**ids, **(identity.json() if identity else {})}
             trace.update(keys)
             ref = composition.Reference.read(body) if route == "/v1/composition" else None
