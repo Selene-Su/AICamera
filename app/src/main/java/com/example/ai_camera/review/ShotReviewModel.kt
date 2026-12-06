@@ -179,11 +179,15 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         out.putString("last_copy", lastCopy?.toString())
     }
     private fun addRecipe(recipe: FilterRecipe): String {
-        if (recipe.presetId == FilterPresetId.NATURAL) return originalKey
+        if (recipe.presetId == FilterPresetId.NATURAL && !recipe.hasPaletteAdjustment) return originalKey
         val id = if (recipe.version == LookCatalog.RECIPE_VERSION) LookCatalog.definition(recipe.presetId).lookId
             else recipe.presetId.name
         val existing = liveRecipes[id]
-        val key = if (existing == null || existing == recipe) id else "$id/${recipe.intensity}"
+        val key = when {
+            recipe.hasPaletteAdjustment -> "$id/${recipe.intensity}/${recipe.paletteX}/${recipe.paletteY}"
+            existing == null || existing == recipe -> id
+            else -> "$id/${recipe.intensity}"
+        }
         liveRecipes[key] = recipe
         return key
     }
@@ -192,6 +196,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         if (id == originalKey) return "原图"
         if (id == styledCaptureKey) return "拍摄成片"
         sdkLooks[id]?.let { return store.cameraB.name(it) ?: id }
+        if (liveRecipes[id]?.hasPaletteAdjustment == true) return "手动调色"
         liveRecipes[id]?.takeIf { it.version == LookCatalog.RECIPE_VERSION }?.let { recipe ->
             val name = LookCatalog.definition(recipe.presetId).displayName
             return if (liveRecipes.values.count { it.presetId == recipe.presetId } > 1)

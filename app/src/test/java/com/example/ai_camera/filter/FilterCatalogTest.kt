@@ -4,6 +4,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FilterCatalogTest {
+    @Test fun paletteNormalizesCoordinatesAndGradesOriginalPixels() {
+        val neutral = LookCatalog.recipe(FilterPresetId.NATURAL)
+        assertEquals(neutral, neutral.copy(paletteX = Float.NaN, paletteY = Float.POSITIVE_INFINITY))
+        val mono = LookCatalog.recipe(FilterPresetId.NATURAL, 1f, paletteX = -1f, paletteY = .5f)
+        val m = FilterCatalog.matrix(mono)
+        assertEquals(0f, mono.paletteX, 0f)
+        assertArrayEquals(m.sliceArray(0..4), m.sliceArray(5..9), 0f)
+        assertArrayEquals(m.sliceArray(0..4), m.sliceArray(10..14), 0f)
+        assertEquals(.2126f, m[0], .0001f)
+        assertTrue(FilterCatalog.matrix(mono.copy(paletteY = 0f))[0] > m[0])
+        assertTrue(FilterCatalog.matrix(mono.copy(paletteY = 1f))[0] < m[0])
+    }
+
+    @Test fun strengthBlendsTheFullyGradedLookAndZeroAlwaysReturnsIdentity() {
+        for (id in LookCatalog.presets) {
+            val recipe = LookCatalog.recipe(id, 1f, paletteX = .75f, paletteY = .25f)
+            val identity = FilterCatalog.identityMatrix()
+            val full = FilterCatalog.matrix(recipe)
+            val half = FilterCatalog.matrix(recipe.copy(intensity = .5f))
+            assertArrayEquals(identity, FilterCatalog.matrix(recipe.copy(intensity = 0f)), 0f)
+            for (i in half.indices) assertEquals((identity[i] + full[i]) / 2f, half[i], .00001f)
+        }
+    }
+
     @Test fun v2CatalogResolvesEveryAdvertisedLookAtItsFrozenDefault() {
         assertTrue(LookCatalog.looks.size in 6..8)
         assertEquals(LookCatalog.looks.size, LookCatalog.looks.map { it.lookId }.toSet().size)

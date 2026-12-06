@@ -230,6 +230,9 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                         report.put("shutterPhase", text).put("shutterDuringPlanningAtMs", now - started)
                         pressedEarly = screen.shutter.isEnabled && screen.shutter.performClick()
                     }
+                    if (requireReady && !autoLookOnly && livePreset != null) {
+                        control(activity, "收起调色")?.let { handle -> tapControl(activity, handle) }
+                    }
                     val original = control(activity, "原图")
                     val tray = original?.parent as? FilterRecommendationTray
                     val cards = tray?.let { (0 until it.childCount).map(it::getChildAt).filter { card ->
@@ -335,6 +338,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                     val original = cards.first { it.contentDescription == "原图" }
                     val candidate = cards.firstOrNull { it !== original } ?: original
                     check(touchable(candidate) && candidate.performClick())
+                    control(activity, "收起调色")?.let { handle -> check(handle.performClick()) }
                     check(touchable(original) && original.performClick())
                     candidate.contentDescription.toString()
                 }

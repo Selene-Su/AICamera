@@ -25,8 +25,30 @@ object FilterCatalog {
 
     /** 4x5 Android ColorMatrix, applied to encoded sRGB values in [0,255]. */
     fun matrix(recipe: FilterRecipe): FloatArray {
+        if (!recipe.hasPaletteAdjustment || recipe.intensity == 0f) return presetMatrix(recipe)
+        val matrix = presetMatrix(recipe.copy(intensity = 1f))
+        applyPalette(matrix, recipe.paletteX, recipe.paletteY)
         val identity = identityMatrix()
-        if (recipe.isNoOp) return identity
+        for (i in matrix.indices) matrix[i] = identity[i] + (matrix[i] - identity[i]) * recipe.intensity
+        return matrix
+    }
+
+    /** Apply saturation and brightness to the preset result, including its RGB offsets. */
+    private fun applyPalette(matrix: FloatArray, x: Float, y: Float) {
+        val saturation = 2f * x
+        val gain = 2.0.pow(((.5f - y) * 1.8f).toDouble()).toFloat()
+        for (column in 0 until 5) {
+            val luma = .2126f * matrix[column] + .7152f * matrix[5 + column] + .0722f * matrix[10 + column]
+            for (channel in 0..2) {
+                val index = channel * 5 + column
+                matrix[index] = gain * (luma + saturation * (matrix[index] - luma))
+            }
+        }
+    }
+
+    private fun presetMatrix(recipe: FilterRecipe): FloatArray {
+        val identity = identityMatrix()
+        if (recipe.presetId == FilterPresetId.NATURAL || recipe.intensity == 0f) return identity
         val saturation = 1f + recipe.saturation
         val contrast = 1f + recipe.contrast
         val exposureGain = 2.0.pow(recipe.exposure.toDouble()).toFloat()

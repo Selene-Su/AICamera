@@ -37,6 +37,20 @@ internal fun FilterRecipe.toShotRecipe(): JSONObject {
     }
     return JSONObject().put("look_id", if (canonical) LookCatalog.definition(presetId).lookId else presetId.name)
         .put("recipe_version", version).put("renderer_version", renderer).put("strength", intensity.toDouble())
+        .apply {
+            if (hasPaletteAdjustment) {
+                put("palette_x", paletteX.toDouble())
+                put("palette_y", paletteY.toDouble())
+            }
+        }
+}
+
+private fun JSONObject.applyStoredPalette(recipe: FilterRecipe): FilterRecipe? {
+    if (!has("palette_x") && !has("palette_y")) return recipe
+    val x = optDouble("palette_x", Double.NaN)
+    val y = optDouble("palette_y", Double.NaN)
+    if (x !in 0.0..1.0 || y !in 0.0..1.0) return null
+    return recipe.copy(paletteX = x.toFloat(), paletteY = y.toFloat(), intensity = getDouble("strength").toFloat())
 }
 
 /** Versioned records are accepted only when both the catalog and operator contract match. */
@@ -46,8 +60,9 @@ internal fun JSONObject.canonicalRecipe(): FilterRecipe? {
     val expected = if (entry.presetId.isFilmStock) LookCatalog.FILM_RENDERER else LookCatalog.RENDERER_VERSION
     if (optString("renderer_version") != expected) return null
     val strength = optDouble("strength", Double.NaN)
-    if (strength !in 0.0..1.0 || entry.presetId == FilterPresetId.NATURAL && strength != 0.0) return null
-    return LookCatalog.recipe(entry.presetId, strength.toFloat())
+    if (strength !in 0.0..1.0) return null
+    val recipe = applyStoredPalette(LookCatalog.recipe(entry.presetId, strength.toFloat())) ?: return null
+    return recipe.takeUnless { entry.presetId == FilterPresetId.NATURAL && strength != 0.0 && !it.hasPaletteAdjustment }
 }
 
 internal fun JSONObject.nativeRecipe(): FilterRecipe? {
@@ -59,7 +74,8 @@ internal fun JSONObject.nativeRecipe(): FilterRecipe? {
     }
     val id = FilterPresetId.entries.firstOrNull { it.name == optString("look_id") } ?: return null
     val strength = optDouble("strength", Double.NaN)
-    return if (strength in 0.0..1.0) FilterCatalog.recipe(id, strength.toFloat()).copy(useColorMatrix = matrix) else null
+    if (strength !in 0.0..1.0) return null
+    return applyStoredPalette(FilterCatalog.recipe(id, strength.toFloat()).copy(useColorMatrix = matrix))
 }
 
 /** Short private JSON records keep the source reference out of shared files and the original bytes intact. */

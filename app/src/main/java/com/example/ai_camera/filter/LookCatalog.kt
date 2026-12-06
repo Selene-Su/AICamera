@@ -15,7 +15,7 @@ data class LookDefinition(
 
 /** Version 2 always executes a single Android ColorMatrix in encoded sRGB.
  * Strength interpolates identity and the full affine matrix, then RGB is clipped once to [0,255].
- * A strength of zero and the original look bypass the operation.
+ * The manual palette grades the full-strength preset before the strength mix.
  */
 object LookCatalog {
     const val RECIPE_VERSION = 2
@@ -63,6 +63,7 @@ object LookCatalog {
     fun definition(id: FilterPresetId): LookDefinition = byPreset.getValue(id)
     fun find(lookId: String): LookDefinition? = allLooks.firstOrNull { it.lookId == lookId }
 
-    fun recipe(id: FilterPresetId, strength: Float = definition(id).defaultStrength): FilterRecipe =
-        definition(id).template.copy(intensity = if (id == FilterPresetId.NATURAL) 0f else strength)
+    fun recipe(id: FilterPresetId, strength: Float = definition(id).defaultStrength,
+               paletteX: Float = .5f, paletteY: Float = .5f): FilterRecipe =
+        definition(id).template.copy(intensity = strength, paletteX = paletteX, paletteY = paletteY)
 }

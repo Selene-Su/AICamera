@@ -59,6 +59,23 @@ class SunnyFilmInstrumentedTest : InstrumentationTestCase() {
         } finally { input.recycle(); indoor.recycle() }
     }
 
+    fun testFilmPaletteChangesPixelsAndSurvivesShotRestore() {
+        val film = LookCatalog.recipe(LookCatalog.sunnyFilms.first().presetId)
+        val edited = film.copy(paletteX = .86f, paletteY = .24f)
+        val restored = checkNotNull(edited.toShotRecipe().nativeRecipe())
+        assertEquals(edited, restored)
+        val source = chart()
+        try {
+            CpuLutCaptureRenderer(LutRepository(context.assets)).use { renderer ->
+                val base = renderer.render(source, film)
+                val actual = renderer.render(source, restored)
+                try {
+                    assertFalse("Film palette must change the original stock's pixels", base.sameAs(actual))
+                } finally { base.recycle(); actual.recycle() }
+            }
+        } finally { source.recycle() }
+    }
+
     private fun chart(): Bitmap = Bitmap.createBitmap(IntArray(64*64) { i ->
         Color.rgb((i*7)%256, (i*19 + i/23)%256, (i*67+i/11)%256)
     },64,64,Bitmap.Config.ARGB_8888).apply { density = Bitmap.DENSITY_NONE }

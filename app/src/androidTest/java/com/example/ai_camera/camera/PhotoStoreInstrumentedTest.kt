@@ -2,6 +2,7 @@ package com.example.ai_camera.camera
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -11,6 +12,7 @@ import com.example.ai_camera.review.loadShotThumbnail
 import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterRecipe
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.render.CaptureFilterRenderer
 import java.io.File
 import java.io.IOException
@@ -41,6 +43,34 @@ class PhotoStoreInstrumentedTest : AndroidTestCase() {
         assertTrue(result.originalSaved)
         assertFalse(result.filteredSaved)
         assertTrue(input.readBytes().contentEquals(bytes(checkNotNull(result.originalUri))))
+    }
+
+    fun testManualPaletteOnNaturalIsPublishedAndCanBeRestored() {
+        val input = jpeg(ExifInterface.ORIENTATION_NORMAL)
+        val source = checkNotNull(BitmapFactory.decodeFile(input.path))
+        val neutral = LookCatalog.recipe(FilterPresetId.NATURAL)
+        val manual = neutral.copy(paletteX = 0f, paletteY = .35f, intensity = 1f)
+        val store = PhotoStore(context)
+        val result = store.save(input, manual, format = PhotoFormat.JPEG)
+        track(result)
+        val original = checkNotNull(result.originalUri)
+        val styled = checkNotNull(result.filteredUri)
+        val records = ShotRecords(context)
+        val actual = checkNotNull(context.contentResolver.openInputStream(styled).use { BitmapFactory.decodeStream(it) })
+        try {
+            assertTrue(input.readBytes().contentEquals(bytes(original)))
+            val gray = actual.getPixel(3, 4)
+            assertTrue(kotlin.math.abs(Color.red(gray) - Color.blue(gray)) <= 2)
+            assertTrue(Color.red(gray) > Color.red(source.getPixel(3, 4)) + 10)
+            val record = checkNotNull(records.read(styled))
+            assertEquals(original.toString(), record.getString("original_uri"))
+            assertEquals(manual, record.getJSONObject("recipe").nativeRecipe())
+            assertEquals(manual, checkNotNull(records.read(original)).getJSONObject("shutter_recipe").nativeRecipe())
+            assertEquals(neutral, neutral.toShotRecipe().nativeRecipe())
+        } finally {
+            actual.recycle()
+            source.recycle()
+        }
     }
 
     fun testReviewPngIsOneNewFullSizeCopyAndOriginalIsUntouched() {

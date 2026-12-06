@@ -18,7 +18,7 @@ import kotlin.math.sin
 
 enum class CameraIcon {
     AI, EXPOSURE, FILTER, MORE, RESET, SWITCH_CAMERA, GALLERY, CLOSE, CHEVRON_DOWN, LOW_LIGHT, FLASH, FLASH_OFF, FLASH_AUTO, FLASH_TORCH, MOTION, MOTION_OFF, TIMER, PORTRAIT,
-    BURST, WATERMARK, MACRO, SETTINGS, MIRROR, PHONE, CLOUD, SCAN, CHECK,
+    BURST, WATERMARK, MACRO, SETTINGS, MIRROR, PHONE, CLOUD, SCAN, CHECK, RESET_PALETTE,
 }
 
 /** Resolution-independent, optically aligned camera controls drawn on a 24-unit grid. */
@@ -131,6 +131,7 @@ class CameraIconDrawable(
                 paint.style = Paint.Style.FILL
                 listOf(5f, 12f, 19f).forEach { x -> canvas.drawCircle(x, 12f, 1.5f, paint) }
             }
+            CameraIcon.RESET_PALETTE -> drawArcArrow(canvas, 12f, 12f, 7.5f, 255f, 296f)
             CameraIcon.RESET -> {
                 path.reset()
                 path.moveTo(8f, 3.8f); path.lineTo(4f, 3.8f); path.lineTo(4f, 8f)

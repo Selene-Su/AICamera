@@ -173,7 +173,13 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         clearShown()
     }
 
-    private fun recipes(): List<FilterRecipe> = candidates.map(::cardRecipe)
+    private fun recipes(): List<FilterRecipe> {
+        val cards = candidates.map(::cardRecipe)
+        // The original card can itself carry palette edits. Keep a neutral sample for the split view.
+        return if (onComparisonFrames != null && cards.any { it.presetId == FilterPresetId.NATURAL && !it.isNoOp })
+            cards + LookCatalog.recipe(FilterPresetId.NATURAL)
+        else cards
+    }
 
     private fun matchesActive(recipe: FilterRecipe) = recipe == state.recipe ||
         recipe.presetId == FilterPresetId.NATURAL && state.recipe.presetId == FilterPresetId.NATURAL
@@ -229,7 +235,8 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
     }
 
     private fun publishComparison() {
-        onComparisonFrames?.invoke(shown.getOrNull(candidates.indexOf(FilterPresetId.NATURAL)),
+        val original = shown.getOrNull(candidates.size) ?: shown.getOrNull(candidates.indexOf(FilterPresetId.NATURAL))
+        onComparisonFrames?.invoke(original,
             shown.getOrNull(candidates.indexOf(state.recipe.presetId)))
     }
 
