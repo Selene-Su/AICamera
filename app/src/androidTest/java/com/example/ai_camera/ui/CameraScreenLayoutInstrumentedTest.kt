@@ -465,6 +465,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         data class Frame(val phase: String, val timeMs: Long, val tray: Rect, val row: Rect, val shutter: Rect)
         val frames = mutableListOf<Frame>()
         val firstDraw = java.util.concurrent.CountDownLatch(1)
+        var firstFrameRequested = false
         val start = SystemClock.uptimeMillis()
         var phase = "collapsed"
         lateinit var screen: CameraScreen
@@ -480,7 +481,15 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 val last = frames.lastOrNull()
                 if (last == null || last.phase != phase || last.tray != frame.tray || last.row != frame.row ||
                     last.shutter != frame.shutter) frames.add(frame)
-                firstDraw.countDown()
+                if (!firstFrameRequested) {
+                    firstFrameRequested = true
+                    // The first pre-draw can precede frame submission by seconds on a cold renderer.
+                    if (android.os.Build.VERSION.SDK_INT >= 29 && screen.isHardwareAccelerated) {
+                        screen.viewTreeObserver.registerFrameCommitCallback { firstDraw.countDown() }
+                    } else {
+                        firstDraw.countDown()
+                    }
+                }
             }
             true
         }
