@@ -27,6 +27,7 @@ import java.util.concurrent.RejectedExecutionException
 
 /** Renders the film reel and ranked suggestions from the same immutable current frame. */
 class FilterRecommendationTray(context: Context, private val live: Boolean = false, private val onSelect: (FilterPresetId) -> Unit) : LinearLayout(context), AutoCloseable {
+    private val controlColors = CameraControlColors(context)
     private data class Work(val frame: Bitmap, val timestampMs: Long, val recipes: List<FilterRecipe>, val revision: Long)
     var onCardTapped: ((android.view.View) -> Unit)? = null
     fun selectedCard(): android.view.View? = cards.firstOrNull { it.visibility == VISIBLE && it.isSelected }
@@ -143,16 +144,16 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                     else -> title
                 }
                 card.title.text = title
-                card.title.setTextColor(Color.WHITE)
+                card.title.setTextColor(controlColors.ink)
                 card.bindFamily(id)
                 card.contentDescription = label
                 card.isSelected = selected
                 card.background = null
                 card.imageSlot.background = GradientDrawable().apply {
-                    setColor(Color.argb(114, 30, 30, 30)); cornerRadius = dp(12).toFloat()
+                    setColor(controlColors.inset); cornerRadius = dp(12).toFloat()
                 }
                 card.imageSlot.foreground = if (selected) GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(2), Color.WHITE)
+                    setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(2), controlColors.ink)
                 } else null
                 if (live) card.bindLiveLook(id, selected)
             }
@@ -262,7 +263,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val placeholder = TextView(context).apply {
-            text = "等待取景"; textSize = 10f; setTextColor(Color.GRAY); gravity = Gravity.CENTER
+            text = "等待取景"; textSize = 10f; setTextColor(controlColors.secondary); gravity = Gravity.CENTER
         }
         val imageSlot = android.widget.FrameLayout(context).apply { clipToOutline = true }
         private val ribbon = TextView(context).apply {
@@ -297,8 +298,7 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
         }
         fun bindLiveLook(id: FilterPresetId, selected: Boolean) {
             val natural = id == FilterPresetId.NATURAL
-            val accent = Color.rgb(244, 255, 255)
-            val foreground = if (selected) accent else Color.WHITE
+            val foreground = if (selected) controlColors.assist else controlColors.ink
             title.setTextColor(foreground)
             original.setTextColor(foreground)
             if (natural) title.text = "原图"
@@ -319,18 +319,19 @@ class FilterRecommendationTray(context: Context, private val live: Boolean = fal
                 else -> LookCatalog.definition(id).lookId.removePrefix("t3-").replace('-', ' ')
             }
             background = if (selected) GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0x38bdeef4, 0x29b3cefa, 0x2eeed1dd)).apply {
+                if (controlColors.dark) intArrayOf(0x38bdeef4, 0x29b3cefa, 0x2eeed1dd)
+                else intArrayOf(0xdfddf0f2.toInt(), 0xdfdde8fa.toInt(), 0xdff1e4ed.toInt())).apply {
                     cornerRadius = dp(24).toFloat()
-                    setStroke(dp(1), CameraSpectrum.edge)
+                    setStroke(dp(1), controlColors.assist)
                 } else null
             imageSlot.background = GradientDrawable().apply {
                 cornerRadius = dp(5).toFloat()
-                setColor(0xff47484a.toInt())
+                setColor(controlColors.inset)
             }
             imageSlot.foreground = GradientDrawable().apply {
                 cornerRadius = dp(5).toFloat()
                 setColor(Color.TRANSPARENT)
-                setStroke(dp(1), 0x66ffffff)
+                setStroke(dp(1), controlColors.line)
             }
             title.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
             contentDescription = if (natural) "原图" else "${title.text}，$note"

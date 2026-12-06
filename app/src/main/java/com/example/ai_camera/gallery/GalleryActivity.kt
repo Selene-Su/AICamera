@@ -1,5 +1,6 @@
 package com.example.ai_camera.gallery
 
+import com.example.ai_camera.ui.Appearance
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -47,6 +48,7 @@ class GalleryActivity : ComponentActivity() {
     private var privateDetail: String? = null
     private var themeId: String? = null
     private var showMine = false
+    private var showSettings = false
     private var featured = false
     private var incoming: Uri? = null
     private var themePages = 1
@@ -59,9 +61,10 @@ class GalleryActivity : ComponentActivity() {
     private val expire = Runnable { if (front) reload() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        root = ui.column().apply { setBackgroundColor(ui.background) }
+        root = ui.column().apply { setBackgroundColor(Appearance.navigationColor(this@GalleryActivity)) }
         setContentView(root)
         WindowInsetsControllerCompat(window, root).apply {
             isAppearanceLightStatusBars = !ui.dark
@@ -80,6 +83,7 @@ class GalleryActivity : ComponentActivity() {
         privateDetail = state?.getString("privateDetail")
         featured = state?.getBoolean("featured") ?: false
         showMine = state?.getBoolean("showMine") ?: false
+        showSettings = state?.getBoolean("showSettings") ?: false
         themePages = state?.getInt("themePages", 1) ?: 1
         myPages = state?.getInt("myPages", 1) ?: 1
         positions = state?.getBundle("positions") ?: Bundle()
@@ -97,6 +101,7 @@ class GalleryActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (ui.dark != Appearance.isDark(this)) { recreate(); return }
         front = true
         busy = false
         reload()
@@ -141,6 +146,7 @@ class GalleryActivity : ComponentActivity() {
         putString("privateDetail", privateDetail)
         putBoolean("featured", featured)
         putBoolean("showMine", showMine)
+        putBoolean("showSettings", showSettings)
         putInt("themePages", themePages)
         putInt("myPages", myPages)
         putBundle("positions", Bundle(positions))
@@ -152,6 +158,7 @@ class GalleryActivity : ComponentActivity() {
         publicDetail = null
         privateDetail = null
         showMine = false
+        showSettings = false
         featured = false
         themePages = 1
         myPages = 1
@@ -167,7 +174,7 @@ class GalleryActivity : ComponentActivity() {
             setPadding(ui.dp(18), ui.dp(6), ui.dp(18), ui.dp(22))
             isFocusableInTouchMode = true
         }
-        scroll = ScrollView(this).apply { isFillViewport = true; addView(body) }
+        scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(ui.background); addView(body) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(GalleryNavigation(this, if (tab == "submit") "camera" else tab, ::chooseTab))
     }
@@ -178,6 +185,7 @@ class GalleryActivity : ComponentActivity() {
         busy = post.running
         frame()
         if (post.running) { notice("正在提交…"); return }
+        if (tab == "me" && showSettings) { settings(); return }
         val user = api.user
         if (user == null) {
             login()
@@ -232,6 +240,7 @@ class GalleryActivity : ComponentActivity() {
     private fun back() {
         if (busy) return
         message = ""
+        if (tab == "me" && showSettings) { showSettings = false; reload(); return }
         if (api.user == null) {
             if (tab == "submit") finish() else camera()
             return
@@ -255,8 +264,7 @@ class GalleryActivity : ComponentActivity() {
     }
 
     private fun dialog(title: String, copy: String, confirm: String, action: () -> Unit) {
-        AlertDialog.Builder(this, if (ui.dark) android.R.style.Theme_Material_Dialog_Alert else
-            android.R.style.Theme_Material_Light_Dialog_Alert)
+        AlertDialog.Builder(this)
             .setTitle(title).setMessage(copy).setNegativeButton("取消", null)
             .setPositiveButton(confirm) { _, _ -> action() }.show()
     }
@@ -301,6 +309,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun login() {
         formVisible = true
+        if (tab == "me") settingsEntry()
         ui.heading(body, "登录团队账号", "登录后可浏览主题、投稿并查看审核结果。")
         if (message.isNotBlank()) notice(message)
         ui.add(body, ui.text("账号", 13, color = ui.muted))
@@ -574,6 +583,7 @@ class GalleryActivity : ComponentActivity() {
             if (showMine) page.cursor?.let { next -> more(next, { client.myWorks(it) }) { append(it); myPages++ } }
             restorePosition(if (showMine) "myWorks" else "me")
         }
+        if (!showMine) settingsEntry()
         if (!showMine) ui.add(body, ui.button("退出登录") {
             dialog("退出团队账号？", "这台设备上的投稿草稿会清除，已保存的照片保留在相册。", "退出登录") {
                 busy = true
@@ -588,6 +598,35 @@ class GalleryActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    private fun settingsEntry() {
+        ui.add(body, ui.button("设置") {
+            if (!busy) { showSettings = true; reload() }
+        })
+    }
+
+    private fun settings() {
+        val header = ui.row()
+        header.addView(ui.button("‹  我的") { back() })
+        ui.add(body, header, top = 0)
+        ui.heading(body, "设置")
+        val section = ui.card().apply { setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(14)) }
+        ui.add(section, ui.text("主题外观", 17, true), top = 0)
+        val options = ui.row()
+        val current = Appearance.mode(this)
+        Appearance.Mode.entries.forEachIndexed { index, choice ->
+            val select = ui.button(choice.label, primary = choice == current) {
+                if (current != choice) {
+                    Appearance.setMode(this, choice)
+                    if (ui.dark != Appearance.isDark(this)) recreate() else reload()
+                }
+            }
+            select.isSelected = choice == current
+            ui.flex(options, select, gap = if (index == 0) 0 else 4)
+        }
+        ui.add(section, options)
+        ui.add(body, section)
     }
 
     private fun finishLogout(text: String) {
@@ -719,8 +758,7 @@ class GalleryActivity : ComponentActivity() {
         lateinit var picker: Button
         picker = ui.button(selected?.name ?: if (draft.attempted) previous?.name ?: "原投稿主题" else "选择征集中的主题") {
             if (busy) return@button
-            AlertDialog.Builder(this, if (ui.dark) android.R.style.Theme_Material_Dialog_Alert else
-                android.R.style.Theme_Material_Light_Dialog_Alert)
+            AlertDialog.Builder(this)
                 .setTitle("选择投稿主题")
                 .setItems(open.map { it.name }.toTypedArray()) { _, position ->
                     draft.edit(theme = open[position].id)
@@ -769,6 +807,7 @@ class GalleryActivity : ComponentActivity() {
             draft.clear()
             tab = "me"
             showMine = true
+            showSettings = false
             myPages = 1
             privateDetail = null
             positions.remove("myWorks")

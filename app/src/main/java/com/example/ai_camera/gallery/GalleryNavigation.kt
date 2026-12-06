@@ -2,7 +2,7 @@ package com.example.ai_camera.gallery
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
+import com.example.ai_camera.ui.Appearance
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -15,11 +15,11 @@ import kotlin.math.roundToInt
 /** Shared icon row above system insets, including in the native viewfinder and review. */
 class GalleryNavigation(context: Context, selected: String, onSelect: (String) -> Unit) : LinearLayout(context) {
     init {
-        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val dark = Appearance.isDark(context)
         layoutDirection = LAYOUT_DIRECTION_LTR
         orientation = HORIZONTAL
         setPadding(dp(14), dp(5), dp(14), dp(5))
-        setBackgroundColor(if (dark) 0xff101010.toInt() else Color.WHITE)
+        setBackgroundColor(Appearance.navigationColor(context))
         listOf(
             Triple("camera", "相机", R.drawable.ic_tab_camera),
             Triple("gallery", "广场", R.drawable.ic_tab_gallery),

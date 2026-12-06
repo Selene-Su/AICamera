@@ -1,5 +1,6 @@
 package com.example.ai_camera
 
+import com.example.ai_camera.ui.Appearance
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
@@ -53,16 +54,17 @@ class ShotReviewActivity : ComponentActivity() {
     private val cardTitles = mutableMapOf<String, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         if (intent.data == null) { finish(); return }
         model = ViewModelProvider(this)[ShotReviewModel::class.java]
         model.open(intent, savedInstanceState)
         collapsed = savedInstanceState?.getBoolean("collapsed") ?: false
-        val root = vertical().apply { setBackgroundColor(widgets.background) }
+        val root = vertical().apply { setBackgroundColor(Appearance.navigationColor(this@ShotReviewActivity)) }
         setContentView(root)
         if (Build.VERSION.SDK_INT < 35) {
             window.statusBarColor = widgets.background
-            if (Build.VERSION.SDK_INT >= 26) window.navigationBarColor = widgets.background
+            if (Build.VERSION.SDK_INT >= 26) window.navigationBarColor = Appearance.navigationColor(this)
         }
         WindowInsetsControllerCompat(window, root).apply {
             isAppearanceLightStatusBars = !widgets.dark
@@ -74,7 +76,7 @@ class ShotReviewActivity : ComponentActivity() {
             v.setPadding(sys.left, sys.top, sys.right, sys.bottom)
             insets
         }
-        val content = vertical().apply { setPadding(dp(12), 0, dp(12), dp(4)) }
+        val content = vertical().apply { setBackgroundColor(widgets.background); setPadding(dp(12), 0, dp(12), dp(4)) }
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         val heading = FrameLayout(this)
         heading.addView(label("成片回看", 17), FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
@@ -159,6 +161,7 @@ class ShotReviewActivity : ComponentActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        if (!isFinishing && widgets.dark != Appearance.isDark(this)) { recreate(); return }
         if (::model.isInitialized) model.takeSubmission()?.let { openGallery("submit", it) }
     }
 

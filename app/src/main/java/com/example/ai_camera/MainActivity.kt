@@ -66,6 +66,7 @@ import com.example.ai_camera.intelligence.*
 import com.example.ai_camera.review.loadShotThumbnail
 import com.example.ai_camera.review.loadVideoThumbnail
 import com.example.ai_camera.ui.CameraScreen
+import com.example.ai_camera.ui.Appearance
 import com.example.ai_camera.ui.GuidanceOverlay
 import java.util.Locale
 import java.io.File
@@ -74,6 +75,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Composition root: camera, detector and guidance can be developed independently. */
 class MainActivity : ComponentActivity() {
+    private var darkAppearance = false
     private val interactiveLake by lazy { InteractiveLakeCamera.create() }
     private val worker = Executors.newSingleThreadExecutor()
     private val frameIngress = Executors.newSingleThreadExecutor()
@@ -295,6 +297,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        darkAppearance = Appearance.isDark(this)
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         pendingReview = savedInstanceState?.getBundle("pending_review")?.let {
             Intent(this, ShotReviewActivity::class.java).putExtras(it)
@@ -345,6 +349,7 @@ class MainActivity : ComponentActivity() {
         cameraUi.updateRatio(photoRatio)
         cameraUi.updateLook(photoLook.classic, photoLook.beauty)
         renderCamera(cameraState)
+        if (savedInstanceState?.getBoolean("camera_settings_open") == true) cameraUi.openQuickTools(settings = true)
         (photoPrefs.getString("last_shot", null) ?: savedInstanceState?.getString("last_shot"))
             ?.let { showCapturedThumbnail(Uri.parse(it)) }
         renderGuidance(null)
@@ -363,6 +368,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (Appearance.isDark(this) != darkAppearance) {
+            recreate()
+            return
+        }
         if (boundCloudUrl != CloudBackendSettings.url(this)) {
             bindCloudBackend()
             if (cloudSession == null && aiMode == AiMode.CLOUD) setAiMode(null)
@@ -414,7 +423,7 @@ class MainActivity : ComponentActivity() {
         levelGuide?.stop()
         handler.removeCallbacks(staleCheck)
         camera?.suspendAnalysis()
-        cameraUi.closeTool()
+        if (!cameraUi.settingsOpen) cameraUi.closeTool()
         previewTouchActive = false
         camera?.clearPreviewFilter()
         resetDetection()
@@ -448,6 +457,7 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean("ai", aiEnabled)
         outState.putString("ai_mode", aiMode?.name)
         outState.putString("capture_mode", cameraUi.selectedCaptureMode)
+        outState.putBoolean("camera_settings_open", cameraUi.settingsOpen)
         outState.putBoolean("paused", aiPaused)
         outState.putBoolean("basic", basicGuide)
         super.onSaveInstanceState(outState)
@@ -484,7 +494,7 @@ class MainActivity : ComponentActivity() {
     private fun hideStatusBar() {
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightNavigationBars = !darkAppearance
             hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
     }
@@ -507,6 +517,11 @@ class MainActivity : ComponentActivity() {
             startDeviceAi = { setAiMode(AiMode.DEVICE) },
             startCloudAi = { if (cloudSession == null) configureCloud(true) else setAiMode(AiMode.CLOUD) },
             openRecent = ::openRecent,
+            openAppearance = {
+                Appearance.choose(this) {
+                    if (Appearance.isDark(this) != darkAppearance) recreate() else cameraUi.refreshQuickPanel()
+                }
+            },
             resetTarget = ::reanalyzeSubject,
             selectFilter = { selectFilter(it) },
             selectRecommendation = { selectFilter(it.presetId, it) },
@@ -580,7 +595,7 @@ class MainActivity : ComponentActivity() {
         shutter = cameraUi.shutter
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(android.graphics.Color.BLACK)
+            setBackgroundColor(Appearance.navigationColor(context))
             addView(cameraUi, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(GalleryNavigation(context, "camera", ::openTab), LinearLayout.LayoutParams(-1, -2))
         }
@@ -1618,6 +1633,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (acceptingVisuals) {
+            if (cameraUi.settingsOpen) cameraUi.closeTool()
             acceptingVisuals = false
             startActivity(Intent(this, GalleryActivity::class.java).putExtra("tab", tab))
         }

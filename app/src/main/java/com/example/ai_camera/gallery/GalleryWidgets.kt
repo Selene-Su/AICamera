@@ -1,7 +1,7 @@
 package com.example.ai_camera.gallery
 
 import android.content.Context
-import android.content.res.Configuration
+import com.example.ai_camera.ui.Appearance
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -14,8 +14,7 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 internal class GalleryWidgets(val context: Context) {
-    val dark = context.resources.configuration.uiMode and
-        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val dark = Appearance.isDark(context)
     val background = if (dark) 0xff080808.toInt() else 0xfff5f5f5.toInt()
     val surface = if (dark) 0xff171717.toInt() else -1
     val inset = if (dark) 0xff292929.toInt() else 0xffebebeb.toInt()

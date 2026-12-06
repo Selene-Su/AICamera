@@ -25,7 +25,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
         strokeCap = Paint.Cap.ROUND
         textAlign = Paint.Align.CENTER
     }
-    private val gold = Color.rgb(255, 194, 71)
+    private val controlColors = CameraControlColors(context)
     private val arcFill = Path()
     private var listener: OnSeekBarChangeListener? = null
     private var firstX = 0f
@@ -130,7 +130,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
             val x = center + (value - progress) / stepsPerMark * pitch
             if (x !in 0f..width.toFloat()) continue
             val major = mark % (if (exposureStep > 0f) 6 else 4) == 0
-            paint.color = if (major) Color.WHITE else Color.GRAY
+            paint.color = if (major) controlColors.ink else controlColors.secondary
             paint.strokeWidth = 1.4f * density
             canvas.drawLine(x, edge - 10 * density, x, edge, paint)
             if (major && exposureStep > 0f && abs(x - center) > 26 * density) {
@@ -139,7 +139,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
                 canvas.drawText(if (ev > 0) "+$ev" else ev.toString(), x, 13 * density, paint)
             }
         }
-        paint.color = gold
+        paint.color = controlColors.amber
         paint.strokeWidth = 2 * density
         canvas.drawLine(center, edge - 20 * density, center, edge, paint)
     }
@@ -150,7 +150,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
         val cy = r + 2 * density
         arcFill.reset()
         arcFill.addCircle(cx, cy, r, Path.Direction.CW)
-        paint.color = Color.argb(170, 44, 42, 39)
+        paint.color = if (controlColors.dark) Color.argb(215, 30, 30, 30) else Color.argb(230, 250, 250, 250)
         canvas.drawPath(arcFill, paint)
         val majorStops = listOf(minZoom, 1f, 2f, 5f, 10f, 30f, 50f, maxZoom).distinct()
         fun drawMark(value: Float, major: Boolean) {
@@ -163,7 +163,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
             val inner = tickRadius - (if (major) 15 else 8) * density
             val x = cx + tickRadius * sx
             if (x !in 0f..width.toFloat()) return
-            paint.color = if (major) Color.WHITE else Color.LTGRAY
+            paint.color = if (major) controlColors.ink else controlColors.secondary
             paint.strokeWidth = if (major) 1.5f * density else density
             canvas.drawLine(x, cy - tickRadius * sy, cx + inner * sx, cy - inner * sy, paint)
             if (major && abs(x - cx) > 22 * density) {
@@ -179,7 +179,7 @@ class PhotoRuler(context: Context, private val curved: Boolean = false) : SeekBa
             tick += when { tick < 2f -> .05f; tick < 5f -> .1f; tick < 10f -> .25f; tick < 30f -> .5f; else -> 2f }
         }
         majorStops.forEach { drawMark(it, true) }
-        paint.color = gold
+        paint.color = controlColors.amber
         paint.strokeWidth = 2 * density
         canvas.drawLine(cx, 5 * density, cx, 25 * density, paint)
     }

@@ -38,8 +38,9 @@ internal class PhotoQuickPanel(
     }
 
     private val path = mutableListOf(Page.QUICK)
-    private val gold = Color.rgb(255, 192, 68)
-    private val gray = Color.rgb(161, 161, 156)
+    private val controlColors = CameraControlColors(context)
+    private val gold = controlColors.amber
+    private val gray = controlColors.secondary
     private val prefs = context.getSharedPreferences("camera-viewfinder", Context.MODE_PRIVATE)
     private val scrim = View(context).apply {
         contentDescription = "收起快捷设置"
@@ -65,9 +66,12 @@ internal class PhotoQuickPanel(
         addView(scroll, LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
-    fun open() {
+    val settingsOpen: Boolean get() = visibility == VISIBLE && path.last() == Page.SETTINGS
+
+    fun open(settings: Boolean = false) {
         path.clear()
         path.add(Page.QUICK)
+        if (settings) path.add(Page.SETTINGS)
         visibility = VISIBLE
     }
 
@@ -112,8 +116,7 @@ internal class PhotoQuickPanel(
     private fun render() {
         val page = path.last()
         val fullPage = page == Page.SETTINGS
-        val dark = Color.rgb(25, 25, 24)
-        setBackgroundColor(if (inSettings) dark else Color.TRANSPARENT)
+        setBackgroundColor(if (inSettings) controlColors.surface else Color.TRANSPARENT)
         scrim.visibility = if (inSettings) GONE else VISIBLE
         val margin = if (inSettings) 0 else (width * .024f).toInt().coerceAtLeast(dp(6))
         val bottom = if (inSettings) 0 else (height * .0175f).toInt().coerceAtLeast(dp(6))
@@ -124,9 +127,11 @@ internal class PhotoQuickPanel(
         }
         content.removeAllViews()
         val radius = dp(30).toFloat()
-        content.background = if (inSettings) shape(dark, 0) else GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, intArrayOf(0xdc45423e.toInt(), 0xf02b2a29.toInt(), 0xf9282828.toInt())
-        ).apply { cornerRadius = radius; setStroke(dp(1), 0x24ffffff) }
+        content.background = if (inSettings) shape(controlColors.surface, 0) else GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (controlColors.dark) intArrayOf(0xec383838.toInt(), 0xf5272727.toInt(), 0xf9222222.toInt())
+            else intArrayOf(0xf7ffffff.toInt(), 0xf1f9f9f9.toInt(), 0xf5ededed.toInt())
+        ).apply { cornerRadius = radius; setStroke(dp(1), controlColors.line) }
         val horizontal = if (page == Page.QUICK) (width * .032f).roundToInt() else dp(20)
         val topPad = if (page == Page.QUICK) minOf(width * .067f, height * .032f).roundToInt() else dp(8)
         val bottomPad = if (page == Page.QUICK) minOf(width * .06f, height * .032f).roundToInt() else dp(16)
@@ -170,10 +175,10 @@ internal class PhotoQuickPanel(
         var i = 0
         fun tile(name: String, value: String, icon: CameraIcon? = null, selected: Boolean = false,
                  available: Boolean = true, crossed: Boolean = false, mark: CharSequence = value, click: () -> Unit) {
-            val tint = if (selected) gold else Color.WHITE
+            val tint = if (selected) gold else controlColors.ink
             val faceSize = minOf((width * .167f).roundToInt(), (height * .081f).roundToInt()).coerceIn(dp(42), dp(76))
             val face = FrameLayout(context).apply {
-                background = shape(0x51000000, 60)
+                background = shape(controlColors.inset, 60)
                 if (icon == null) addView(label(mark, if (name == "照片像素") 14 else 16, tint))
                 else {
                     addView(ImageView(context).apply {
@@ -252,6 +257,7 @@ internal class PhotoQuickPanel(
     }
 
     private fun settings() {
+        item("外观", Appearance.mode(context).label + " ›") { actions.openAppearance() }
         item("当前模式工具", "拍照 ›") { show(Page.TOOLS) }
         item("默认照片画幅", prefs.getString("defaultRatio", "3:4") ?: "3:4") { show(Page.DEFAULT_RATIO) }
         item("九宫格", onOff(grid), toggleGrid)
@@ -262,7 +268,7 @@ internal class PhotoQuickPanel(
     private fun <T> options(values: List<T>, active: T?, title: (T) -> String, choose: (T) -> Unit) {
         values.forEach { value ->
             val selected = value == active
-            val entry = label(title(value), 15, if (selected) gold else Color.WHITE).apply {
+            val entry = label(title(value), 15, if (selected) gold else controlColors.ink).apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 interactive { choose(value); back() }
                 isSelected = selected
@@ -287,10 +293,10 @@ internal class PhotoQuickPanel(
         content.addView(label(copy, 12, gray).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, cell(-1, 42))
     }
 
-    private fun divider() = content.addView(View(context).apply { setBackgroundColor(0x22ffffff) }, cell(-1, 1))
+    private fun divider() = content.addView(View(context).apply { setBackgroundColor(controlColors.line) }, cell(-1, 1))
 
     private fun View.interactive(click: () -> Unit) {
-        foreground = RippleDrawable(ColorStateList.valueOf(0x22ffffff), null, shape(Color.WHITE, 10))
+        foreground = RippleDrawable(ColorStateList.valueOf(controlColors.ripple), null, shape(Color.WHITE, 10))
         isFocusable = true
         setOnClickListener { click() }
     }
@@ -298,7 +304,7 @@ internal class PhotoQuickPanel(
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun onOff(on: Boolean) = if (on) "开启" else "关闭"
     private fun megapixels(size: Size) = String.format(Locale.US, "%.1fM", size.width.toLong() * size.height / 1e6)
-    private fun label(copy: CharSequence, sp: Int, tint: Int = Color.WHITE) = TextView(context).apply {
+    private fun label(copy: CharSequence, sp: Int, tint: Int = controlColors.ink) = TextView(context).apply {
         text = copy
         textSize = sp.toFloat()
         setTextColor(tint)
