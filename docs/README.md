@@ -11,7 +11,7 @@
 | 修改滤镜评分、实际试片或成片配方 | [滤镜算法](滤镜算法.md) · [Android 风格目录](../app/src/main/java/com/example/ai_camera/filter/LookCatalog.kt) |
 | 连接云端、调试模拟器或检查请求字段 | [云端相机](云端相机.md) · [HTTP 接口](../server/README.md) |
 | 评审管理后台首版的技术选型、账号权限与手机接口 | [管理后台后端设计](admin-backend.md) |
-| 接入期末主题投稿、审核、精选与撤回 | [主题作品广场设计与工时](theme-gallery.md) |
+| 审阅相机、广场、我的和管理网页，或接入主题投稿、审核与撤回 | [手机与管理后台界面图纸（PDF）](gallery-ui.pdf) · [广场接口、状态与 Agent 工时](theme-gallery.md) |
 | 复现主体掉线、瞄点漂移或选片差异 | [跟踪回放](A模块目标跟踪回放测试.md) · [固定照片对比](../tools/cloud_eval/README.md) · [端云决策回归](../tools/core_eval/README.md) |
 | 查团队新建 Android 项目的约定 | [Android 项目搭建与交付规范](ANDROID_PROJECT_STANDARD.md) |
 
