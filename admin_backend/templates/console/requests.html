@@ -1,0 +1,9 @@
+{% extends 'console/base.html' %}
+{% block content %}<form method="get" class="admin-toolbar">
+  <input type="date" name="day" value="{{ request.GET.day }}" aria-label="北京时间日期">
+  <input name="account" placeholder="输入完整用户名" value="{{ request.GET.account }}" aria-label="完整用户名">
+  <select name="scope" aria-label="统计口径"><option value="">全部请求</option><option value="active" {% if request.GET.scope == 'active' %}selected{% endif %}>进入 AI 处理</option><option value="known" {% if request.GET.scope == 'known' %}selected{% endif %}>模型次数已知</option><option value="unknown" {% if request.GET.scope == 'unknown' %}selected{% endif %}>模型次数未知</option></select>
+  <button class="admin-button">筛选</button></form>
+<section class="admin-panel"><div class="admin-panel-head"><h2>请求明细</h2><span>{{ page.paginator.count }} 条</span></div>
+  {% include 'console/request_table.html' with rows=page %}{% include 'console/pager.html' %}
+</section>{% endblock %}

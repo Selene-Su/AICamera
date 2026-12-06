@@ -1,0 +1,5 @@
+{% extends 'console/base.html' %}
+{% block content %}<section class="admin-panel"><div class="admin-panel-head"><h2>最近操作</h2><span>只读 · {{ page.paginator.count }} 条</span></div>
+  {% if request.GET.account %}<p class="muted">目标账号 · {{ request.GET.account }} <a href="{% url 'console:audit' %}">查看全部</a></p>{% endif %}
+  {% include 'console/audit_table.html' with rows=page %}{% include 'console/pager.html' %}
+</section>{% endblock %}

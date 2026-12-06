@@ -1,0 +1,35 @@
+{% extends 'console/base.html' %}
+{% block header_actions %}<a class="admin-button primary" href="{% url 'console:themes' %}#theme-form">新建主题</a>{% endblock %}
+{% block content %}
+<div class="admin-two-col">
+  <section class="admin-panel"><div class="admin-panel-head"><h2>主题列表</h2><span>{{ page.paginator.count }} 个主题</span></div>
+    {% for item in page %}<a class="list-row {% if selected.pk == item.pk %}selected{% endif %}" href="{% url 'console:theme' item.pk %}{% querystring %}">
+      <span class="row-copy"><strong>{{ item.name }}</strong><small>{% if item.status == 'draft' %}仅后台可见{% elif item.status == 'open' %}学生可浏览及投稿{% else %}学生可浏览{% endif %}</small></span>
+      <span class="table-status {% if item.status == 'open' %}strong{% endif %}">{{ item.state_label }}</span></a>
+    {% empty %}<p class="admin-empty">还没有主题。</p>{% endfor %}{% include 'console/pager.html' %}
+  </section>
+  <section class="admin-panel" id="theme-form">
+    {% if selected %}
+      <div class="admin-panel-head"><h2>主题预览</h2><span>{{ state_label }}</span></div>
+      <h3>{{ selected.name }}</h3><p class="note">{{ selected.description|default:'暂无说明' }}</p>
+      {% if selected.status == 'draft' %}
+      <details class="draft-editor" {% if request.POST.action == 'edit' and error %}open{% endif %}><summary>编辑草稿</summary>
+        <form method="post">{% csrf_token %}
+          <label class="field">主题名称<input name="name" required maxlength="100" value="{% if request.POST.action == 'edit' %}{{ request.POST.name }}{% else %}{{ selected.name }}{% endif %}"></label>
+          <label class="field">主题说明<textarea name="description" rows="4">{% if request.POST.action == 'edit' %}{{ request.POST.description }}{% else %}{{ selected.description }}{% endif %}</textarea></label>
+          <button class="admin-button" name="action" value="edit">保存草稿</button>
+        </form>
+      </details>{% endif %}
+      {% if selected.status != 'closed' %}<form method="post">{% csrf_token %}
+        {% if selected.status == 'draft' %}<button class="admin-button primary" name="action" value="publish">发布主题</button>{% else %}<button class="admin-button" name="action" value="close">截止征集</button>{% endif %}
+      </form>{% endif %}
+    {% else %}
+      <div class="admin-panel-head"><h2>新建主题</h2><span>草稿</span></div>
+      <form method="post" action="{% url 'console:themes' %}">{% csrf_token %}
+        <label class="field">主题名称<input name="name" required maxlength="100" value="{{ request.POST.name }}"></label>
+        <label class="field">主题说明<textarea rows="4" name="description">{{ request.POST.description }}</textarea></label>
+        <button class="admin-button primary">保存草稿并预览</button>
+      </form>
+    {% endif %}
+  </section>
+</div>{% endblock %}

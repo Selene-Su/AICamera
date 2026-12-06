@@ -1,0 +1,27 @@
+{% extends 'console/base.html' %}
+{% block header_actions %}{% if perms.admin_backend.review_works %}<a class="admin-button primary" href="{% url 'console:reviews' %}">处理投稿</a>{% endif %}{% endblock %}
+{% block content %}
+{% if perms.admin_backend.view_cloudrequest %}
+  <div class="stat-grid">
+    <a class="stat-card" href="{% url 'console:requests' %}?day={{ today|date:'Y-m-d' }}&amp;scope=active"><small>云端活跃账号</small><strong>{{ active_count }}</strong></a>
+    <a class="stat-card" href="{% url 'console:requests' %}?day={{ today|date:'Y-m-d' }}"><small>团队云请求</small><strong>{{ attempt_count }}</strong></a>
+    <a class="stat-card" href="{% url 'console:requests' %}?day={{ today|date:'Y-m-d' }}&amp;scope=known"><small>已知模型调用</small><strong>{{ calls }}</strong></a>
+  </div>
+  <section class="admin-panel"><div class="admin-panel-head"><h2>近期请求</h2><span>北京时间 {{ today|date:'n 月 j 日' }}</span></div>
+    {% include 'console/request_table.html' with rows=recent %}
+    <div class="panel-footer"><a href="{% url 'console:requests' %}?day={{ today|date:'Y-m-d' }}&amp;scope=unknown">模型次数未知 {{ unknown_count }} 条</a><a href="{% url 'console:requests' %}?day={{ today|date:'Y-m-d' }}">查看当日请求 →</a></div>
+  </section>
+{% endif %}
+{% if perms.admin_backend.manage_themes or perms.admin_backend.review_works %}
+  <section class="admin-panel"><div class="admin-panel-head"><h2>运营概况</h2><span>作品广场</span></div>
+    <div class="stat-grid plain">
+      {% if perms.admin_backend.manage_themes %}<a class="stat-card" href="{% url 'console:themes' %}"><small>征集中主题</small><strong>{{ open_count }}</strong></a>{% endif %}
+      {% if perms.admin_backend.review_works %}<a class="stat-card" href="{% url 'console:reviews' %}"><small>待审核投稿</small><strong>{{ pending_count }}</strong></a>
+      <a class="stat-card" href="{% url 'console:works' %}"><small>已发布作品</small><strong>{{ published_count }}</strong></a>{% endif %}
+    </div>
+  </section>
+{% endif %}
+{% if not perms.admin_backend.manage_themes and not perms.admin_backend.review_works and not perms.admin_backend.view_cloudrequest %}
+  <section class="admin-panel"><p class="muted">当前账号没有统计查看权限。</p></section>
+{% endif %}
+{% endblock %}

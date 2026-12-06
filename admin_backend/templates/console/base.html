@@ -1,0 +1,26 @@
+{% extends 'console/shell.html' %}
+{% block body %}
+<a class="skip" href="#content">跳至内容</a>
+<div class="admin-shell"><div class="admin-layout">
+  <aside class="admin-sidebar">
+    <div class="admin-brand">AI CAMERA<small>管理工作区</small></div>
+    <div class="admin-nav-label" aria-hidden="true">WORKSPACE</div>
+    <nav class="admin-nav" aria-label="管理后台"><a href="{% url 'console:overview' %}" {% if section == 'overview' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>概览</a>
+{% if perms.admin_backend.view_account or perms.admin_backend.add_account %}<a href="{% if perms.admin_backend.view_account %}{% url 'console:users' %}{% else %}{% url 'console:account_new' %}{% endif %}" {% if section == 'users' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20c.5-3.3 2.5-5 6-5s5.5 1.7 6 5M17 11a3 3 0 0 0 0-6M17 15c2.2.4 3.5 2 4 5"/></svg>用户管理</a>{% endif %}
+{% if perms.admin_backend.manage_themes %}<a href="{% url 'console:themes' %}" {% if section == 'themes' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h10"/><circle cx="18" cy="19" r="2"/></svg>主题管理</a>{% endif %}
+{% if perms.admin_backend.review_works %}<a href="{% url 'console:reviews' %}" {% if section == 'reviews' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 12 4 4L19 6"/></svg>投稿审核</a>{% endif %}
+{% if perms.admin_backend.review_works %}<a href="{% url 'console:works' %}" {% if section == 'works' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>已发布作品</a>{% endif %}
+{% if perms.admin_backend.view_adminaction %}<a href="{% url 'console:audit' %}" {% if section == 'audit' %}aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h10M4 19h16"/><circle cx="18" cy="12" r="2"/></svg>审计记录</a>{% endif %}</nav>
+    <div class="admin-user"><strong>{{ request.user.username }}</strong><small>职员 · 已登录</small>
+      <form method="post" action="{% url 'console:logout' %}">{% csrf_token %}<button class="text-button">退出登录</button></form>
+    </div>
+  </aside>
+  <main class="admin-main" id="content">
+    <header class="admin-topline"><div><div class="breadcrumb">工作区 / {{ title }}</div><h1>{{ title }}</h1><p>{{ description }}</p></div>
+      <div class="admin-top-actions"><button type="button" class="admin-button" data-appearance>切换主题</button>{% block header_actions %}{% endblock %}</div>
+    </header>
+    {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div></div>{% endblock %}

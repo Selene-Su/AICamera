@@ -1,0 +1,4 @@
+-r ../server/requirements.txt
+Django>=5.2.8,<5.3
+waitress>=3.0.2,<4
+whitenoise>=6.8,<7
