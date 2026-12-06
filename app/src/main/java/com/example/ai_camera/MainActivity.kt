@@ -298,7 +298,10 @@ class MainActivity : ComponentActivity() {
             val id = runCatching { FilterPresetId.valueOf(saved.getString("filter_preset") ?: "NATURAL") }.getOrDefault(FilterPresetId.NATURAL)
             if (saved.getBoolean("filter_locked", id != FilterPresetId.NATURAL)) {
                 filters.restoreRecipe(id, saved.getFloat("filter_intensity", FilterCatalog.DEFAULT_INTENSITY),
-                    saved.getBoolean("filter_color_matrix"), saved.getInt("filter_recipe_version", 1))
+                    saved.getBoolean("filter_color_matrix"), saved.getInt("filter_recipe_version", 1),
+                    paletteX = saved.getFloat("filter_palette_x", .5f), paletteY = saved.getFloat("filter_palette_y", .5f),
+                    resetIntensity = saved.takeIf { it.containsKey("filter_reset_intensity") }?.getFloat("filter_reset_intensity"),
+                    naturalPaletteStrength = saved.takeIf { it.containsKey("filter_natural_strength") }?.getFloat("filter_natural_strength"))
             }
         }
         restoredControls = savedInstanceState?.getBundle("camera_controls")
@@ -418,6 +421,10 @@ class MainActivity : ComponentActivity() {
         outState.putString("filter_preset", filter.recipe.presetId.name)
         outState.putInt("filter_recipe_version", filter.recipe.version)
         outState.putFloat("filter_intensity", filter.recipe.intensity)
+        outState.putFloat("filter_palette_x", filter.recipe.paletteX)
+        outState.putFloat("filter_palette_y", filter.recipe.paletteY)
+        outState.putFloat("filter_reset_intensity", filter.resetIntensity)
+        filter.naturalPaletteStrength?.let { outState.putFloat("filter_natural_strength", it) }
         outState.putBoolean("filter_locked", filter.userLocked)
         outState.putBoolean("filter_color_matrix", filter.recipe.useColorMatrix)
         outState.putBoolean("motion", motionEnabled)
@@ -471,6 +478,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildScreen() {
+        fun selectFilter(id: FilterPresetId, offer: FilterRecommendation? = null): Boolean {
+            val previous = filters.currentState().recipe.presetId
+            if (offer == null) filters.selectPreset(id) else if (!filters.beginPalette(offer)) return false
+            comparedFilters += previous
+            comparedFilters += id
+            preferenceChoiceTimestampMs = SystemClock.uptimeMillis()
+            preferenceSelectionFeatures = latestRankingFeatures
+            renderFilter()
+            return true
+        }
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         hideStatusBar()
         cameraUi = CameraScreen(this, CameraScreen.Actions(
@@ -479,14 +496,9 @@ class MainActivity : ComponentActivity() {
             startCloudAi = { if (cloudSession == null) configureCloud(true) else setAiMode(AiMode.CLOUD) },
             openRecent = ::openRecent,
             resetTarget = ::reanalyzeSubject,
-            selectFilter = { filter ->
-                comparedFilters += filters.currentState().recipe.presetId
-                comparedFilters += filter
-                preferenceChoiceTimestampMs = SystemClock.uptimeMillis()
-                preferenceSelectionFeatures = latestRankingFeatures
-                filters.selectPreset(filter)
-                renderFilter()
-            },
+            selectFilter = { selectFilter(it) },
+            selectRecommendation = { selectFilter(it.presetId, it) },
+            resumeRecommendation = filters::resumePalette,
             presetZoom = { ratio -> changeZoom(ratio) },
             applyGuidedZoom = { ratio -> changeZoom(ratio, guided = true) },
             capture = ::pressShutter,
@@ -500,6 +512,8 @@ class MainActivity : ComponentActivity() {
                 else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             },
             filterIntensity = { value -> filters.setIntensity(value); renderFilter() },
+            setPalette = { x, y -> filters.setPalette(x, y); renderFilter() },
+            resetPalette = { filters.resetPalette(); renderFilter() },
             setTimerSeconds = { timerSeconds = it; cameraUi.updateTimer(it) },
             setBurstCount = { intervalShots = it; cameraUi.updateBurstCount(it) },
             startBurst = { if (canShoot()) { pendingReview = null; sequence.start(timerSeconds, intervalShots, hold = true) } },

@@ -11,6 +11,179 @@ class FilterControllerTest {
         FilterRecommendation(FilterPresetId.NATURAL, .4f, .9f, "NATURAL_BASELINE", createdAtMs = now),
     )
 
+    @Test fun enteringAnOfferUsesItsExactStrengthAndReopeningPreservesManualEdits() {
+        val controller = FilterController { now }
+        controller.selectPreset(FilterPresetId.CLEAR)
+        controller.setIntensity(.20f)
+        controller.setPalette(.80f, .21f)
+        val offer = recommendations().first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(offer))
+
+        assertTrue(controller.beginPalette(offer))
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), controller.freezeForCapture())
+        controller.setPalette(.68f, .38f)
+        controller.setIntensity(.32f)
+        val edited = controller.freezeForCapture()
+        assertTrue(controller.beginPalette(offer.copy()))
+        assertEquals(edited, controller.freezeForCapture())
+        controller.resetPalette()
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), controller.freezeForCapture())
+    }
+
+    @Test fun switchingBetweenTwoTappedRecommendationsRestoresEachEdit() {
+        val controller = FilterController { now }
+        val warm = recommendations(FilterPresetId.WARM_LIGHT).first().copy(strength = .43f)
+        val clean = warm.copy(presetId = FilterPresetId.CLEAR, strength = .58f)
+        controller.publishAlignedLooks(listOf(warm, clean))
+        val warmInitial = LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .43f)
+        assertTrue(controller.freezeForCapture().isNoOp)
+        assertFalse(controller.resumePalette(warm))
+        assertTrue(controller.beginPalette(warm))
+        assertTrue(controller.resumePalette(warm))
+        assertTrue(controller.currentState().userLocked)
+        assertEquals(FilterSelectionSource.USER, controller.currentState().selectionSource)
+        assertEquals(warmInitial, controller.freezeForCapture())
+        controller.setPalette(.72f, .31f)
+        controller.setIntensity(.28f)
+        val warmEdit = warmInitial.copy(paletteX = .72f, paletteY = .31f, intensity = .28f)
+        assertEquals(warmEdit, controller.freezeForCapture())
+        assertTrue(controller.beginPalette(clean))
+        val cleanInitial = LookCatalog.recipe(FilterPresetId.CLEAR, .58f)
+        assertEquals(cleanInitial, controller.freezeForCapture())
+        controller.setPalette(.35f, .68f)
+        controller.setIntensity(.76f)
+        val cleanEdit = cleanInitial.copy(paletteX = .35f, paletteY = .68f, intensity = .76f)
+
+        assertTrue(controller.beginPalette(warm))
+        assertEquals(warmEdit, controller.freezeForCapture())
+        controller.resetPalette()
+        assertEquals(warmInitial, controller.freezeForCapture())
+        assertTrue(controller.beginPalette(clean))
+        assertEquals(cleanEdit, controller.freezeForCapture())
+        assertTrue(controller.beginPalette(warm))
+        assertEquals("Reset replaces the cached edit for this card", warmInitial, controller.freezeForCapture())
+
+        controller.setPalette(.86f, .21f)
+        controller.clearAlignedLooks()
+        now += 5000L
+        val newWarm = warm.copy(createdAtMs = now, strength = .63f)
+        controller.publishAlignedLooks(listOf(newWarm))
+        assertTrue(controller.beginPalette(newWarm))
+        assertEquals(LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .63f), controller.freezeForCapture())
+    }
+
+    @Test fun losingAnOfferEndsItsEditSessionEvenWhenTheSamePresetReturns() {
+        val controller = FilterController { now }
+        val first = recommendations().first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(first))
+        assertTrue(controller.beginPalette(first))
+        controller.setPalette(.65f, .36f)
+        controller.clearAlignedLooks()
+        assertFalse(controller.beginPalette(first))
+
+        now += 3000L
+        val next = first.copy(createdAtMs = now, strength = .81f)
+        controller.publishAlignedLooks(listOf(next))
+        assertFalse(controller.beginPalette(first))
+        assertTrue(controller.beginPalette(next))
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .81f), controller.freezeForCapture())
+        controller.setIntensity(.55f)
+        controller.resetPalette()
+        assertEquals(.81f, controller.freezeForCapture().intensity, 0f)
+
+        controller.setPalette(.7f, .3f)
+        controller.clearAlignedLooks()
+        controller.publishAlignedLooks(listOf(next.copy()))
+        assertTrue(controller.beginPalette(next))
+        assertFalse(controller.freezeForCapture().hasPaletteAdjustment)
+    }
+
+    @Test fun aDisplayOnlyOriginalAndCloudFallbackCannotStartAPaletteSession() {
+        val controller = FilterController { now }
+        val (film, original) = recommendations()
+        val offer = film.copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(offer))
+        assertTrue(controller.beginPalette(offer))
+        val winningRecipe = controller.freezeForCapture()
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), winningRecipe)
+        assertFalse(controller.beginPalette(original))
+        assertEquals(winningRecipe, controller.freezeForCapture())
+
+        val fallback = original.copy(reasonCode = "cloud_original", strength = 0f, confidence = 0f)
+        controller.clearAlignedLooks()
+        controller.publishAlignedLooks(listOf(fallback))
+        assertFalse(controller.beginPalette(fallback))
+        assertEquals(winningRecipe, controller.freezeForCapture())
+
+        val selectedOriginal = original.copy(reasonCode = "cloud", strength = 0f, confidence = 1f)
+        controller.publishAlignedLooks(listOf(selectedOriginal))
+        assertTrue(controller.beginPalette(selectedOriginal))
+        assertEquals(LookCatalog.recipe(FilterPresetId.NATURAL), controller.freezeForCapture())
+    }
+
+    @Test fun aFullyRejectedNewBatchRemovesThePreviousOffer() {
+        val controller = FilterController { now }
+        val offer = recommendations().first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(offer))
+        assertTrue(controller.beginPalette(offer))
+        now += 3000L
+        val invalid = offer.copy(createdAtMs = now, strength = Float.NaN)
+        controller.publishAlignedLooks(listOf(offer, invalid))
+        assertTrue(controller.currentState().recommendations.isEmpty())
+        assertFalse(controller.beginPalette(offer))
+    }
+
+    @Test fun paletteKeepsTheSelectedRecommendationAndResetsToItsInitialStrength() {
+        val controller = FilterController { now }
+        val recommendation = recommendations().first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(recommendation))
+        assertTrue(controller.beginPalette(recommendation))
+        controller.setPalette(.83f, .27f)
+        controller.setIntensity(.21f)
+        val shot = controller.freezeForCapture()
+        assertEquals(shot, controller.currentState().selectionRecipe(FilterPresetId.CLEAR))
+        controller.clearAlignedLooks()
+        controller.publishAlignedLooks(listOf(recommendation.copy(strength = .91f)))
+        assertEquals(shot, controller.freezeForCapture())
+        controller.resetPalette()
+        assertEquals(LookCatalog.recipe(FilterPresetId.CLEAR, .43f), controller.freezeForCapture())
+        assertTrue(shot.hasPaletteAdjustment)
+    }
+
+    @Test fun gradingOriginalWorksAcrossNeutralAndExplicitZeroUntilReset() {
+        val controller = FilterController { now }
+        controller.setPalette(.8f, .3f)
+        assertEquals(1f, controller.freezeForCapture().intensity, 0f)
+        controller.setIntensity(.42f)
+        controller.setPalette(.5f, .5f)
+        assertTrue(controller.freezeForCapture().isNoOp)
+        controller.setPalette(.7f, .3f)
+        assertEquals(.42f, controller.freezeForCapture().intensity, 0f)
+        controller.setIntensity(0f)
+        controller.setPalette(.88f, .2f)
+        val zero = controller.freezeForCapture()
+        assertTrue(zero.hasPaletteAdjustment)
+        assertTrue(zero.isNoOp)
+        val resumed = FilterController { now }
+        resumed.restoreRecipe(zero.presetId, zero.intensity, zero.useColorMatrix, zero.version,
+            zero.paletteX, zero.paletteY, controller.currentState().resetIntensity, controller.currentState().naturalPaletteStrength)
+        resumed.setPalette(.2f, .8f)
+        assertTrue(resumed.freezeForCapture().isNoOp)
+        resumed.resetPalette()
+        assertEquals(LookCatalog.recipe(FilterPresetId.NATURAL), resumed.freezeForCapture())
+        resumed.setPalette(.2f, .8f)
+        assertFalse(resumed.freezeForCapture().isNoOp)
+    }
+
+    @Test fun legacyOriginalUsesTheMatrixWhenItsPaletteIsVisibleInMatrixPreview() {
+        val controller = FilterController { now }
+        controller.restoreRecipe(FilterPresetId.NATURAL, .55f, false, 1, .2f, .8f)
+        val shot = controller.freezeForCapture()
+        assertTrue(shot.useColorMatrix)
+        assertTrue(shot.hasPaletteAdjustment)
+        assertFalse(shot.isNoOp)
+    }
+
     @Test fun publishingAlignedTrialsLeavesTheOriginalSelectedUntilTapped() {
         val controller = FilterController { now }
         val trial = recommendations().first().copy(strength = .43f)

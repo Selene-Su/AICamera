@@ -21,6 +21,7 @@ import com.example.ai_camera.camera.PhotoStore
 import com.example.ai_camera.filter.FilterCatalog
 import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
+import com.example.ai_camera.filter.FilterRecipe
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.abs
@@ -289,6 +290,14 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
     }
 
     fun testReopenedCopyRetainsSourceCaptureAndFrozenStrength() {
+        verifyReopenedPalette(LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .38f).copy(paletteX = .8f, paletteY = .3f))
+    }
+
+    fun testReopenedNaturalPaletteIsDistinctFromOriginal() {
+        verifyReopenedPalette(LookCatalog.recipe(FilterPresetId.NATURAL).copy(paletteX = .2f, paletteY = .7f, intensity = .9f))
+    }
+
+    private fun verifyReopenedPalette(adjusted: FilterRecipe) {
         val context = instrumentation.targetContext
         val source = File.createTempFile("reopen-review-", ".jpg", context.cacheDir)
         val input = Bitmap.createBitmap(96, 128, Bitmap.Config.ARGB_8888)
@@ -302,16 +311,17 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
                 format = PhotoFormat.PNG, geometry = CaptureGeometry("test-shot", 1.6f, "3/4"))
             val original = checkNotNull(captured.originalUri).also { uris += it }
             val styled = checkNotNull(captured.filteredUri).also { uris += it }
-            val warm = LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .38f)
-            val copy = store.saveReviewCopy(styled, warm, false, PhotoLook(), PhotoFormat.PNG).also { uris += it }
+            val copy = store.saveReviewCopy(styled, adjusted, false, PhotoLook(), PhotoFormat.PNG).also { uris += it }
             val record = checkNotNull(ShotRecords(context).read(copy))
             assertEquals(original.toString(), record.getString("original_uri"))
             assertEquals("test-shot", record.getJSONObject("capture").getString("capture_id"))
             assertEquals("3/4", record.getJSONObject("capture").getString("viewport_aspect"))
             assertEquals(1.6, record.getJSONObject("capture").getDouble("shutter_zoom"), .001)
             val recipe = record.getJSONObject("recipe")
-            assertEquals("warm_soft", recipe.getString("look_id"))
-            assertEquals(.38, recipe.getDouble("strength"), .001)
+            assertEquals(LookCatalog.definition(adjusted.presetId).lookId, recipe.getString("look_id"))
+            assertEquals(adjusted.intensity.toDouble(), recipe.getDouble("strength"), .001)
+            assertEquals(adjusted.paletteX.toDouble(), recipe.getDouble("palette_x"), .001)
+            assertEquals(adjusted.paletteY.toDouble(), recipe.getDouble("palette_y"), .001)
             assertEquals(LookCatalog.RENDERER_VERSION, recipe.getString("renderer_version"))
 
             val shot = instrumentation.startActivitySync(Intent(context, ShotReviewActivity::class.java).apply {
@@ -324,10 +334,11 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
             lateinit var model: ShotReviewModel
             instrumentation.runOnMainSync { model = ViewModelProvider(shot)[ShotReviewModel::class.java] }
             waitUi { model.ready }
-            val expected = store.renderReview(checkNotNull(BitmapFactory.decodeFile(source.path)), warm, PhotoLook(), false)
+            val expected = store.renderReview(checkNotNull(BitmapFactory.decodeFile(source.path)), adjusted, PhotoLook(), false)
             try {
                 instrumentation.runOnMainSync {
                     assertEquals(model.captureKey, model.selected)
+                    assertFalse(model.captureKey == FilterPresetId.NATURAL.name)
                     assertColorNear(checkNotNull(model.image).getPixel(32, 48), expected.getPixel(32, 48))
                     assertTrue("warm_soft" in model.candidates)
                     model.select(FilterPresetId.NATURAL.name)

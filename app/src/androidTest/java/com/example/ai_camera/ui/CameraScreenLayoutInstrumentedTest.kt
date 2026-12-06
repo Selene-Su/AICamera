@@ -2,6 +2,7 @@ package com.example.ai_camera.ui
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.SystemClock
@@ -11,11 +12,14 @@ import android.view.View
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.ImageView
+import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
 import com.example.ai_camera.camera.PhotoHdr
 import com.example.ai_camera.camera.PhotoFlash
 import com.example.ai_camera.camera.CameraState
 import com.example.ai_camera.R
 import com.example.ai_camera.filter.FilterController
+import com.example.ai_camera.filter.LookCatalog
 import com.example.ai_camera.filter.FilterPresetId
 import com.example.ai_camera.filter.FilterUiState
 import com.example.ai_camera.filter.recommendation.FilterRecommendation
@@ -27,7 +31,7 @@ import org.json.JSONObject
 import java.io.File
 import kotlin.math.abs
 
-/** Native measure/layout only: no camera, window, screen wake or real-scene rendering is required. */
+/** Layout and interaction fixtures use the native camera UI without starting a camera stream. */
 @Suppress("DEPRECATION")
 class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
     private data class Size(val width: Int, val height: Int) {
@@ -155,6 +159,400 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    fun testNarrowViewfinderPaletteDragStrengthAccessibilityAndReset() {
+        for (size in listOf(Size(320, 568), Size(393, 852), Size(640, 360))) {
+            val config = Configuration(instrumentation.targetContext.resources.configuration).apply {
+                orientation = if (size.landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+                screenWidthDp = size.width; screenHeightDp = size.height; densityDpi = 160; fontScale = 1f
+            }
+            val context = ContextThemeWrapper(instrumentation.targetContext.createConfigurationContext(config), R.style.Theme_AI_Camera)
+            val controller = FilterController { SystemClock.uptimeMillis() }
+            val shutterCaptures = mutableListOf<com.example.ai_camera.filter.FilterRecipe>()
+            lateinit var screen: CameraScreen
+            var fixture: ImageView? = null
+            val args = (instrumentation as CompatibilityTestRunner).replayArguments
+            val evidence = if (args.getString("captureUi") == "true")
+                File(context.filesDir, "palette-bottom-sheet-ui").apply { mkdirs() } else null
+            val sample = if (evidence != null && args.getString("paletteScene") == "harbor")
+                checkNotNull(BitmapFactory.decodeFile(File(context.filesDir, "palette-design-harbor.webp").absolutePath)) {
+                    "Missing or unreadable test scene in files/palette-design-harbor.webp"
+                }
+            else instrumentation.context.assets.open("runtime/grace_hopper.jpg").use {
+                checkNotNull(BitmapFactory.decodeStream(it))
+            }
+            fun refresh() {
+                screen.updateFilter(controller.currentState(), true)
+                fixture?.colorFilter = com.example.ai_camera.filter.render.SrgbMatrixFilter.colorFilter(controller.freezeForCapture())
+            }
+            fun show(phase: GuideVisualPhase, text: String) {
+                screen.updateGuidancePresentation(GuidancePresentation(phase, message = text,
+                    filterPlanId = if (size.landscape) "confirmed-cloud" else null))
+            }
+            fun step(action: () -> Unit) = instrumentation.runOnMainSync {
+                layout(screen, size)
+                action()
+                layout(screen, size)
+            }
+            // Convert the rendered local rectangle to CameraScreen coordinates, including translations
+            // applied to the dock/controls during the tray transition and any scrolled parent.
+            fun renderedBounds(view: View): Rect {
+                val box = android.graphics.RectF(0f, 0f, view.width.toFloat(), view.height.toFloat())
+                var child = view
+                while (child !== screen) {
+                    val parent = child.parent as View
+                    child.matrix.mapRect(box)
+                    box.offset((child.left - parent.scrollX).toFloat(), (child.top - parent.scrollY).toFloat())
+                    child = parent
+                }
+                return Rect().also { box.round(it) }
+            }
+            // Let the Choreographer advance the tray/shutter animation before measuring its endpoint.
+            // This wait is on the instrumentation thread; the application main looper stays free.
+            fun settle() {
+                SystemClock.sleep(450)
+                instrumentation.waitForIdleSync()
+            }
+            fun control(label: String): View {
+                val matches = descendants(screen).filter { it.contentDescription == label && shown(it) }.toList()
+                assertEquals("${size.name}: expected one visible control named '$label'", 1, matches.size)
+                return matches.single()
+            }
+            fun sheetVisible() = descendants(screen).any { it.contentDescription == "推荐与调色托盘" && shown(it) }
+            fun padVisible() = descendants(screen).any { it is ColorPalettePad && shown(it) }
+            fun capture(stage: String) {
+                evidence?.let { screenshot(screen, it, "${size.name}_fixture_$stage.png") }
+            }
+            fun tapLive(index: Int) {
+                val tray = descendants(control("选择推荐滤镜")).filterIsInstance<FilterRecommendationTray>().single()
+                val card = tray.getChildAt(index)
+                assertTrue("The confirmed live card must be selectable", shown(card) && card.isEnabled)
+                assertTrue(card.performClick())
+            }
+            fun swipe(x0: Float, y0: Float, x1: Float, y1: Float) {
+                val downTime = SystemClock.uptimeMillis()
+                fun send(action: Int, x: Float, y: Float, dt: Long) {
+                    val event = MotionEvent.obtain(downTime, downTime + dt, action, x, y, 0)
+                    try { assertTrue(screen.dispatchTouchEvent(event)) } finally { event.recycle() }
+                }
+                send(MotionEvent.ACTION_DOWN, x0, y0, 0L)
+                send(MotionEvent.ACTION_MOVE, (x0+x1)/2f, (y0+y1)/2f, 40L)
+                send(MotionEvent.ACTION_MOVE, x1, y1, 80L)
+                send(MotionEvent.ACTION_UP, x1, y1, 100L)
+            }
+            fun dragPad(x0: Float, y0: Float, x1: Float, y1: Float) {
+                val pad = descendants(screen).filterIsInstance<ColorPalettePad>().single { shown(it) }
+                val r = renderedBounds(pad)
+                swipe(r.left + x0*r.width(), r.top + y0*r.height(), r.left + x1*r.width(), r.top + y1*r.height())
+            }
+            fun chooseStrength(percent: Float) {
+                val slider = descendants(screen).filterIsInstance<android.widget.SeekBar>()
+                    .single { shown(it) && it.contentDescription == "滤镜强度" }
+                val value = android.os.Bundle().apply {
+                    putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, percent)
+                }
+                assertTrue(slider.performAccessibilityAction(android.R.id.accessibilityActionSetProgress, value))
+            }
+            lateinit var sheet: View
+            lateinit var first: FilterRecommendation
+            lateinit var second: FilterRecommendation
+            lateinit var edited: com.example.ai_camera.filter.FilterRecipe
+            val index = if (size.landscape) 2 else 1
+            val geometry = JSONObject().put("screenWidth", size.width).put("screenHeight", size.height)
+            fun checkCollapsedControls(): JSONObject {
+                val tray = renderedBounds(sheet)
+                val fullScreen = Rect(0, 0, size.width, size.height)
+                val positions = JSONObject()
+                for (label in listOf("拍照模式", "查看最近成片", "切换至前置相机")) {
+                    val view = control(label)
+                    val rendered = renderedBounds(view)
+                    val visible = Rect()
+                    assertTrue("${size.name}: $label is an enabled control", view.isEnabled && view.isClickable)
+                    assertTrue("${size.name}: $label has a visible area", view.getGlobalVisibleRect(visible))
+                    assertTrue("${size.name}: $label is not clipped: $visible / $rendered", !visible.isEmpty &&
+                        abs(visible.left - rendered.left) <= 1 && abs(visible.top - rendered.top) <= 1 &&
+                        abs(visible.right - rendered.right) <= 1 && abs(visible.bottom - rendered.bottom) <= 1)
+                    assertTrue("${size.name}: $label remains inside the screen: $rendered", fullScreen.contains(rendered))
+                    assertFalse("${size.name}: $label overlaps the tray: $rendered / $tray", Rect.intersects(rendered, tray))
+                    positions.put(label, rendered.toShortString())
+                }
+                val ai = renderedBounds(control("关闭 AI 构图模式"))
+                val flip = renderedBounds(control("切换至前置相机"))
+                assertFalse("${size.name}: AI and camera-switch hit targets overlap: $ai / $flip", Rect.intersects(ai, flip))
+                positions.put("关闭 AI 构图模式", ai.toShortString())
+                return positions
+            }
+            instrumentation.runOnMainSync {
+                screen = CameraScreen(context, CameraScreen.Actions({}, {}, { id -> controller.selectPreset(id); refresh() }, {},
+                    { shutterCaptures += controller.freezeForCapture() }, {}, {},
+                    filterIntensity = { controller.setIntensity(it); refresh() },
+                    setPalette = { x, y -> controller.setPalette(x, y); refresh() },
+                    resetPalette = { controller.resetPalette(); refresh() },
+                    selectRecommendation = { offer -> controller.beginPalette(offer).also { refresh() } },
+                    resumeRecommendation = controller::resumePalette))
+            }
+            try {
+                step {
+                    fixture = sample.let { bitmap -> ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageBitmap(bitmap)
+                        screen.preview.addView(this, android.widget.FrameLayout.LayoutParams(-1, -1))
+                    } }
+                    screen.showLastPhoto(sample)
+                    screen.permissionHint.visibility = View.GONE
+                    screen.updateHardware(CameraState(ready = true, lensSwitchSupported = true))
+                    screen.updateCameraAvailability(ready = true, front = false, busy = false)
+                    screen.shutter.isEnabled = true
+                    screen.shutter.alpha = 1f
+                    refresh()
+                    assertFalse(sheetVisible())
+                    descendants(screen).first { it.contentDescription?.startsWith("滤镜：") == true }.performClick()
+                    layout(screen, size)
+                    val manual = descendants(screen).filterIsInstance<FilterRecommendationTray>().single { it.parent is CameraFilmReel }
+                    assertTrue(manual.getChildAt(1).performClick())
+                    assertFalse("Ordinary catalog choices cannot open AI tuning", sheetVisible())
+                    screen.closeTool()
+                    controller.selectPreset(FilterPresetId.NATURAL)
+                    controller.setMode(com.example.ai_camera.filter.FilterMode.AUTO)
+                    refresh()
+                    screen.updateAi(true)
+                    show(GuideVisualPhase.ANALYZING, "正在比较滤镜")
+                }
+                step {
+                    assertFalse(sheetVisible())
+                    capture("01-waiting")
+                    first = FilterRecommendation(FilterPresetId.WARM_LIGHT, .9f, .9f,
+                        if (size.landscape) "cloud" else "ALIGNED", createdAtMs = SystemClock.uptimeMillis(), strength = .43f)
+                    second = first.copy(presetId = FilterPresetId.CLEAR, strength = .58f)
+                    controller.submitRecommendations(listOf(first), allowAutoSwitch = false)
+                    refresh()
+                    show(GuideVisualPhase.ALIGNED, "已对齐")
+                    assertFalse("A provisional ranking must not expose the tray", sheetVisible())
+                    controller.publishAlignedLooks(listOf(first, second))
+                    refresh()
+                    screen.submitFilterFrame(sample, SystemClock.uptimeMillis())
+                }
+                settle()
+                step {
+                    sheet = control("推荐与调色托盘")
+                    assertFalse("Publishing recommendations only shows the collapsed tray", padVisible())
+                    val collapsed = renderedBounds(sheet)
+                    val snapshot = renderedBounds(screen.shutter)
+                    assertTrue(collapsed.contains(renderedBounds(control("选择推荐滤镜"))))
+                    assertFalse("Collapsed tray overlaps shutter: ${size.name} $collapsed / $snapshot", Rect.intersects(collapsed, snapshot))
+                    if (!size.landscape) assertTrue("Shutter must sit above collapsed tray: ${size.name} $snapshot / $collapsed",
+                        snapshot.bottom <= collapsed.top)
+                    geometry.put("collapsedSheet", collapsed.toShortString()).put("collapsedShutter", snapshot.toShortString())
+                    geometry.put("initialControls", checkCollapsedControls())
+                    capture("02-recommended")
+                    assertTrue(screen.shutter.isEnabled && screen.shutter.performClick())
+                    assertEquals(listOf(LookCatalog.recipe(FilterPresetId.NATURAL)), shutterCaptures)
+                    if (size.landscape) {
+                        tapLive(0)
+                        assertFalse("A display-only original cannot expand the tuning tray", padVisible())
+                    }
+                    tapLive(index)
+                    screen.submitFilterFrame(sample, SystemClock.uptimeMillis())
+                }
+                settle()
+                step {
+                    val expected = if (size.landscape) second else first
+                    assertEquals(LookCatalog.recipe(expected.presetId, expected.strength!!), controller.freezeForCapture())
+                    assertSame("The collapsed and expanded states use one tray", sheet, control("推荐与调色托盘"))
+                    val tray = renderedBounds(sheet)
+                    val pad = descendants(screen).filterIsInstance<ColorPalettePad>().single { shown(it) }
+                    val p = renderedBounds(pad)
+                    val s = renderedBounds(screen.shutter)
+                    val handle = renderedBounds(control("收起调色"))
+                    assertTrue("Bottom tray within screen: ${size.name} $tray", Rect(0,0,size.width,size.height).contains(tray))
+                    assertTrue("Expanded tray occupies the lower screen: ${size.name} $tray", tray.exactCenterY() > size.height * .55f)
+                    assertTrue("Pad is inside the bottom tray: $p / $tray", tray.contains(p))
+                    assertEquals(p.width(), p.height())
+                    assertTrue("Pad has a usable touch area", p.width() >= 64)
+                    assertTrue("Pad horizontally centered in its tray: $p / $tray", abs(p.exactCenterX() - tray.exactCenterX()) <= 2f)
+                    assertTrue("Gesture handle is inside the tray", tray.contains(handle))
+                    assertFalse("Shutter must remain clear of the whole tray", Rect.intersects(tray, s))
+                    if (!size.landscape) assertTrue("Portrait shutter is above tray", s.bottom <= tray.top)
+                    assertTrue("Shutter remains on screen", Rect(0,0,size.width,size.height).contains(s))
+                    geometry.put("preview", renderedBounds(screen.preview).toShortString()).put("expandedSheet", tray.toShortString())
+                        .put("pad", p.toShortString()).put("shutter", s.toShortString()).put("handle", handle.toShortString())
+                    // This downward gesture belongs to the colour pad, even on a collapsible sheet.
+                    dragPad(.3f,.25f,.8f,.78f)
+                    assertTrue(padVisible())
+                    assertTrue(controller.freezeForCapture().paletteY > .70f)
+                    dragPad(.8f,.78f,.8f,.28f)
+                    edited = controller.freezeForCapture()
+                    assertTrue(edited.paletteX > .75f && edited.paletteY < .3f && !edited.isNoOp)
+                    capture("03-square-edited")
+                    val h = renderedBounds(control("收起调色"))
+                    swipe(h.exactCenterX(), h.exactCenterY(), h.exactCenterX(), minOf(h.exactCenterY()+84f,size.height-1f))
+                }
+                settle()
+                step {
+                    assertFalse("A downward handle swipe collapses the tuning controls", padVisible())
+                    assertTrue(shown(control("选择推荐滤镜")))
+                    assertEquals(edited, controller.freezeForCapture())
+                    geometry.put("controlsAfterCollapse", checkCollapsedControls())
+                    evidence?.let { File(it, "${size.name}_geometry.json").writeText(geometry.toString()) }
+                    capture("05-collapsed-edits")
+                    tapLive(index)
+                }
+                settle()
+                step {
+                    assertEquals("Reopening the same recommendation must preserve edits", edited, controller.freezeForCapture())
+                    val pad = descendants(screen).filterIsInstance<ColorPalettePad>().single { shown(it) }
+                    val brighten = pad.createAccessibilityNodeInfo().actionList.single { it.label == "提亮" }
+                    assertTrue(pad.performAccessibilityAction(brighten.id,null))
+                    assertTrue(controller.freezeForCapture().paletteY < edited.paletteY)
+                    chooseStrength(38f)
+                    assertEquals(.38f, controller.freezeForCapture().intensity, .001f)
+                    chooseStrength(0f)
+                    assertTrue(controller.freezeForCapture().isNoOp)
+                    val reset = control("恢复初始")
+                    assertTrue(reset is android.widget.ImageButton && reset.performClick())
+                    val expected = if (size.landscape) second else first
+                    assertEquals(LookCatalog.recipe(expected.presetId,expected.strength!!), controller.freezeForCapture())
+                    capture("04-reset")
+                    dragPad(.5f,.5f,.69f,.38f)
+                    edited = controller.freezeForCapture()
+                    assertTrue(control("收起调色").performClick())
+                }
+                settle()
+                step {
+                    assertFalse("The handle click also collapses the tray", padVisible())
+                    assertEquals(edited, controller.freezeForCapture())
+                    assertTrue(control("展开调色").performClick())
+                }
+                settle()
+                step {
+                    assertTrue(padVisible())
+                    assertEquals(edited, controller.freezeForCapture())
+                    assertTrue(shown(screen.shutter) && screen.shutter.isEnabled && screen.shutter.performClick())
+                    assertEquals(2, shutterCaptures.size)
+                    assertEquals(edited, shutterCaptures.last())
+                    controller.clearAlignedLooks()
+                    refresh()
+                }
+                settle()
+                step {
+                    assertFalse(padVisible())
+                    assertFalse(descendants(screen).any { it.contentDescription == "展开调色" && shown(it) })
+                    // The cloud may withdraw usable recipes before invalidating its comparison plan.
+                    if (size.landscape) assertTrue(shown(control("推荐滤镜，正在核对取景，暂不可选")))
+                    else assertFalse(sheetVisible())
+                    assertEquals(edited, controller.freezeForCapture())
+                    screen.updateGuidancePresentation(GuidancePresentation(GuideVisualPhase.ANALYZING,
+                        message = "正在确认新的取景", filterPlanId = null))
+                    assertFalse("With the plan withdrawn, its recommendation tray exits", sheetVisible())
+                    assertEquals(edited, controller.freezeForCapture())
+                }
+            } finally {
+                instrumentation.runOnMainSync {
+                    screen.closeFilterPreviews()
+                    screen.showLastPhoto(null)
+                    fixture?.setImageDrawable(null)
+                    sample.recycle()
+                }
+            }
+        }
+    }
+
+    fun testAttachedWindowPaletteTrayAndShutterAnimateTogether() {
+        val activity = (instrumentation as CompatibilityTestRunner).foregroundActivity
+        val scale = android.provider.Settings.Global.getFloat(activity.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        val animated = scale > 0 && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
+        val portrait = activity.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        data class Frame(val phase: String, val timeMs: Long, val tray: Rect, val row: Rect, val shutter: Rect)
+        val frames = mutableListOf<Frame>()
+        val firstDraw = java.util.concurrent.CountDownLatch(1)
+        val start = SystemClock.uptimeMillis()
+        var phase = "collapsed"
+        lateinit var screen: CameraScreen
+        lateinit var sheet: View
+        fun windowRect(view: View): Rect {
+            val xy = IntArray(2).also { view.getLocationInWindow(it) }
+            return Rect(xy[0], xy[1], xy[0] + view.width, xy[1] + view.height)
+        }
+        val observeDraw = android.view.ViewTreeObserver.OnPreDrawListener {
+            if (sheet.isShown && sheet.height > 0 && screen.shutter.height > 0) {
+                val frame = Frame(phase, SystemClock.uptimeMillis() - start, windowRect(sheet),
+                    windowRect(screen.shutter.parent as View), windowRect(screen.shutter))
+                val last = frames.lastOrNull()
+                if (last == null || last.phase != phase || last.tray != frame.tray || last.row != frame.row ||
+                    last.shutter != frame.shutter) frames.add(frame)
+                firstDraw.countDown()
+            }
+            true
+        }
+        fun transition(next: String, click: () -> Boolean) {
+            instrumentation.runOnMainSync {
+                phase = next
+                assertTrue("$next control must accept the click in the window", click())
+            }
+            // Allow the 320 ms platform animator (and the final window traversal) to finish.
+            SystemClock.sleep((320 * scale).toLong() + 500L)
+            instrumentation.waitForIdleSync()
+        }
+        instrumentation.runOnMainSync {
+            val controller = FilterController { SystemClock.uptimeMillis() }
+            screen = CameraScreen(activity, CameraScreen.Actions({}, {}, {}, {}, {}, {}, {},
+                selectRecommendation = controller::beginPalette, resumeRecommendation = controller::resumePalette))
+            screen.permissionHint.visibility = View.GONE
+            screen.updateCameraAvailability(true, false, false)
+            screen.updateAi(true)
+            screen.updateGuidancePresentation(GuidancePresentation(GuideVisualPhase.ALIGNED, message = "已对齐"))
+            controller.publishAlignedLooks(listOf(FilterRecommendation(FilterPresetId.WARM_LIGHT, .9f, .9f, "ALIGNED",
+                createdAtMs = SystemClock.uptimeMillis(), strength = .43f)))
+            screen.updateFilter(controller.currentState(), true)
+            sheet = descendants(screen).single { it.contentDescription == "推荐与调色托盘" }
+        }
+        try {
+            instrumentation.runOnMainSync {
+                activity.findViewById<ViewGroup>(android.R.id.content).addView(screen, -1, -1)
+                assertTrue(screen.isAttachedToWindow)
+                screen.viewTreeObserver.addOnPreDrawListener(observeDraw)
+            }
+            assertTrue("The foreground activity must draw the collapsed tray", firstDraw.await(8, java.util.concurrent.TimeUnit.SECONDS))
+            transition("opening") {
+                val cards = descendants(sheet).filterIsInstance<FilterRecommendationTray>().single { shown(it) }
+                cards.getChildAt(1).performClick()
+            }
+            transition("closing") {
+                descendants(sheet).single { it.contentDescription == "收起调色" && it.isShown }.performClick()
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                screen.viewTreeObserver.removeOnPreDrawListener(observeDraw)
+                (screen.parent as? ViewGroup)?.removeView(screen)
+                screen.closeFilterPreviews()
+            }
+            val output = File(activity.filesDir, "palette-bottom-sheet-ui").apply { mkdirs() }
+            val samples = JSONArray()
+            frames.forEach { samples.put(JSONObject().put("phase", it.phase).put("uptimeOffsetMs", it.timeMs)
+                .put("tray", it.tray.toShortString()).put("shutterRow", it.row.toShortString()).put("shutter", it.shutter.toShortString())
+                .put("rowToTrayGapPx", if (portrait) it.tray.top - it.row.bottom else it.row.left - it.tray.right)) }
+            File(output, "window-transition.json").writeText(JSONObject().put("coordinateSpace", "window pixels")
+                .put("portrait", portrait).put("animatorDurationScale", scale.toDouble()).put("animationsEnabled", animated)
+                .put("frames", samples).toString(2))
+        }
+        val initial = frames.last { it.phase == "collapsed" }
+        val expanded = frames.last { it.phase == "opening" }
+        val closed = frames.last { it.phase == "closing" }
+        assertTrue("Expanded tray must grow", expanded.tray.height() > initial.tray.height())
+        assertEquals(initial.tray, closed.tray)
+        assertEquals(initial.row, closed.row)
+        assertEquals(initial.shutter, closed.shutter)
+        if (portrait) assertTrue("Opening must lift the shutter row", expanded.row.bottom < initial.row.bottom)
+        if (animated) for (direction in listOf("opening", "closing")) {
+            assertTrue("$direction never drew an intermediate height", frames.any { it.phase == direction &&
+                it.tray.height() > initial.tray.height() && it.tray.height() < expanded.tray.height() })
+        }
+        for (frame in if (animated) frames else listOf(initial, expanded, closed)) {
+            assertFalse("Shutter row intersects the tray on screen: $frame", Rect.intersects(frame.row, frame.tray))
+            assertFalse("Shutter intersects the tray on screen: $frame", Rect.intersects(frame.shutter, frame.tray))
+        }
+    }
+
     fun testCloudCardsHoldPositionWithoutAcceptingTapsUntilTheSameViewIsVerified() {
         instrumentation.runOnMainSync {
             val selected = mutableListOf<FilterPresetId>()
@@ -162,15 +560,16 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
             val screen = CameraScreen(instrumentation.targetContext, CameraScreen.Actions(
                 toggleAi = {}, resetTarget = {}, selectFilter = { selected += it }, presetZoom = {},
                 capture = { shots++ }, switchLens = {}, permission = {},
+                // Probe tap delivery only. The host declines tuning so the visible row remains comparable.
+                selectRecommendation = { offer -> selected += offer.presetId; false },
             ))
             val recommendation = FilterRecommendation(FilterPresetId.MONO, 1f, 1f, "cloud",
                 createdAtMs = SystemClock.uptimeMillis(), strength = .65f)
-            val looks = FilterUiState(recommendations = listOf(recommendation))
+            val looks = FilterUiState(recommendations = listOf(recommendation), alignedPaletteOffers = listOf(recommendation))
             fun phase(value: GuideVisualPhase, plan: String? = "A") {
                 screen.updateGuidancePresentation(GuidancePresentation(value, message = value.name,
                     uncertain = value == GuideVisualPhase.RECOVERING, filterPlanId = plan))
             }
-            fun shown(view: View) = generateSequence(view) { it.parent as? View }.all { it.visibility == View.VISIBLE }
             try {
                 screen.permissionHint.visibility = View.GONE
                 screen.updateCameraAvailability(true, false, false)
@@ -181,6 +580,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 phase(GuideVisualPhase.RECOVERING)
                 screen.updateFilter(looks, true)
                 assertFalse(shown(row))
+                assertTrue(descendants(screen).none { it is ColorPalettePad && shown(it) })
                 phase(GuideVisualPhase.ALIGNED)
                 layout(screen, Size(900, 1600))
                 val card = tray.getChildAt(1)
@@ -198,6 +598,9 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 assertEquals(title, card.contentDescription)
                 assertEquals(originalBounds, rect(screen, card))
                 assertTrue(row.alpha < 1f)
+                assertTrue(descendants(screen).any { it.contentDescription == "推荐与调色托盘" && shown(it) })
+                assertFalse(descendants(screen).any { shown(it) &&
+                    (it is ColorPalettePad || it.contentDescription == "展开调色" || it.contentDescription == "收起调色") })
                 assertFalse(card.isEnabled)
                 assertFalse(card.isClickable)
                 card.performClick()
@@ -488,6 +891,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
     private fun rect(root: ViewGroup, child: View): Rect = Rect().also {
         child.getDrawingRect(it); root.offsetDescendantRectToMyCoords(child, it)
     }
+    private fun shown(view: View) = generateSequence(view) { it.parent as? View }.all { it.visibility == View.VISIBLE }
     private fun descendants(root: View): List<View> = buildList {
         add(root)
         if (root is ViewGroup) for (i in 0 until root.childCount) addAll(descendants(root.getChildAt(i)))

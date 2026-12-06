@@ -14,19 +14,36 @@ class FilterLutResolver(private val repository: LutRepository, mixedCacheSize: I
     @Synchronized
     fun resolve(recipe: FilterRecipe): LutCube {
         if (recipe.isNoOp) return LutCube.identity(16)
-        if (recipe.presetId.isFilmStock) return mixer.mix(repository.load(checkNotNull(recipe.lutAssetPath)), recipe.intensity)
         val canonical = FilterCatalog.recipe(recipe.presetId).copy(lutAssetPath = recipe.lutAssetPath)
-        val base = if (sameParameters(recipe, canonical)) {
+        val preset = recipe.copy(intensity = 1f, paletteX = .5f, paletteY = .5f)
+        val base = if (sameParameters(preset, canonical)) {
             repository.load(recipe.lutAssetPath ?: assetPath(recipe.presetId))
         } else {
-            val full = recipe.copy(intensity = 1f)
-            if (generatedRecipe != full) {
-                generatedRecipe = full
-                generated = fromMatrix(FilterCatalog.matrix(full))
+            if (generatedRecipe != preset) {
+                generatedRecipe = preset
+                generated = fromMatrix(FilterCatalog.matrix(preset))
             }
             checkNotNull(generated)
         }
-        return mixer.mix(base, recipe.intensity)
+        if (!recipe.hasPaletteAdjustment) return mixer.mix(base, recipe.intensity)
+        // Grade the original v1 LUT, including custom assets, before interpolating its strength.
+        val grade = FilterCatalog.matrix(FilterRecipe(FilterPresetId.NATURAL, intensity = 1f,
+            paletteX = recipe.paletteX, paletteY = recipe.paletteY))
+        val pixels = base.copyPixels()
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            val r = color ushr 16 and 255
+            val g = color ushr 8 and 255
+            val b = color and 255
+            var out = color and -0x1000000
+            for (channel in 0..2) {
+                val k = channel * 5
+                val v = grade[k] * r + grade[k + 1] * g + grade[k + 2] * b
+                out = out or (v.roundToInt().coerceIn(0, 255) shl (16 - channel * 8))
+            }
+            pixels[i] = out
+        }
+        return mixer.mix(LutCube(base.size, pixels), recipe.intensity)
     }
 
     @Synchronized override fun close() {

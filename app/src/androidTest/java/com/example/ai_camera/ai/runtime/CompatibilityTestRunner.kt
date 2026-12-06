@@ -10,6 +10,7 @@ import android.test.InstrumentationTestRunner
 class CompatibilityTestRunner : InstrumentationTestRunner() {
     @Volatile private var foreground: Activity? = null
     @Volatile private var foregroundResumed = false
+    internal val foregroundActivity: Activity get() = checkNotNull(foreground)
     internal var replayArguments = Bundle()
         private set
 

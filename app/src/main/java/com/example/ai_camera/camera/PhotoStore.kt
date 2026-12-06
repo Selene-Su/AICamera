@@ -60,8 +60,8 @@ internal class PhotoStore(
         val shutter = geometry.toJson()
         val originalRecipe = if (recipe.version == LookCatalog.RECIPE_VERSION) LookCatalog.recipe(FilterPresetId.NATURAL)
             else FilterCatalog.recipe(FilterPresetId.NATURAL, 0f)
-        val bypass = recipe.presetId == FilterPresetId.NATURAL ||
-            recipe.version == LookCatalog.RECIPE_VERSION && recipe.isNoOp
+        val bypass = recipe.isNoOp &&
+            (recipe.presetId == FilterPresetId.NATURAL || recipe.version == LookCatalog.RECIPE_VERSION)
         val result = PhotoSaveTransaction.save(
             original = {
                 publishPhoto(source, "${name}_original.jpg", PhotoFormat.JPEG, motion, motionTimeUs) { uri ->
