@@ -1,0 +1,6 @@
+本轮安装和重放均使用 \path{artifacts/report-revision-20261205/build/app-debug.apk}。相对软链接固定到 \path{artifacts/fixed-docker/20261205-172947-607229/}，同批仪器文件为 \path{app-debug-androidTest.apk}。以下两行分别是应用和仪器包的完整 SHA-256。
+\begin{lstlisting}[caption={本轮唯一交付应用与配套测试包的指纹},label={lst:apk-sha256}]
+21829f8a4786e56e765a915030ae582fa47be28060e5986718af159b0739149b
+80b63c0d9c2aaa269b3ad24b6084c9b8e0d4b21edd3bf888085f6ad9de4ff579
+\end{lstlisting}
+源码为 \texttt{e519ca8} 加本轮 SDK 筛选和仪器导出改动，版本号 0.8.1（19）。构建批次的 \path{source-sha256.txt}、\path{camera-b-runtime.sha256} 固定 Android 输入及 SDK 分发内容。B SDK 3.1.0，契约 3.0。Python 服务运行同一提交的服务代码，默认顺序路径、场景几何关闭；模型标识为 \texttt{qwen3-vl-plus}。服务可执行代码最近修订为 \texttt{e358be0}。附带的基线清单与源码差异可核对本次工作树。

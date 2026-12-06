@@ -1,0 +1,1095 @@
+[
+  {
+    "id": "duck",
+    "label": "animal",
+    "scope": "whole",
+    "subject_box": [
+      0.188,
+      0.33,
+      0.75,
+      0.66
+    ],
+    "sha256": "8696573a585c5193015d1cedeee733c137414a5aa25bbfa9e5bae725102af27a",
+    "intent": "池鸭向右游，尾部左侧的枝叶倒影与水中落叶分散注意。保留伸向右侧的喙、双足及喙前水面，可舍去一部分上下水面。",
+    "reference_author": "AI 提议参考，待用户确认",
+    "review_status": "未确认；无人投票",
+    "file": "artifacts/report-revision-20261205/inputs/duck.jpg",
+    "input_size": [
+      1600,
+      1200
+    ],
+    "source_file": "artifacts/report-revision-20261205/originals/duck.jpg",
+    "source_size": [
+      4000,
+      3000
+    ],
+    "source_sha256": "13e8626c6d20118f3c9cb304e8eca1b7eb17b46428b0f7ac75f268aee43818e8",
+    "download_time": "2026-12-05T17:26:10+08:00",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Duck_in_a_Pond.jpg",
+    "author": "DiscoA340",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "reference_crop": [
+      0.1,
+      0.12,
+      0.94,
+      0.96
+    ],
+    "reference_tolerance": "右侧留水面至少 0.10 原图宽；可保留原视野，或取上述框，四边容差 0.04。",
+    "style_target": "原色或自然清透 0.385，保住褐色羽纹与灰绿色水面。",
+    "source_commit": "e519ca84634d73ad472d9e064eaf96f15d985b63 + runtime.patch",
+    "build": {
+      "app-debug.apk": "21829f8a4786e56e765a915030ae582fa47be28060e5986718af159b0739149b",
+      "app-debug-androidTest.apk": "80b63c0d9c2aaa269b3ad24b6084c9b8e0d4b21edd3bf888085f6ad9de4ff579",
+      "camera-b-runtime.sha256": "903879b35b4ccec0cc6c750e32d61724ee5e0e685b8fc158804c296f98b0a095",
+      "source-sha256.txt": "885172034be60f54fd70cf0f7fcae345db11d663c43288245883599a425a8580"
+    },
+    "sdk": "3.1.0 / JSON 3.0 / GAIC + NIMA / ONNX Runtime Web 1.22.0 WASM",
+    "service": "server Python at e519ca8 / qwen3-vl-plus, sequential",
+    "mode": "static upright replay; fixed ROI; API 37 emulator; pose simulated",
+    "reference_zoom": 1,
+    "zoom_range": [
+      1,
+      3
+    ],
+    "lens_confirmed_zoom": null,
+    "display_aspect": [
+      1600,
+      1200
+    ],
+    "model_frame": {
+      "file": "artifacts/report-revision-20261205/after/duck/reference.png",
+      "size": [
+        480,
+        360
+      ],
+      "sha256": "085f1c152b0638f24b80c7a95a0466685047071003b0dff83a847680730f1c46"
+    },
+    "nima_crop_tensor": [
+      224,
+      224
+    ],
+    "native_trial_size": [
+      224,
+      168
+    ],
+    "source_short_side": 1200,
+    "minimum_crop_short_side": 480,
+    "android_before": {
+      "crop": [
+        0.12417241,
+        0.15017243,
+        0.8138276,
+        0.8398276
+      ],
+      "target_zoom": 1.4500000476837158,
+      "recipe": {
+        "look_id": "warm_soft",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.699999988079071
+      },
+      "verified": [
+        "WARM_LIGHT",
+        "NATURAL",
+        "VIVID_LANDSCAPE"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/before/duck/chosen.jpg",
+        "size": [
+          1103,
+          828
+        ],
+        "sha256": "5473f380ad43798aa4ef10f60f132948524711922cf0c0975668a9762fb2e65a"
+      },
+      "frame_id": "1",
+      "group": "1/offset",
+      "legal_frames": 19,
+      "nima_crops": 11,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/before/duck/response.json",
+        "sha256": "67d60a98d0c088938d531df6a25d4fbcfef0b47eec0b12e98d89fdbd7ae23347"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/before/duck/result.json",
+        "sha256": "66d6b63f3593e5ff62c5d0aee65129b5cc68a722a81103233da0acbef8389f79"
+      }
+    },
+    "android": {
+      "crop": [
+        0.12417241,
+        0.15017243,
+        0.8138276,
+        0.8398276
+      ],
+      "target_zoom": 1.4500000476837158,
+      "recipe": {
+        "look_id": "warm_soft",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.699999988079071
+      },
+      "verified": [
+        "WARM_LIGHT",
+        "NATURAL",
+        "VIVID_LANDSCAPE"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/duck/chosen.jpg",
+        "size": [
+          1103,
+          828
+        ],
+        "sha256": "5473f380ad43798aa4ef10f60f132948524711922cf0c0975668a9762fb2e65a"
+      },
+      "frame_id": "1",
+      "group": "1/offset",
+      "legal_frames": 19,
+      "nima_crops": 11,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/after/duck/response.json",
+        "sha256": "7b8069566b4e8d8e1b23431aec4f27736a5a3ca4b222afe55ca136224f2412ae"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/after/duck/result.json",
+        "sha256": "a55587adf8a92f111832a94e6071892ef7d9e71c7cc43cbf202e186e71ca5cb0"
+      }
+    },
+    "factorial": {
+      "full-original": {
+        "file": "artifacts/report-revision-20261205/after/duck/full-original.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "e4b0db206d11b4e2660c2662b791838d4b97d8e330f75588b3b4022585afdbc2"
+      },
+      "full-selected": {
+        "file": "artifacts/report-revision-20261205/after/duck/full-selected.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "8784082d732c3133354cbc22b0b635609501e9e33481f85e7803db05231efb7b"
+      },
+      "crop-original": {
+        "file": "artifacts/report-revision-20261205/after/duck/crop-original.jpg",
+        "size": [
+          1103,
+          828
+        ],
+        "sha256": "90111bcb25b417b9f04a62a233b08ff21c1e0ba2c2f9e18ab1c83211fd5208f8"
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/duck/chosen.jpg",
+        "size": [
+          1103,
+          828
+        ],
+        "sha256": "5473f380ad43798aa4ef10f60f132948524711922cf0c0975668a9762fb2e65a"
+      }
+    },
+    "cloud": {
+      "planning": {
+        "file": "artifacts/report-revision-20261205/cloud/B/plan/duck.json",
+        "sha256": "c55dfe886225362844bff8e7a20d8e1147835205ffade21898ec2810593809b9"
+      },
+      "bound_selection": {
+        "file": "artifacts/report-revision-20261205/cloud/B/filters/duck.json",
+        "sha256": "2e71bb5b0c7c30581704cca96e265b11cc9aaacf4cffb89e608f80835fd0b4e7"
+      },
+      "plan_id": "00a95d7cbbb34f838912b4648610cc04",
+      "crop": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "target_zoom": 1.0,
+      "source_frame_sha256": "0d68e2ac72e9716ecc7778d846e2e6f8bde19ad37a262c43240ce9b2268f9aa3",
+      "full_reference_api_thumbnail": [
+        896,
+        672
+      ],
+      "raster_crop": [
+        0,
+        0,
+        1600,
+        1200
+      ],
+      "crop_source": {
+        "file": "artifacts/report-revision-20261205/cloud/B/crops/duck.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "8696573a585c5193015d1cedeee733c137414a5aa25bbfa9e5bae725102af27a"
+      },
+      "trial_sizes": [
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ]
+      ],
+      "reason_code": "ORIGINAL_SELECTED",
+      "recipe": {
+        "filter_id": "WARM_LIGHT",
+        "strength": 0.6000000238418579,
+        "save_ms": 198,
+        "bytes": 475911
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/cloud/B/final/duck/photo.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "1d514dde768b0bc8238b08234c3e58ee34b7797058baa1415c13816a9d11f021"
+      }
+    },
+    "manual_override": null,
+    "human_votes": 0,
+    "ai_observation": "端侧保住整鸭，去掉上方落叶。喙前剩约 7% 原图宽，低于预定 10%；两端都选了暖调。云端原幅留水面更多。",
+    "candidate_geometry_and_figure_crops": "artifacts/report-revision-20261205/candidate-materials/duck/geometry.json"
+  },
+  {
+    "id": "bench",
+    "label": "object",
+    "scope": "whole",
+    "subject_box": [
+      0.079,
+      0.075,
+      0.89,
+      1.0
+    ],
+    "sha256": "757dcf65f54bb4c091c466515c5dce8fdf3a760b11a47388f121e6cfe8e0d0c0",
+    "intent": "石凳沿对角线连接两端雕像，右端底座已抵下边。保住两端、座面和接地关系，可少取上方草地，不能再截右下端。",
+    "reference_author": "AI 提议参考，待用户确认",
+    "review_status": "未确认；无人投票",
+    "file": "artifacts/report-revision-20261205/inputs/bench.jpg",
+    "input_size": [
+      1600,
+      1200
+    ],
+    "source_file": "artifacts/report-revision-20261205/originals/bench.jpg",
+    "source_size": [
+      3648,
+      2736
+    ],
+    "source_sha256": "97898d2e7158bee052c31e2d7a36c35b0873cb6cf73c45d508066441fd61be0b",
+    "download_time": "2026-12-05T17:26:38+08:00",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Park_bench_in_Qionghai_-_01.JPG",
+    "author": "Anna Frodesiak",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "reference_crop": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "reference_tolerance": "原图优先；上、左和右各最多让出 0.03，下边不再收。",
+    "style_target": "原色或暖调柔和 0.385；石材浅灰应保持可辨。",
+    "source_commit": "e519ca84634d73ad472d9e064eaf96f15d985b63 + runtime.patch",
+    "build": {
+      "app-debug.apk": "21829f8a4786e56e765a915030ae582fa47be28060e5986718af159b0739149b",
+      "app-debug-androidTest.apk": "80b63c0d9c2aaa269b3ad24b6084c9b8e0d4b21edd3bf888085f6ad9de4ff579",
+      "camera-b-runtime.sha256": "903879b35b4ccec0cc6c750e32d61724ee5e0e685b8fc158804c296f98b0a095",
+      "source-sha256.txt": "885172034be60f54fd70cf0f7fcae345db11d663c43288245883599a425a8580"
+    },
+    "sdk": "3.1.0 / JSON 3.0 / GAIC + NIMA / ONNX Runtime Web 1.22.0 WASM",
+    "service": "server Python at e519ca8 / qwen3-vl-plus, sequential",
+    "mode": "static upright replay; fixed ROI; API 37 emulator; pose simulated",
+    "reference_zoom": 1,
+    "zoom_range": [
+      1,
+      3
+    ],
+    "lens_confirmed_zoom": null,
+    "display_aspect": [
+      1600,
+      1200
+    ],
+    "model_frame": {
+      "file": "artifacts/report-revision-20261205/after/bench/reference.png",
+      "size": [
+        480,
+        360
+      ],
+      "sha256": "042ba9e8415f0e48bc718ee234a9c69f73f7a010ac655eaaf362360a3b21d915"
+    },
+    "nima_crop_tensor": [
+      224,
+      224
+    ],
+    "native_trial_size": [
+      224,
+      168
+    ],
+    "source_short_side": 1200,
+    "minimum_crop_short_side": 480,
+    "android_before": {
+      "crop": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "target_zoom": 1,
+      "recipe": {
+        "look_id": "mono_classic",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.550000011920929
+      },
+      "verified": [
+        "MONO",
+        "NATURAL",
+        "SOFT_FILM"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/before/bench/chosen.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "0aff7ce4d13175b62e56e735646396d6839cd323df18af7f1d98a55c8609a1c3"
+      },
+      "frame_id": "2",
+      "group": "2/zoom/1",
+      "legal_frames": 1,
+      "nima_crops": 1,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/before/bench/response.json",
+        "sha256": "193c44ee93f54c20f153da8f16c5470c76543f3c3cae86808715daa34cb80a4e"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/before/bench/result.json",
+        "sha256": "313ea02e6e7a2e2f1c7f621176d9e26d17d5bb0d51bd56b918da3d7e7d7c6b87"
+      }
+    },
+    "android": {
+      "crop": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "target_zoom": 1,
+      "recipe": {
+        "look_id": "mono_classic",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.550000011920929
+      },
+      "verified": [
+        "MONO",
+        "NATURAL",
+        "SOFT_FILM"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/bench/chosen.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "0aff7ce4d13175b62e56e735646396d6839cd323df18af7f1d98a55c8609a1c3"
+      },
+      "frame_id": "2",
+      "group": "2/zoom/1",
+      "legal_frames": 1,
+      "nima_crops": 1,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/after/bench/response.json",
+        "sha256": "90c85bf8f485c35fa337ceb67f0478fc4e74cb3456433aab98bfea2b7db86bf8"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/after/bench/result.json",
+        "sha256": "05b62db7daada0b472da32a15a08eaa4597f4763c890bded28ea6d5267e8f4f8"
+      }
+    },
+    "factorial": {
+      "full-original": {
+        "file": "artifacts/report-revision-20261205/after/bench/full-original.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "e5dc9d73d2d0ba492cbda5831d60a9081d55a726656690896cc8321b1c7ec10b"
+      },
+      "full-selected": {
+        "file": "artifacts/report-revision-20261205/after/bench/full-selected.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "0aff7ce4d13175b62e56e735646396d6839cd323df18af7f1d98a55c8609a1c3"
+      },
+      "crop-original": {
+        "file": "artifacts/report-revision-20261205/after/bench/crop-original.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "e5dc9d73d2d0ba492cbda5831d60a9081d55a726656690896cc8321b1c7ec10b"
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/bench/chosen.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "0aff7ce4d13175b62e56e735646396d6839cd323df18af7f1d98a55c8609a1c3"
+      }
+    },
+    "cloud": {
+      "planning": {
+        "file": "artifacts/report-revision-20261205/cloud/B/plan/bench.json",
+        "sha256": "0afdc6138eec00920bd0734cf1bd5a7fec51415329ef3dd434097ac73d4c5b4a"
+      },
+      "bound_selection": {
+        "file": "artifacts/report-revision-20261205/cloud/B/filters/bench.json",
+        "sha256": "1701cd3119817faea6952e33e2e2d8c74fa665d14d6a0fa473ae33f9edeeb551"
+      },
+      "plan_id": "7c8956d8579d4339a982418929641ebe",
+      "crop": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "target_zoom": 1.0,
+      "source_frame_sha256": "d1aa6a78481313d5274e0f83042bf613fdd576dc25fd2fd011a6e06418388486",
+      "full_reference_api_thumbnail": [
+        896,
+        672
+      ],
+      "raster_crop": [
+        0,
+        0,
+        1600,
+        1200
+      ],
+      "crop_source": {
+        "file": "artifacts/report-revision-20261205/cloud/B/crops/bench.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "757dcf65f54bb4c091c466515c5dce8fdf3a760b11a47388f121e6cfe8e0d0c0"
+      },
+      "trial_sizes": [
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ],
+        [
+          768,
+          576
+        ]
+      ],
+      "reason_code": "ORIGINAL_SELECTED",
+      "recipe": {
+        "filter_id": "CLEAR",
+        "strength": 0.699999988079071,
+        "save_ms": 443,
+        "bytes": 855481
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/cloud/B/final/bench/photo.jpg",
+        "size": [
+          1600,
+          1200
+        ],
+        "sha256": "cba46e9f05c08b57d0f5919f3e9b87df8703544d099c17eaedc79d2fc25b1273"
+      }
+    },
+    "manual_override": null,
+    "human_votes": 0,
+    "ai_observation": "两端均保留座面和石雕。端侧半强度黑白明显削弱地砖与草地颜色，与本例自然色目标有分歧。云端清透保留环境色。",
+    "candidate_geometry_and_figure_crops": "artifacts/report-revision-20261205/candidate-materials/bench/geometry.json"
+  },
+  {
+    "id": "cat-head",
+    "label": "animal",
+    "scope": "part",
+    "subject_box": [
+      0.617,
+      0.204,
+      0.81,
+      0.553
+    ],
+    "sha256": "35800185a24dd30d6c61db44e145deea915013539dc81fa688a1aa24daaf821d",
+    "intent": "猫卧在白色台阶，身躯横贯画面，想突出右侧的双耳、表情和下巴，允许舍去尾巴、前爪与左侧墙面。",
+    "reference_author": "AI 提议参考，待用户确认",
+    "review_status": "未确认；无人投票",
+    "file": "artifacts/report-revision-20261205/inputs/cat-head.jpg",
+    "input_size": [
+      1280,
+      783
+    ],
+    "source_file": "tools/cloud_eval/fixtures/round3/test-images/animal_cat.jpg",
+    "source_size": [
+      3640,
+      2226
+    ],
+    "source_sha256": "2743ac102aca5d2aec6870e1a127041d97d1fd5b0be0900e58ec9e179f33a442",
+    "download_time": "既有归档，本轮未重下；历史下载时刻未记录",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Cat_August_2010-4.jpg",
+    "author": "Alvesgaspar",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "reference_crop": [
+      0.36,
+      0.06,
+      0.98,
+      0.68
+    ],
+    "reference_tolerance": "保持原画幅，边界可移动 0.06；主体标注完整，脸部相对原取景放大。",
+    "style_target": "原色或暖调柔和 0.385；观察白墙是否偏黄。",
+    "source_commit": "e519ca84634d73ad472d9e064eaf96f15d985b63 + runtime.patch",
+    "build": {
+      "app-debug.apk": "21829f8a4786e56e765a915030ae582fa47be28060e5986718af159b0739149b",
+      "app-debug-androidTest.apk": "80b63c0d9c2aaa269b3ad24b6084c9b8e0d4b21edd3bf888085f6ad9de4ff579",
+      "camera-b-runtime.sha256": "903879b35b4ccec0cc6c750e32d61724ee5e0e685b8fc158804c296f98b0a095",
+      "source-sha256.txt": "885172034be60f54fd70cf0f7fcae345db11d663c43288245883599a425a8580"
+    },
+    "sdk": "3.1.0 / JSON 3.0 / GAIC + NIMA / ONNX Runtime Web 1.22.0 WASM",
+    "service": "server Python at e519ca8 / qwen3-vl-plus, sequential",
+    "mode": "static upright replay; fixed ROI; API 37 emulator; pose simulated",
+    "reference_zoom": 1,
+    "zoom_range": [
+      1,
+      3
+    ],
+    "lens_confirmed_zoom": null,
+    "display_aspect": [
+      1280,
+      783
+    ],
+    "model_frame": {
+      "file": "artifacts/report-revision-20261205/after/cat-head/reference.png",
+      "size": [
+        480,
+        294
+      ],
+      "sha256": "d0e841f6f213b07e20a3e3fc42eb562fe060cc180268f911085fc6c128dc4408"
+    },
+    "nima_crop_tensor": [
+      224,
+      224
+    ],
+    "native_trial_size": [
+      224,
+      137
+    ],
+    "source_short_side": 783,
+    "minimum_crop_short_side": 480,
+    "android_before": {
+      "crop": [
+        0.27576995,
+        0.1462914,
+        0.8892669,
+        0.7597884
+      ],
+      "target_zoom": 1.6299999952316284,
+      "recipe": {
+        "look_id": "soft_film",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.800000011920929
+      },
+      "verified": [
+        "SOFT_FILM",
+        "NATURAL",
+        "VIVID_LANDSCAPE"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/before/cat-head/chosen.jpg",
+        "size": [
+          785,
+          480
+        ],
+        "sha256": "24e5330f62fa9a679f7aa8eba7804090b5ba359303cc9ff72320b4643da03f4a"
+      },
+      "frame_id": "3",
+      "group": "3/offset",
+      "legal_frames": 11,
+      "nima_crops": 9,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/before/cat-head/response.json",
+        "sha256": "4ea530913d1f77312acb8d1207534fb56ee36ebc03f659273917693769f99966"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/before/cat-head/result.json",
+        "sha256": "469b48e9a5569e16f34bd717d3aa8d968aa3fbbd66ef263d9710d81a65a930ae"
+      }
+    },
+    "android": {
+      "crop": [
+        0.27576995,
+        0.1462914,
+        0.8892669,
+        0.7597884
+      ],
+      "target_zoom": 1.6299999952316284,
+      "recipe": {
+        "look_id": "soft_film",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.800000011920929
+      },
+      "verified": [
+        "SOFT_FILM",
+        "NATURAL",
+        "VIVID_LANDSCAPE"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/chosen.jpg",
+        "size": [
+          785,
+          480
+        ],
+        "sha256": "24e5330f62fa9a679f7aa8eba7804090b5ba359303cc9ff72320b4643da03f4a"
+      },
+      "frame_id": "3",
+      "group": "3/offset",
+      "legal_frames": 11,
+      "nima_crops": 9,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/response.json",
+        "sha256": "89ff9affbdbdba9e3ded9478ce3150c5014c72df58d06cb0ecf3392ac51b1562"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/result.json",
+        "sha256": "f148885cd44083256f76b5412e0b7e45d341db8e0e2cb1e29ff74f2e9dbdc42c"
+      }
+    },
+    "factorial": {
+      "full-original": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/full-original.jpg",
+        "size": [
+          1280,
+          783
+        ],
+        "sha256": "0fdefe0255dfcbba9dd248d4a126b1ce18d1a50695e5a10266d778ea5f54b719"
+      },
+      "full-selected": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/full-selected.jpg",
+        "size": [
+          1280,
+          783
+        ],
+        "sha256": "aa70b6a1f689f91d05697323688be1b9bf319d6df327b7abbfa803ae5ed98789"
+      },
+      "crop-original": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/crop-original.jpg",
+        "size": [
+          785,
+          480
+        ],
+        "sha256": "1d1dc1eac0aceed1f24f1ebc4afe6c3c3fcc382cd374a7fa1ef87de841c8fca8"
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/cat-head/chosen.jpg",
+        "size": [
+          785,
+          480
+        ],
+        "sha256": "24e5330f62fa9a679f7aa8eba7804090b5ba359303cc9ff72320b4643da03f4a"
+      }
+    },
+    "cloud": {
+      "planning": {
+        "file": "artifacts/report-revision-20261205/cloud/B/plan/cat-head.json",
+        "sha256": "b00082df2aff1b27ac820d18d70cde1f345b683c9023085a813b2567a70d2ae3"
+      },
+      "bound_selection": {
+        "file": "artifacts/report-revision-20261205/cloud/B/filters/cat-head.json",
+        "sha256": "3f402c6a114f237d59e97eee92d59c26ce1fc0888566352dd5a0fd239471994d"
+      },
+      "plan_id": "bae6139373e64611a3e6b07638304a7d",
+      "crop": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "target_zoom": 1.0,
+      "source_frame_sha256": "059e6d1c800af0930c6316a861ef6a0a21c373a2e82e05ec3512485250481f18",
+      "full_reference_api_thumbnail": [
+        896,
+        548
+      ],
+      "raster_crop": [
+        0,
+        0,
+        1280,
+        783
+      ],
+      "crop_source": {
+        "file": "artifacts/report-revision-20261205/cloud/B/crops/cat-head.jpg",
+        "size": [
+          1280,
+          783
+        ],
+        "sha256": "35800185a24dd30d6c61db44e145deea915013539dc81fa688a1aa24daaf821d"
+      },
+      "trial_sizes": [
+        [
+          768,
+          470
+        ],
+        [
+          768,
+          470
+        ],
+        [
+          768,
+          470
+        ],
+        [
+          768,
+          470
+        ],
+        [
+          768,
+          470
+        ]
+      ],
+      "reason_code": "ORIGINAL_SELECTED",
+      "recipe": {
+        "filter_id": "CLEAR",
+        "strength": 0.699999988079071,
+        "save_ms": 218,
+        "bytes": 282929
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/cloud/B/final/cat-head/photo.jpg",
+        "size": [
+          1280,
+          783
+        ],
+        "sha256": "0168b2c19d153954b8a87da48e0ae15de84103c3a9cc90e52e4e01b5dd2a38c5"
+      }
+    },
+    "manual_override": null,
+    "human_votes": 0,
+    "ai_observation": "端侧保住双耳和下巴，脸部相对放大；裁框偏左于参考提议，仍纳入较多前肢。云端保留整猫，未突出局部意图。",
+    "candidate_geometry_and_figure_crops": "artifacts/report-revision-20261205/candidate-materials/cat-head/geometry.json"
+  },
+  {
+    "id": "moraine-lake",
+    "label": "object",
+    "scope": "whole",
+    "subject_box": [
+      0.01,
+      0.11,
+      0.78,
+      0.54
+    ],
+    "sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1",
+    "intent": "雪峰、林线及倒影构成上下呼应，倒影已抵下边。保住山峰与镜像，允许保留全图。",
+    "reference_author": "AI 提议参考，待用户确认",
+    "review_status": "未确认；无人投票",
+    "file": "artifacts/report-revision-20261205/inputs/moraine-lake.jpg",
+    "input_size": [
+      1280,
+      960
+    ],
+    "source_file": "artifacts/core-decisions/inputs/moraine-lake.jpg",
+    "source_size": [
+      1280,
+      960
+    ],
+    "source_sha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1",
+    "download_time": "既有归档，本轮未重下；历史下载时刻未记录",
+    "source_page": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+    "author": "Gorgo",
+    "license": "Public domain",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg",
+    "reference_crop": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "reference_tolerance": "上下各最多让出 0.015，拒绝显著削弱倒影的收紧。",
+    "style_target": "保留原色，比较鲜明风景 0.396 与 0.720，观察水色与雪面细节。",
+    "upstream_original": {
+      "file": "artifacts/report-revision-20261205/originals/moraine-lake.jpg",
+      "size": [
+        2048,
+        1536
+      ],
+      "sha256": "adb3041e3ac2de4cf3e7c3d186ea2c39a1a811b4a5fff4f888a6711579833d5f",
+      "download_time": "2026-12-05T17:36:57+08:00",
+      "use": "运行后核原件。参与评分和导出的仍是已锁定的 1280×960 文件。"
+    },
+    "source_commit": "e519ca84634d73ad472d9e064eaf96f15d985b63 + runtime.patch",
+    "build": {
+      "app-debug.apk": "21829f8a4786e56e765a915030ae582fa47be28060e5986718af159b0739149b",
+      "app-debug-androidTest.apk": "80b63c0d9c2aaa269b3ad24b6084c9b8e0d4b21edd3bf888085f6ad9de4ff579",
+      "camera-b-runtime.sha256": "903879b35b4ccec0cc6c750e32d61724ee5e0e685b8fc158804c296f98b0a095",
+      "source-sha256.txt": "885172034be60f54fd70cf0f7fcae345db11d663c43288245883599a425a8580"
+    },
+    "sdk": "3.1.0 / JSON 3.0 / GAIC + NIMA / ONNX Runtime Web 1.22.0 WASM",
+    "service": "server Python at e519ca8 / qwen3-vl-plus, sequential",
+    "mode": "static upright replay; fixed ROI; API 37 emulator; pose simulated",
+    "reference_zoom": 1,
+    "zoom_range": [
+      1,
+      3
+    ],
+    "lens_confirmed_zoom": null,
+    "display_aspect": [
+      1280,
+      960
+    ],
+    "model_frame": {
+      "file": "artifacts/report-revision-20261205/after/moraine-lake/reference.png",
+      "size": [
+        480,
+        360
+      ],
+      "sha256": "39bb298ce7eeeef6f0ccf5b1e2418ba8c9d994582308eb89683c10015910f89c"
+    },
+    "nima_crop_tensor": [
+      224,
+      224
+    ],
+    "native_trial_size": [
+      224,
+      168
+    ],
+    "source_short_side": 960,
+    "minimum_crop_short_side": 480,
+    "android_before": {
+      "crop": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "target_zoom": 1,
+      "recipe": {
+        "look_id": "original",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0
+      },
+      "verified": [
+        "NATURAL",
+        "WARM_LIGHT"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/before/moraine-lake/chosen.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "5238a02dd0196de83ccfbcf62a2f4ba7727a919e3ce2a079f3f0fe1b19706efb"
+      },
+      "frame_id": "4",
+      "group": "4/zoom/1",
+      "legal_frames": 1,
+      "nima_crops": 1,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/before/moraine-lake/response.json",
+        "sha256": "8da054df04713abf43d26c7fb00bd9842d13a8e0ee0bc90811cdfd11621b9120"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/before/moraine-lake/result.json",
+        "sha256": "c88d708d8e61d38532c7d1aa84f1c3885e574a8d050e54a4045e7169e2cd8326"
+      }
+    },
+    "android": {
+      "crop": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "target_zoom": 1,
+      "recipe": {
+        "look_id": "vivid_landscape",
+        "recipe_version": 2,
+        "renderer_version": "android-srgb-matrix-v2",
+        "strength": 0.3960000276565552
+      },
+      "verified": [
+        "VIVID_LANDSCAPE",
+        "NATURAL",
+        "WARM_LIGHT"
+      ],
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/chosen.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "81e15b911efc7cabe51bc9ce698b34e3e948137d251682445b9b2f2cc4ce83c0"
+      },
+      "frame_id": "4",
+      "group": "4/zoom/1",
+      "legal_frames": 1,
+      "nima_crops": 1,
+      "nima_styles": 9,
+      "stages": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/response.json",
+        "sha256": "08bf4d7f224f9e20100961dfbbea9a07d3e031780da19305032e9694674f46cc"
+      },
+      "result": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/result.json",
+        "sha256": "98b4f48af0a8e7841b79ea87491780f0712bf5c0be238ef29709fe6c5e37d96c"
+      }
+    },
+    "factorial": {
+      "full-original": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/full-original.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "5238a02dd0196de83ccfbcf62a2f4ba7727a919e3ce2a079f3f0fe1b19706efb"
+      },
+      "full-selected": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/full-selected.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "81e15b911efc7cabe51bc9ce698b34e3e948137d251682445b9b2f2cc4ce83c0"
+      },
+      "crop-original": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/crop-original.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "5238a02dd0196de83ccfbcf62a2f4ba7727a919e3ce2a079f3f0fe1b19706efb"
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/after/moraine-lake/chosen.jpg",
+        "size": [
+          1280,
+          960
+        ],
+        "sha256": "81e15b911efc7cabe51bc9ce698b34e3e948137d251682445b9b2f2cc4ce83c0"
+      }
+    },
+    "cloud": {
+      "planning": {
+        "file": "artifacts/report-revision-20261205/cloud/B/plan/moraine-lake.json",
+        "sha256": "c9ad6ade095b59d71f22c30ca212c28edb01286150c8fe6e4b741517e8bab316"
+      },
+      "bound_selection": {
+        "file": "artifacts/report-revision-20261205/cloud/B/filters/moraine-lake.json",
+        "sha256": "44a596f2b56c29f681747ec91867ad2ad372d8e8fc66f2c4e3cb273608eff058"
+      },
+      "plan_id": "c9ecafe026484b0996580ecb234ce57d",
+      "crop": [
+        0.010000000000000009,
+        0.014919999999999989,
+        0.8260000000000001,
+        0.8309200000000001
+      ],
+      "target_zoom": 1.2254901960784312,
+      "source_frame_sha256": "eb33fe563a8134d997c7cda2fb3f05ad7fffb6a70d506beeffa9798c563984ec",
+      "full_reference_api_thumbnail": [
+        896,
+        672
+      ],
+      "raster_crop": [
+        13,
+        14,
+        1057,
+        798
+      ],
+      "crop_source": {
+        "file": "artifacts/report-revision-20261205/cloud/B/crops/moraine-lake.jpg",
+        "size": [
+          1044,
+          784
+        ],
+        "sha256": "196808529e67414542310e2c66bdb7f89304853df0c09771fc811af815487f99"
+      },
+      "trial_sizes": [
+        [
+          768,
+          577
+        ],
+        [
+          768,
+          577
+        ],
+        [
+          768,
+          577
+        ],
+        [
+          768,
+          577
+        ],
+        [
+          768,
+          577
+        ]
+      ],
+      "reason_code": "CANDIDATE_SELECTED",
+      "recipe": {
+        "filter_id": "WARM_LIGHT",
+        "strength": 0.6499999761581421,
+        "save_ms": 99,
+        "bytes": 409216
+      },
+      "chosen": {
+        "file": "artifacts/report-revision-20261205/cloud/B/final/moraine-lake/photo.jpg",
+        "size": [
+          1044,
+          784
+        ],
+        "sha256": "d185b7cc68a51268729820688cac399b23db38a67ebe49b42f3f674598c58d14"
+      }
+    },
+    "manual_override": null,
+    "human_votes": 0,
+    "ai_observation": "端侧全幅保留倒影，轻档鲜明较原色增强蓝绿。云端暖调裁片的下边界为 798/960，减少了倒影，与原先保留范围有距离。",
+    "candidate_geometry_and_figure_crops": "artifacts/report-revision-20261205/candidate-materials/moraine-lake/geometry.json"
+  }
+]

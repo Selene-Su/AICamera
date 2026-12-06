@@ -2,6 +2,8 @@
 
 报告正文、插图、排版和参考文献随仓库协作。个人署名放在本机的 `frontmatter/members.local.tex`，用 `\renewcommand{\ReportMembers}{姓名 & 学号 \\}` 覆盖封面占位内容。
 
+当前[报告 PDF](AICamera-report.pdf) 为 12 月 6 日校园真机采样修订稿。12 月 5 日的[实验、构建与修改记录](report_revision_notes.md)继续对应同一批成片。插图来源及替换方式见[图位交接](figure_briefs.md)。
+
 ## 编译与逐页检查
 
 从仓库根目录运行以下命令。宿主需要可用的 Docker 和 `docker compose` 命令。第一次构建会下载约 2.4 GB 的 TeX Live 基础镜像，还会安装容器内的字体和制图工具，之后复用本机缓存。编译容器在断网模式下读取本目录，并在 `build/` 写入产物。
@@ -31,14 +33,11 @@ cd submission
 
 ## 插图
 
-将 `.puml` 放入 `figures/uml/`，将独立的 `.svg` 放入 `figures/svg/`。构建会生成 `build/figures/` 下对应的矢量 PDF，保留各自源目录下的相对路径。两个输入目录中相同相对路径的同名图应改名以免覆盖。SVG 中文可使用 `Noto Sans CJK SC`。图内使用本地资源和字体。
+正文四张流程图直接引用作者 PNG，原件放在 `figures/author/`。[图位清单](figure_briefs.md)记录各图所在章节。
 
-```latex
-\includegraphics[width=\linewidth]{build/figures/system-architecture.pdf}
-\includegraphics[width=\linewidth]{build/figures/report-traceability.pdf}
-```
+第四章的模式菜单、端侧指引，第五章的倍率确认、风格预览，以及第七章的现场照片均直接引用校园实拍 JPEG。未入正文的图片也可按场景与阶段查找。[校园素材总索引](figures/real/README.md) · [逐图文件名与校验值](figures/real/manifest.csv)
 
-界面截图放在 `figures/screenshots/`，直接引用 PNG，图注写明版本及采集环境，原始证据位置写入索引。
+历史模拟器截图保存在 `figures/screenshots/`，采集环境和测试归档见[证据索引](evidence/README.md)。
 
 ## 上游参考与接入方式
 

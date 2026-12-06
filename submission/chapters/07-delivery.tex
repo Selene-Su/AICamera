@@ -1,68 +1,11 @@
-\chapter{软件部署与交付}
-\label{ch:delivery}
+\chapter{系统部署与持续维护}\label{ch:delivery}
+\section{离线与联网条件下的拍摄}
+端侧模型、推理运行时和风格资源随 Android 应用一起分发。安装后，即使没有网络，拍摄者也可以完成点选、取景校准、预览和保存。云端模式在同一界面中使用独立的 Python 服务，由服务连接上游视觉模型。这样，修改云端的提案方式时不必同时改变手机的拍摄流程，上游凭据也由服务端管理。课堂演示可以通过 USB 转发访问开发机；独立联网部署则通过可达的 HTTPS 网关连接同一服务实例。应用版本、构建命令和服务启动方式见附录~\ref{sec:release-ops}。\cite{aicamera-cloud,aicamera-source}
 
-\section{软件构建环境与自动化构建}
-工程交付包含 Android 客户端、随包加载的端侧 B SDK 及独立运行的 Python 服务。冻结批次的 Android 构建使用 Temurin JDK 25、Gradle Wrapper 9.6.0、Android Gradle Plugin 9.5.0、Android 37 平台和 Build Tools 36.0.0。应用的最低 API 为 24，目标 API 为 37。B SDK 3.1.0 的脚本、模型与滤镜资源随 APK 打包，宿主采用 3.0 版 JSON 契约；工程已携带构建输入。修改 SDK 源码后才需在该模块运行 \texttt{npm ci} 和 \texttt{npm run build} 重新生成分发文件。\cite{aicamera-source,aicamera-sdk,aicamera-acceptance}
+实际使用时，用户从取景器选择辅助模式，点选想突出的主体，再按彩环指示移动，确认建议倍率后持稳。风格预览出现时可以比较候选，也可以直接以原色拍摄。相机就绪后，分析尚在进行也不妨碍按下快门。原片和风格副本各自保存，回看时仍可从原片另存另一种效果。这样的交互使模型的建议成为拍摄者可以尝试、也可以随时放弃的一步。
 
-在项目根目录执行代码~\ref{lst:android-build}。构建脚本需要已运行的 Docker 容器 \path{aicamera-build}。默认构建 Debug、JVM 测试、Lint 及仪器测试 APK；加入 \texttt{--benchmark} 另产出 ARM64 包并校验签名等信息。仪器包编译成功后，须在目标设备运行才会产生相应测试结果。
+\section{让后续改动有可比较的起点}
+\label{sec:maintenance-process}
+模型、渲染器和手机镜头可以分别演进，但对拍摄者而言，它们共同产生一张照片。因此，维护时最有价值的材料是能再次执行的拍摄任务。若裁框挤掉了第二个主体，保留原图、点选和候选框，就能检验新的主体关系约束。若一种风格从推荐列表中消失，复用原来的试片和配方，便可分清变化发生在渲染、筛选还是最后复核。镜头已经变焦而彩环迟迟不出现时，则要重放同一段运动。
 
-\noindent\begin{minipage}{\linewidth}
-\begin{lstlisting}[caption={在既有构建环境内生成并核验 APK},label={lst:android-build}]
-./scripts/fixed-docker-build.sh --benchmark
-\end{lstlisting}
-\end{minipage}\par
-
-脚本成功退出后查看 \path{artifacts/fixed-docker/} 下本次运行目录中的构建日志、检查报告、包、包指纹及签名输出。需要复核原交付物时使用已归档的 15:20 批次和附录指纹；新构建另行登记指纹和工具链。历史大文件可按项目的回放归档说明取回。\cite{aicamera-source,aicamera-acceptance}
-
-\section{Android 应用打包与发布}
-供课程演示的文件为 \path{AICamera-0.8.1-arm64.apk}，版本代码 19，应用包名 \path{com.example.ai_camera}。该文件对应 15:20 批次的 \texttt{benchmark} 变体，原生库 ABI 为 \texttt{arm64-v8a}；签名报告记录 Android Debug 证书和通过的 APK v2 签名校验。附录代码~\ref{lst:apk-sha256}~给出该文件的完整摘要。API 37 x86\_64 模拟器回放用另一个 Debug APK，配套的测试 APK 及来源见表~\ref{tab:qa}。\cite{aicamera-acceptance}
-
-连接已启用 USB 调试且允许此电脑调试的 ARM64 手机。从项目根目录按代码~\ref{lst:android-install}~列出设备，输入列表中的目标序列号。先确认校验输出为 \texttt{OK}，安装成功后设备返回 \texttt{Success}，再打开 AICamera 并授予相机权限。若使用 x86\_64 模拟器，从对应 Debug 构建目录安装兼容包；复跑仪器测试时核对运行记录指定的应用与测试包组合。
-
-\noindent\begin{minipage}{\linewidth}
-\begin{lstlisting}[caption={校验并安装冻结的手机演示包},label={lst:android-install}]
-(cd artifacts/releases/0.8.1 && sha256sum -c AICamera-0.8.1-arm64.apk.sha256)
-./scripts/adb.sh devices -l
-read -r -p 'Device serial: ' SERIAL
-./scripts/adb.sh -s "$SERIAL" install -r \
-  artifacts/releases/0.8.1/AICamera-0.8.1-arm64.apk
-\end{lstlisting}
-\end{minipage}\par
-
-\section{云端服务部署与运行}
-本机后端要求 Python 3.10 或更高版本及项目指定范围的 Pillow。代码~\ref{lst:cloud-start}~在项目根目录启动服务，按提示输入上游平台为该工作空间提供的兼容接口地址（含 \texttt{/v1}）和密钥。地址指向模型服务，密钥只由 Python 进程读取；手机使用下文的相机后端地址。\cite{aicamera-cloud}
-
-\noindent\begin{minipage}{\linewidth}
-\begin{lstlisting}[caption={启动单进程开发服务（Bash）},label={lst:cloud-start}]
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r server/requirements.txt
-read -r -p 'Workspace compatible API base URL: ' DASHSCOPE_BASE_URL
-read -rs -p 'Workspace API key: ' DASHSCOPE_API_KEY
-export DASHSCOPE_BASE_URL DASHSCOPE_API_KEY
-python -m server --port 8787
-\end{lstlisting}
-\end{minipage}\par
-
-保持服务运行，在安装手机的终端执行代码~\ref{lst:usb-check}。健康检查应返回 \texttt{status} 为 \texttt{ok} 和模型标识。转发建立后，在取景器 AI 菜单的“云服务设置”使用安装包默认的本机地址（必要时清空自定义地址并保存），点击“测试连接”。该检查验证手机到相机后端的连通；点选主体后的构图响应才可用于核对上游模型调用。
-
-\noindent\begin{minipage}{\linewidth}
-\begin{lstlisting}[caption={检查进程并建立 USB 本机联调通路},label={lst:usb-check}]
-curl -fsS http://127.0.0.1:8787/health
-./scripts/adb.sh -s "$SERIAL" reverse tcp:8787 tcp:8787
-\end{lstlisting}
-\end{minipage}\par
-
-服务默认只监听 \texttt{127.0.0.1}。独立部署需由带访问控制的 HTTPS 网关把请求转给同一 Python 实例，以保留进程内的方案绑定。手机可在设置中保存含路径前缀的完整后端地址，也可由构建脚本读取 \texttt{AICAMERA\_CLOUD\_URL} 预置地址。服务进程重启后旧方案须从当前帧重新规划。现有手机记录涵盖 USB 开发联调，独立网络的验收条件见第~\ref{sec:field-acceptance}~节。\cite{aicamera-cloud,aicamera-acceptance}
-
-\section{系统交付与使用说明}
-\begin{enumerate}
-  \item 打开相机等待预览就绪。普通拍摄可直接按快门并回看。使用辅助拍摄时，进入 AI 菜单，在支持的镜头和画幅下选择端侧或云端；在默认云端模式下依次进行构图和试色。
-  \item 点选希望保留的主体，观察是否建立跟踪。出现校准指引后，按彩环方向移动取景，使中央白点与计划中心重合；出现倍率建议时点按采用并持稳。保留原视野也是可执行的结果。
-  \item 观察生效的风格及强度，可比较候选、手动选择或使用原色。相机可拍时也可以提前按快门。跟踪失效可重选主体，服务失败可重试当前阶段。
-  \item 拍摄后打开缩略图回看。从保存提示确认原片和效果副本各自的状态；原色拍摄只有原片，副本生成失败时可从仍可用的原片另存。
-\end{enumerate}
-
-交接时，手机演示使用冻结 ARM64 包与校验文件，开发联调使用 Python 服务、配置说明及真实健康检查，复核报告使用与每个批次配对的输入和记录。图~\ref{fig:android-views}~给出了操作者从选择模式到回看的实际界面。附录~\ref{app:evidence}~列出定位资料所需的仓库相对路径。
-
-\paragraph{专项复核构建。} 12 月 5 日的实验另交付通用 Debug APK、仪器测试 APK、相同构建的 Gradle 与 Lint 回执，以及可独立编译的报告源文件。应用版本号沿用 0.8.1，使用文件摘要区分冻结版和最终版。最终 APK 的 SHA-256 前 16 位为 \texttt{9b27f21efa15ac19}。在交付目录打开 \path{index.html} 可离线核对图片与逐项数值。
+团队据此将稳定的固定图、轨迹和文件后摄用例与对应的软件版本一同保存。调整某个模块时，先重现引发修改的现象，再观察相同改动在其他输入上留下的影响。若更换端侧模型，现有回放也提供了一组共同起点，可以比较新模型提出了哪些不同的构图，以及这些构图经过同一套相机约束后是否还成立。

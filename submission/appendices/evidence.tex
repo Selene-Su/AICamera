@@ -1,49 +1,160 @@
-\chapter{接口契约与工程证据索引}
+\chapter{实验设置与补充结果}
 \label{app:evidence}
 
-\section{接口契约与实现位置}
-以工程根目录为起点，端侧字段及输出示例见 \path{modules/camera-b-sdk/docs/API_CONTRACT.md}；\path{server/README.md} 列出云端请求、状态码与配置。请求时序见图~\ref{fig:cloud-composition-sequence}。\cite{aicamera-sdk,aicamera-cloud}
+\section{实验版本与运行环境}
+\input{evidence/release}
+\paragraph{历史 ARM64 包。}
+12 月 3 日 ARM64 手机包和同名 \path{.sha256} 文件位于 \path{artifacts/releases/0.8.1/}。下列历史摘要与 15:20 批次的 \path{app-benchmark.apk.sha256} 相符。该批次的完整目录为 \path{artifacts/fixed-docker/20261203-152004-300623/}，其中 \path{apk-signature-benchmark.txt} 保存签名验证输出，\path{toolchain.txt}、\path{camera-b-runtime.sha256} 和构建日志用于核对工具链与 SDK 资源。构建目录中的 Debug 包另有摘要；19:45 与 19:52 仪器包的使用范围见本附录历史回放说明。\cite{aicamera-source,aicamera-acceptance}
 
-
-  
-\noindent\textbf{规划输入。} 云端请求同时传 \path{session_id}、\path{request_id}、\path{revision}、\path{reference_frame_id}、\path{subject_id} 及 \path{geometry_version}，并附 JPEG、归一化主体框与锚点、参考倍率和设备倍率范围。候选方案可用时，以 \path{plan_id} 将选定裁框、绝对目标倍率与该参考绑定。
-  
-\noindent\textbf{试色与失效。} 顺序模式传新帧的 \path{frame_id}、\path{actual_zoom}、\path{source_frame_sha256}，并列出候选配方、渲染版本、试片及其摘要。服务端以候选编号回查实际配方。绑定失配或到期可返回 \texttt{PLAN\_STALE}；修订已被取代可返回 \texttt{REQUEST\_SUPERSEDED}。Android 仍以当前请求和主体判断是否应用响应。
-  
-\noindent\textbf{实现入口。} 以 \path{app/src/main/java/com/example/ai_camera/} 为前缀，端侧执行见 \path{camerab/CameraBGuidance.kt}，云端会话见 \path{cloud/CloudCameraSession.kt}，保存事务见 \path{camera/PhotoSaveTransaction.kt}。服务侧对应 \path{server/composition.py}、\path{server/filters.py} 与 \path{server/service.py}。
-
-
-\section{冻结包与构建指纹}
-0.8.1 手机包和同名 \path{.sha256} 文件位于 \path{artifacts/releases/0.8.1/}。代码~\ref{lst:apk-sha256}~登记的摘要与 15:20 批次的 \path{app-benchmark.apk.sha256} 相符。该批次的完整目录为 \path{artifacts/fixed-docker/20261203-152004-300623/}，其中 \path{apk-signature-benchmark.txt} 保存签名验证输出，\path{toolchain.txt}、\path{camera-b-runtime.sha256} 和构建日志用于核对工具链与 SDK 资源。构建目录中的 Debug 包另有摘要；19:45 与 19:52 仪器包的使用范围见第~\ref{ch:testing}~章。\cite{aicamera-source,aicamera-acceptance}
-
-\begin{lstlisting}[caption={AICamera-0.8.1-arm64.apk 的 SHA-256},label={lst:apk-sha256}]
+\begin{lstlisting}[caption={AICamera-0.8.1-arm64.apk 的 SHA-256},label={lst:old-apk}]
 5c7150c45a4a95e3a613516ca823199ace05626384230d9a62b044d82f650ea2
 \end{lstlisting}
+
+\section{公开照片、许可与实验数据}
+池鸭由 DiscoA340 拍摄，衍生图采用 CC BY-SA 4.0；琼海石凳由 Anna Frodesiak 拍摄，CC0 1.0；猫由 Alvesgaspar 拍摄，衍生图采用 CC BY-SA 3.0；莫雷恩湖由 Gorgo 拍摄，列为公有领域。各图来自 Wikimedia Commons，变更包括按比例缩放、按实际方案裁切和全局调色，说明图另加框线与标签。完整源页和许可链接、历史照片署名见 \path{submission/assets_attribution.md}。
+
+\path{artifacts/report-revision-20261205/} 下，\path{locked-cards/} 存运行前参考，\path{before/}、\path{after/} 存端侧修订前后成片，\path{cloud/B/} 存云端方案、试片和成片。\path{regression-summary.json} 记录八图双视野核验，\path{file-camera/} 存文件后摄回执与照片。四例的尺寸、版本及评价状态见 \path{submission/evidence/public-cases/}。
+
+\section{历史实验设计}
+表~\ref{tab:qa} 的甲至戊对应不同时期的测试。固定图的历史匿名比较中，A 为 0.8.0 顺序路线，B 为 0.8.1 默认顺序路线，C 为同版实验性联合路线。三组使用同一标识的云端模型，各自独立规划。
+
+\begin{table}[H]
+\centering\small
+\caption{测试批次、输入与验证对象}\label{tab:qa}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.13\linewidth}>{\raggedright\arraybackslash}p{.31\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+批次 & 版本与环境 & 输入、执行方式与可观察结果 \\
+\midrule
+甲　历史验收 & 0.8.0（18），API 37 模拟器；另有小米 17 Pro 真机专项。 & 文件后摄检查模式、快门与媒体发布；六段标注序列比较逐帧与定时送帧。真机暗光记录单列。 \\
+乙　第二轮 & 0.8.1（19），API 37 模拟器及 Android 17 小米 17 Pro。 & 露台照片作为模拟器后摄，分别操作端侧与默认云端；云端经本机转发至真实模型。手机运行几何、保存及会话等仪器用例。 \\
+丙　动态回放 & 0.8.1 Debug，API 37 四核模拟器；回放工具单独更新。 & 用佩托湖平移及泰姬陵遮挡序列驱动正式端侧分析。会话仪器另接可控服务，检查延迟、失败和曝光变化。 \\
+丁　组件回归 & 0.8.1 Android 主机 JVM；Python 服务单列。 & JVM XML 记录纯逻辑断言；服务测试以受控模型结果检查输入、绑定、候选与降级。 \\
+戊　固定图 & 0.8.0 与 0.8.1 对照，API 37 模拟器；云端真实模型。 & 七张公开图、九个意图，经三个版本或模式导出并匿名比较。另用四张日间附件和目录内配方测量保存耗时。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{测试批次与原始记录}
 表~\ref{tab:artifact-paths}~中的路径均省略 \path{artifacts/} 前缀。评分规则见 \path{tools/tracking_eval/evaluate.py}，保存计时见 Android 仪器用例 \path{LookCatalogReplay.kt}。各需求与实现、产物的链接见 \path{submission/evidence/README.md}。\cite{aicamera-validation,aicamera-acceptance}
 
-\begin{table}[H]\centering\small
+\begingroup\small
 \renewcommand{\arraystretch}{1.02}
-\caption{需求验证、性能测量与成片评审的原始证据}\label{tab:artifact-paths}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}X@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}p{\dimexpr.83\linewidth-2\tabcolsep\relax}@{}}
+\caption{需求验证、性能测量与成片评审的原始证据}\label{tab:artifact-paths}\\
 \toprule 批次与用途 & 原始路径与复核方式 \\
-\midrule
+\midrule\endfirsthead
+\toprule 批次与用途 & 原始路径与复核方式（续） \\
+\midrule\endhead
 甲，T-01、T-05 & \path{dual-mode-qa/release-camera/video-retry/report.json} 给出新视频及返回后原片；同级 \path{cloud-early-retry/report.json} 给出等待中快门及回看。\\
 甲，T-02、真机 & \path{dual-mode-qa/release-replay/verified-results.json} 按模式汇总六段序列；\path{dual-mode-qa/release-phone/device/report.json} 和 \path{dual-mode-qa/release-phone/state-layout-filter.txt} 对应真机暗光及小米仪器回归。\\
-乙，T-03、T-04 & \path{framing-round2/phone-tests/verified.txt}；\path{framing-round2/emulator-terrace-auto/report.json} 与 \path{framing-round2/emulator-terrace-cloud/report.json} 分别记录端侧、云端。图~\ref{fig:android-views}~的四张 PNG 均在后者同目录内，取自同一段真实取景。\\
+乙，T-03、T-04 & \path{framing-round2/phone-tests/verified.txt}；\path{framing-round2/emulator-terrace-auto/report.json} 与 \path{framing-round2/emulator-terrace-cloud/report.json} 分别记录端侧、云端。后者同目录保存同次操作四张 PNG。正文图~\ref{fig:android-views} 另取自校园 Android 真机采样，甲批次模拟器截图保留在证据索引中。\\
 丙，T-02、T-03、T-05 & \path{round3/motion/README.md} 索引各轨迹；\path{round3/motion/follow/run.json} 登记 APK 指纹，\path{follow/predictions/step/peyto_pan.json} 与 \path{checked/predictions/step/taj_occlusion.json} 相对于该运动回放目录； \path{session.txt} 为 12 项会话仪器回归。\\
 丁，主机与服务 & \path{fixed-docker/20261203-194524-6145/checks/test-results/testDebugUnitTest/} 的 46 份 XML 按测试类汇总；\path{round3/blind/tonal-audit/server-tests.txt} 为 Python 40 项回归。\\
 戊，导出计时 & \path{round3/user-daylight/catalog/} 下的 \path{glass}、\path{parking}、\path{path} 和 \path{rice} 四个子目录各含 \path{render.json}，核对 \path{capture_export_ms}、\path{copy_export_ms} 和 \path{copy_matches_capture}。\\
 戊，盲评与投票 & \path{round3/blind/final/} 内的 \path{results.json}、\path{file-checks.json}、\path{answer-key.json} 分别记录方案、逐文件摘要和匿名列次；\path{review/} 保存送评图，\path{human-votes-six.json} 和 \path{human-votes-final-two.json} 记录最终人工判断。\\
 整猫修复 & \path{round3/blind/B/plan/cat-full.json} 与 \path{round3/blind/C/draft/cat-full.json} 留存首次降级；\path{round3/blind/cat-rerun/} 下 B、C 各有 \path{plan/cat-full.json}、试片与 \path{final/cat-full/} 原生导出。\\
 \bottomrule
-\end{tabularx}
-\end{table}
+\end{longtable}
+\endgroup
 
 
 图~\ref{fig:blind-water}、图~\ref{fig:blind-valley}~使用 Rotem Avi-Tal 的佩托湖照片（CC0 1.0）；图~\ref{fig:blind-dish}~使用 Leongsan Tung 的京都餐厅照片（Pexels License）。\path{artifacts/round3/inputs/assets.lock.json} 记录每张公开原图的来源页面、许可、尺寸和摘要。原生 JPEG 的尺寸和摘要见逐文件清单。
 
-\paragraph{核心决策专项证据。} 本轮根目录为 \path{artifacts/core-decisions/}。\path{index.html} 链接每个裁框、风格试片、淘汰原因、同池消融及匿名成片。\path{inputs/manifest.json} 记录固定选区与文件指纹，\path{inputs/CREDITS.md} 记录作者及许可。猫图来自 Alvesgaspar（CC BY-SA 3.0），纪念碑来自美国国家公园管理局（美国公有领域），苹果来自 freestocks.org（CC0），山湖来自 Gorgo（公有领域）。裁切和试色为本项目生成的衍生图。\path{final/desktop-parity.json} 保留两种宿主的逐图数值误差，\path{final/integration.txt} 与 \path{final/live-integration.txt} 为 Android 仪器回执。\path{blind/votes.csv} 为本轮独立评价的空表。
+\paragraph{核心决策专项证据。} 12 月 5 日较早一批的根目录为 \path{artifacts/core-decisions/}。\path{index.html} 链接每个裁框、风格试片、淘汰原因、同池消融及匿名成片。\path{inputs/manifest.json} 记录固定选区与文件指纹，\path{inputs/CREDITS.md} 记录作者及许可。猫图来自 Alvesgaspar（CC BY-SA 3.0），纪念碑来自美国国家公园管理局（美国公有领域），苹果来自 freestocks.org（CC0），山湖来自 Gorgo（公有领域）。裁切和试色为本项目生成的衍生图。\path{final/desktop-parity.json} 保留两种宿主的逐图数值误差，\path{final/integration.txt} 与 \path{final/live-integration.txt} 为 Android 仪器回执。\path{blind/votes.csv} 为该历史专项独立评价的空表。
 
-\path{verified/decision-equivalence.json} 将第二次决策迭代与最终集成修复的 APK 指纹和固定图输出关联；\path{verified/integration.txt}、\path{verified/terrace/report.json} 及同目录原片、风格副本是交付 APK 的独立回执。\path{geometry-quality.csv} 按已标注的保护区域计算覆盖率，\path{fixed-colour-change.csv} 记录原生试片相对原色的逐通道平均绝对差。
+\path{verified/decision-equivalence.json} 将当时的第二次决策迭代与随后集成修复的 APK 指纹和固定图输出关联；\path{verified/integration.txt}、\path{verified/terrace/report.json} 及同目录原片、风格副本是该历史 APK 的独立回执。\path{geometry-quality.csv} 按已标注的保护区域计算覆盖率，\path{fixed-colour-change.csv} 记录原生试片相对原色的逐通道平均绝对差。
+\section{历史人工评价与送评图}
+七张公开照片提供九种拍摄意图，同一张图可以要求保留山谷，也可以突出湖面。每种意图分别运行 A、B、C。三条路径各自请求模型，未固定随机种子。测试按选定裁框裁取全分辨率原图，模拟调整后的取景，再经各版 Android 另存入口导出，共得到 27 份 JPEG。评审对同一行的三张成片使用一致的展示尺寸，逐行打乱路径身份；先看主体与意图是否匹配，再看明暗、色彩和纹理。归档两份投票均标记为同一位用户，六组先评，受色彩核查和试片质检影响的湖面、餐盘按最终展示文件复评。图~\ref{fig:blind-water}~至图~\ref{fig:blind-dish}~采用最终送评拼图，从左到右，湖面组为 B、C、A，山谷组为 A、B、C，餐盘组为 C、B、A。\cite{aicamera-acceptance}
+
+\begin{figure}[H]\centering
+\includegraphics[width=.95\linewidth]{figures/comparisons/peyto-water.jpg}
+\caption{佩托湖湖面取景盲评}\label{fig:blind-water}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=.95\linewidth]{figures/comparisons/peyto-valley.jpg}
+\caption{佩托湖山谷取景盲评}\label{fig:blind-valley}
+\end{figure}
+
+图~\ref{fig:blind-water}~中，A 的裁框从原图宽度的 18\% 到 82\%，下沿到达原图底部；B、C 的横向范围约为 7\% 到 93\%，保留较多岸线和上方环境。三条路径都保留原色，评审将可见的取景差异评为“相当”。图~\ref{fig:blind-valley}~要求保留两侧山脊和山谷出口，三条路径均选全幅原色，核对三份导出字节相同，跳过人工评分。
+
+\begin{figure}[H]\centering
+\includegraphics[width=.95\linewidth]{figures/comparisons/restaurant-dish.jpg}
+\caption{餐盘色彩盲评}\label{fig:blind-dish}
+\end{figure}
+
+图~\ref{fig:blind-dish}~中三条路径均选归一化裁框 $(0.250,0.325,0.860,0.935)$。A 选择 \texttt{SOFT\_FILM}（0.40），B 选择 \texttt{WARM\_LIGHT}（0.60），C 选择 \texttt{CLEAR}（0.385），餐盘轮廓一致，差异集中在暗部和色调，最终仍评为“相当”。本批八组人工评价均为“相当”，另有一组以字节一致结案。在此样本与单人评审条件下，未观察到对联合选片的一致偏好。公开图片、点选意图、匿名顺序及投票见表~\ref{tab:artifact-paths}。
+
+\section{历史组件回归与判据}
+丁批次的 Android 构建生成 46 份按类划分的 JVM XML，合计 323 个用例，失败、错误和跳过均为零。另一份 Python 回归日志记录 40 项通过。丙批次单独运行 \path{CloudCameraSessionInstrumentedTest}，12 项通过。乙批次手机全套仪器回归共 36 项，其中包含当时的 10 项会话用例与 4 项端侧裁框用例。不同执行器、版本及重复覆盖的职责分别计数。\cite{aicamera-acceptance}
+
+\begin{table}[H]
+\centering\small
+\caption{从故障后果选择的代表断言}\label{tab:representative-tests}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.18\linewidth}>{\raggedright\arraybackslash}p{.33\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+职责 & 实现或测试入口 & 输入变化与断言 \\
+\midrule
+裁框与倍率（FR-05、07） & 乙批次端侧裁框仪器用例；丁批次倍率门控测试。 & 给 1.60$\times$ 参考帧，验证裁框可对应 3.20$\times$，像素不足则保留 1.60$\times$；另测变焦回执后需两个时间递增的新帧。 \\
+会话（FR-06、10） & 丙批次 Android 会话仪器测试。 & 扣留主体 42 的响应，点选 43 后释放旧响应；检查当前参考帧仍绑定 43。曝光改变后记录一次构图、两次使用不同源帧的试色。 \\
+风格（FR-08） & \path{FilterControllerTest} & 先手选再注入自动建议，选择保持；快门之后再改强度或推荐，已冻结的拍摄配方保持。 \\
+保存（FR-09） & \path{PhotoSaveResultTest} & 注入两种写入故障，分别断言原片失败时跳过副本，以及副本失败时仍保有成功的原片。 \\
+服务校验（FR-10） & \path{test_service.py}、\path{test_composition.py} & 用过期绑定和不匹配参考帧检查模型调用前的拒绝；用动物标签检查解析为有效物体几何。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+表~\ref{tab:representative-tests}~中的门控测试验证客户端何时可以推进状态。让回执迟到、换掉参考帧或单独使副本失败，都可以只改变一个条件，从而定位失效发生在网络应答、镜头确认还是保存事务。
+
+\section{历史导出计时与路线对照}
+\paragraph{目录配方的保存耗时。} 戊批次在 0.8.1 模拟器中使用四张 $1280\times1706$ 日间 JPEG。第一段计时从调用保存入口前开始，至取得已发布的媒体地址并确认副本成功为止。第二段从调用回看另存入口前开始，至返回并登记新媒体地址为止。后续的重新打开、计算摘要和复制到实验目录在计时区间外。表~\ref{tab:export-times}~列出每张的原始值。四次另存的效果与对应拍摄副本均通过内容摘要比对。这两段测量均从已有图像开始，真机对焦、曝光和快门触发延迟需另行测量。\cite{aicamera-acceptance}
+
+\begin{table}[H]
+\centering\small
+\caption{四张日间附件的逐图保存记录（单位为毫秒）}\label{tab:export-times}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.28\linewidth}>{\raggedright\arraybackslash}p{.27\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+附件标识 & 原片及配方副本保存 & 从原片回看另存 \\
+\midrule
+glass & 216 & 167 \\
+parking & 339 & 168 \\
+path & 310 & 203 \\
+rice & 283 & 230 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+图~\ref{fig:core-cat-results} 用粉框标出参考图中的猫头。上排比较端侧第一次优化与最终导出，下排比较云端冻结版与最终导出。
+
+\begin{figure}[H]\centering
+\includegraphics[width=.94\linewidth]{figures/comparisons/core-crop.jpg}
+\caption{猫头取景的端云迭代对照}\label{fig:core-cat-results}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{2026 年 12 月固定图端侧回放。风格为 Android 复核后的实际选择；末列为当时的最终合法裁框数 / 进入 NIMA 的裁框数。}\label{tab:core-outcomes}
+\begin{tabularx}{\linewidth}{@{}l l l X r@{}}\toprule
+样例 & 分组 & 倍率（旧／新） & 风格（旧／新） & 裁框 \\ \midrule
+咖啡杯碟 & 开发 & 1.06／1.06 & 原色／原色 & 10/6 \\
+纪念碑 & 开发 & 1.00／1.00 & 鲜明风景／原色 & 9/9 \\
+猫头 & 开发 & 1.00／1.63 & 柔和胶片／柔和胶片 & 11/9 \\
+山湖倒影 & 开发 & 1.00／1.00 & 鲜明风景／原色 & 1/1 \\
+双苹果 & 留出 & 1.66／1.66 & 鲜明风景／原色 & 9/7 \\
+全身人像 & 留出 & 1.00／1.00 & 自然清透／原色 & 1/1 \\
+攀岩者 & 留出 & 1.32／1.32 & 鲜明风景／鲜明风景 & 9/8 \\
+夜景市政厅 & 留出 & 1.00／1.00 & 自然清透／自然清透 & 1/1 \\
+\bottomrule\end{tabularx}
+\end{table}
+
+\textbf{试色覆盖和代价。} 历史八图专项的表~\ref{tab:core-outcomes}~对应的八次固定视野回放中，原生试片均为每图 13 张。冻结版、第一次优化和最终版送入 NIMA 的总数分别为 104、104、72；合法 GAIC 裁框总数为 47、51、51；裁图 NIMA 复评数为 44、42、42。用相同 Android 像素在桌面 Chromium 159 重放，51 个 GAIC 裁框、42 个裁图 NIMA 和 72 个固定试片 NIMA 的最大观测分差均为零，八组试片的分数次序一致。这个验证针对同一随包 ONNX 在两种浏览器宿主上的推理；训练框架的原始实现和真机功耗仍待核验。
+
+\begin{figure}[H]\centering
+\includegraphics[width=.80\linewidth]{figures/comparisons/core-looks.jpg}
+\caption{端侧风格迭代对照}\label{fig:core-looks-results}
+\end{figure}
+
+\textbf{视觉观察与未解问题。} 图~\ref{fig:core-looks-results} 自上而下为纪念碑、双苹果和山湖，左列标出选区，中、右列分别为冻结版和最终版成片。在纪念碑图中，两版有相同天际线，变化集中在落日及水面饱和度。双苹果保住选中的红苹果，但右侧绿苹果被画框截断，现有局部标注不能充分表达“保留两个苹果的关系”。山湖仍保留山体与倒影，较轻的鲜明风格因采样像素近似被提前淘汰，较强档未通过 Android 的最终复核，成片改用原色。这是减少复评预算带来的实际取舍。上述观察来自对历史成片的视觉复核。该专项的独立评审表为空，前述八份人工判断属于另一次匿名比较。
+
+\paragraph{动态轨迹的判据。} 佩托湖独立轨迹止于 $1.79394\times$，与建议的 $1.78\times$ 相差约 0.78\%。回放器改用与应用相同的 1.5\% 容差后，系统结束变焦等待并恢复取景校准。另一条轨迹按方案跟随，末 16 帧连续对齐。四段独立回放采用连续三帧交并比至少 0.5 的初锁判据，均未达标，预测框往往大于人工标注的局部。表~\ref{tab:business-tests} 中的初锁 6/6 来自较早的一组输入。泰姬陵遮挡回放每段允许一次规划，观测截止于旧方案撤回。\cite{aicamera-validation,aicamera-acceptance}
+
+\paragraph{候选池中的选择。} 早期八图对照中，云端两版共送审 39 与 36 张试片，各图非原色风格数累计为 16 与 20。猫头在同一候选池中使用旧选择器、纯 NIMA、局部意图排序时，分别选取 $1.00\times$、$1.20\times$ 和 $1.63\times$。整猫案例修正动物类别解析后，顺序路线选择全幅与柔和胶片 0.44，联合路线轻微收紧，采用自然清透 0.385。

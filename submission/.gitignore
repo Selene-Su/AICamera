@@ -2,3 +2,5 @@
 /frontmatter/members.local.tex
 /archive/
 /sample/
+# The original campus archive is kept locally. Its JPEGs are tracked individually.
+/figures/real.zip

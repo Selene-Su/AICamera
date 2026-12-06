@@ -1,0 +1,73 @@
+\chapter{校园现场的取景与成片}
+\label{ch:fieldwork}
+
+\section{从界面读出拍摄进度}
+站在楼前时，拍摄者看到的是整座前庭。近处有铺地和标牌，楼群退在树木之后。手机起初显示“正在比较取景范围，可直接拍摄”。这个状态保留了拍摄者此刻看到的宽景。彩环出现后，界面才给出移动方向。进入倍率确认时，亮框又把计划中的取景边界画在原画面上。到了风格预览，楼面和枝叶已经占据大部分视野。拍摄者先判断向哪里移动，再预估会截取多大范围，最后决定眼前的色彩是否合适。
+
+表~\ref{tab:campus-stages} 汇总三组 Android 真机采样的读数。每组各有一张初始照片、四张过程截图和一张结果照片。以楼群组为例，彩环阶段是 $4.04\times$，倍率确认和风格界面是 $4.38\times$。单写一个“推荐倍率”会丢失这处变化。现有静态画面能定位差异出现在哪两个阶段之间，进一步解释原因还需把两帧绑定到各自的方案记录。屋顶和道路两组在这三个阶段分别显示相同数值。
+
+\begin{table}[htbp]\centering\small
+\caption{三组校园采样逐阶段的界面读数。三组在比较取景时均显示端侧、当前 $1\times$。末列为对齐画面中可读的风格名。}\label{tab:campus-stages}
+\begin{tabularx}{\linewidth}{@{}Xrrrl@{}}
+\toprule
+场景 & 彩环建议 & 倍率确认 & 对齐时显示 & 界面风格 \\
+\midrule
+楼群与前庭 & $4.04\times$ & $4.38\times$ & $4.38\times$ & 明艳 \\
+屋顶落日 & $4.03\times$ & $4.03\times$ & $4.03\times$ & 金色日光 \\
+道路尽头的楼宇 & $4.05\times$ & $4.05\times$ & $4.05\times$ & 金色日光 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+模式菜单中可以看到云端入口（图~\ref{fig:android-views}），上述三组过程截图则明确显示了端侧路线。第~\ref{sec:core-eval} 节的固定图实验让两条路线使用相同的像素、相同的选区和 $3\times$ 上限。现场三组截图所示的建议都超过 $4\times$。把两组材料放在一起看，可以说明倍率受输入与运行条件影响。若要比较端云哪一路更适合现场，还需让两路面对同一场景与同一意图。
+
+采样文件的组织沿用拍摄者为第一组确定的顺序。每组的 00 和 05 分别定位宽景与结果视野。有过程截图时，01 至 04 依次定位比较、指引、确认与风格。\path{submission/figures/real/manifest.csv} 保留原始文件名、画面说明、尺寸和摘要，可以从正文的一张图追溯到压缩包中的原件。消息另附的两幅界面在索引中单列。
+
+\clearpage
+\section{相近的倍率，留下不同的环境线索}
+\label{sec:campus-comparison}
+图~\ref{fig:F07} 把屋顶与道路两组照片按同一顺序排列。屋顶组的宽景里，天台地面与矮墙构成前景，墙角的斜线把目光带向树梢和天际线。收紧取景后，日轮与右侧两栋楼的相对位置更清楚，一段墙顶仍留在下缘，交代了拍摄者所处的位置。两张照片中都能找到矮墙转角和远楼，读者可以借此判断镜头保留了哪部分环境。
+
+\begin{figure}[H]\centering
+\begin{subfigure}[t]{.40\linewidth}\centering
+\includegraphics[width=.80\linewidth]{figures/real/02_all/00.jpg}
+\caption{屋顶宽景}\end{subfigure}\hspace{.02\linewidth}
+\begin{subfigure}[t]{.40\linewidth}\centering
+\includegraphics[width=.80\linewidth]{figures/real/02_all/05.jpg}
+\caption{日落近景}\end{subfigure}
+
+\smallskip
+\begin{subfigure}[t]{.40\linewidth}\centering
+\includegraphics[width=.80\linewidth]{figures/real/03_all/00.jpg}
+\caption{道路宽景}\end{subfigure}\hspace{.02\linewidth}
+\begin{subfigure}[t]{.40\linewidth}\centering
+\includegraphics[width=.80\linewidth]{figures/real/03_all/05.jpg}
+\caption{楼体近景}\end{subfigure}
+\caption{屋顶与道路的取景对照}\label{fig:F07}
+\end{figure}
+
+道路组出现了另一种取舍。宽景中的路面让人看出从哪里走向楼宇，收紧后能辨认楼顶的红字和窗格，道路却退出了画面。两组的确认倍率只差 $0.02\times$，留下的地点线索很不同。若拍摄目的是辨认楼体，树梢上方的局部值得放大。若想交代通往建筑的路线，用户在确认时就有理由保留宽景。
+
+\clearpage
+\section{同一湖畔的横幅与竖幅}
+湖畔三组各保留两张照片。横幅的初始画面容纳了近处铺地、圆形平台、岸边树木和天空。收紧以后，红色地标与平台上的人物更易识别，湖面和对岸的楼仍在同一画面内。竖幅组的初始照片也保留了圆形平台与前景铺地，收紧后红字几乎铺满画面宽度，湖水与倒影仍留在字牌上方。图~\ref{fig:field-lake} 将两组的宽景与结果并列，横向和纵向的边缘都可用画面里的同一标志物来辨认。湖畔组只有照片，能从中比较边缘保留的景物，模式和倍率需另查拍摄记录。
+
+\begin{figure}[H]\centering
+\begin{subfigure}[t]{.46\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/real/04_part/00.jpg}
+\caption{横幅宽景}\end{subfigure}\hspace{.025\linewidth}
+\begin{subfigure}[t]{.46\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/real/04_part/05.jpg}
+\caption{横幅近景}\end{subfigure}
+
+\smallskip
+\begin{subfigure}[t]{.46\linewidth}\centering
+\includegraphics[width=.70\linewidth]{figures/real/06_part/00.jpg}
+\caption{竖幅宽景}\end{subfigure}\hspace{.025\linewidth}
+\begin{subfigure}[t]{.46\linewidth}\centering
+\includegraphics[width=.70\linewidth]{figures/real/06_part/05.jpg}
+\caption{竖幅近景}\end{subfigure}
+\caption{湖畔地标的横竖幅取景}\label{fig:field-lake}
+\end{figure}
+
+屋顶组的天空颜色与日轮大小都发生了变化，取景、测光和调色可能同时起作用。要单独评价“金色日光”，可在同次快门的原片上按所记配方生成副本，固定视野与曝光再比较。要判断彩环是否容易跟随，则需连续录屏，将点选、出现指引、确认倍率和完成对齐的时刻与持机动作对应。

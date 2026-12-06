@@ -1,0 +1,90 @@
+\chapter{系统接口、部署与需求追踪}
+\label{app:implementation}
+
+\section{接口契约与实现位置}
+以工程根目录为起点，端侧字段及输出示例见 \path{modules/camera-b-sdk/docs/API_CONTRACT.md}；\path{server/README.md} 列出云端请求、状态码与配置。默认流程先请求构图，再以对齐后的新画面请求试色。\cite{aicamera-sdk,aicamera-cloud}
+
+\noindent\textbf{规划输入。} 云端请求同时传 \path{session_id}、\path{request_id}、\path{revision}、\path{reference_frame_id}、\path{subject_id} 及 \path{geometry_version}，并附 JPEG、归一化主体框与锚点、参考倍率和设备倍率范围。候选方案可用时，以 \path{plan_id} 将选定裁框、绝对目标倍率与该参考绑定。
+
+\noindent\textbf{试色与失效。} 顺序模式传新帧的 \path{frame_id}、\path{actual_zoom}、\path{source_frame_sha256}，并列出候选配方、渲染版本、试片及其摘要。服务端以候选编号回查实际配方。绑定失配或到期可返回 \texttt{PLAN\_STALE}；修订已被取代可返回 \texttt{REQUEST\_SUPERSEDED}。Android 仍以当前请求和主体判断是否应用响应。
+
+\noindent\textbf{实现入口。} 以 \path{app/src/main/java/com/example/ai_camera/} 为前缀，端侧执行见 \path{camerab/CameraBGuidance.kt}，云端会话见 \path{cloud/CloudCameraSession.kt}，保存事务见 \path{camera/PhotoSaveTransaction.kt}。服务侧对应 \path{server/composition.py}、\path{server/filters.py} 与 \path{server/service.py}。
+
+\section{服务接口与执行约定}
+表~\ref{tab:cloud-api} 列出服务端支持的请求。默认流程依次规划构图、对齐与试色；实验性联合流程则比较带配方的候选构图。顺序流程的客户端构图和滤镜请求总超时分别为 45 秒和 32 秒，服务端对应的业务预算为 36 秒和 24 秒。服务在进程内最多保留最近 1024 份可执行方案，每份最多有效 30 分钟。重启后旧方案失效。\cite{aicamera-cloud}
+\begin{table}[H]
+\centering\small
+\caption{云端接口及返回值的用途}\label{tab:cloud-api}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.44\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+方法与路径 & 关键输入、返回值与约束 \\
+\midrule
+\texttt{GET /health} & 检查进程能否响应，并读取模型标识。实际图像分析需要单独发起请求。 \\
+\texttt{POST /v1/composition} & 接收参考 JPEG、主体几何和请求身份。返回有绑定的裁框、保留原图的决定，或重新取景的原因。 \\
+\texttt{POST /v1/filters} & 以原方案绑定提交稳定新帧的实际倍率和试片。服务核对源帧与试片指纹，从现有编号中返回推荐。 \\
+\texttt{POST /v1/composition/select} & 用于实验性联合选择。根据手机提交的组合试片，确认已提供的构图与风格组合。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{构建、安装与复现实验}\label{sec:release-ops}
+端侧 SDK 与模型随应用打包，Python 服务单独部署。代码~\ref{lst:android-build} 生成 SDK 分发文件并归档 Android 构建。复现报告中的实验可直接使用代码~\ref{lst:android-install} 安装同批应用。服务启动前安装 \path{server/requirements.txt} 中的依赖，在服务端设置兼容接口地址与密钥。代码~\ref{lst:cloud-start} 展示开发机上的连接方式。
+\begin{lstlisting}[caption={生成分发文件并归档 Android 构建},label={lst:android-build}]
+(cd modules/camera-b-sdk && npm ci && npm run build)
+./scripts/fixed-docker-build.sh --archive
+\end{lstlisting}
+
+\begin{lstlisting}[caption={从仓库根目录安装已冻结的演示包},label={lst:android-install}]
+batch=artifacts/report-revision-20261205/build
+(cd "$batch" && sha256sum -c app-debug.apk.sha256)
+./scripts/adb.sh devices -l
+read -r -p 'Device serial: ' SERIAL
+./scripts/adb.sh -s "$SERIAL" install -r "$batch/app-debug.apk"
+\end{lstlisting}
+
+\begin{lstlisting}[caption={启动与核对本机开发服务},label={lst:cloud-start}]
+# In the configured Python environment
+python -m server --port 8787
+# In a second terminal
+curl -fsS http://127.0.0.1:8787/health
+./scripts/adb.sh -s "$SERIAL" reverse tcp:8787 tcp:8787
+\end{lstlisting}
+
+\section{功能需求与业务用例}
+表~\ref{tab:requirements-traceability} 给出需求、实现与测试的对应关系，表~\ref{tab:business-tests} 汇总五组业务用例。历史批次的运行条件列于表~\ref{tab:qa}。\cite{aicamera-source,aicamera-acceptance,aicamera-validation}
+\begin{table}[H]
+\centering\small
+\caption{功能需求、设计入口与测试覆盖}\label{tab:requirements-traceability}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.12\linewidth}>{\raggedright\arraybackslash}p{.15\linewidth}>{\raggedright\arraybackslash}p{.24\linewidth}>{\raggedright\arraybackslash}p{.11\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+需求 & 关联用例 & 设计或实现入口 & 测试 & 已覆盖与待验范围 \\
+\midrule
+FR-01 & UC-01 & 相机与照片发布 & T-01 & 录像返回后的普通拍摄已验证。 \\
+FR-02 & UC-02 & 模式菜单与路由 & T-04 & 端侧、云端入口和两条操作流程有实录。 \\
+FR-03 & UC-02 & 点选与跟踪初始化 & T-02 & 已测标注序列初锁，低纹理覆盖有限。 \\
+FR-04 & UC-02 & 观测更新与身份 & T-02 & 已测掉线和暂停，跨遮挡恢复待验。 \\
+FR-05 & UC-02 & SDK 与云端候选校验 & T-03 & 已测裁框边界和可执行倍率。 \\
+FR-06 & UC-02 & 计划中心投影 & T-03 & 已测模拟运动下的偏心主体对齐。 \\
+FR-07 & UC-02 & 倍率执行与新帧确认 & T-03 & 已测门控与回放，真机镜头待验。 \\
+FR-08 & UC-03 & 滤镜控制与渲染 & T-04 & 预览生效、手动选择和快门快照已测。 \\
+FR-09 & UC-01、UC-04 & 照片保存与回看 & T-01、T-04 & 有原片、副本及部分失败用例。 \\
+FR-10 & UC-02 & 云端会话与重试 & T-05 & 受控异常已测，现场弱网待验。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{五组业务验收及对应证据}\label{tab:business-tests}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.13\linewidth}>{\raggedright\arraybackslash}p{.25\linewidth}>{\raggedright\arraybackslash}p{.24\linewidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+编号／环境 & 输入与操作 & 预期判据 & 实际结果与覆盖 \\
+\midrule
+T-01 甲 & 模拟器录像结束，查看视频并返回相机，随后按普通快门。 & 相机重新可用，新增可读取的原片。 & 验收报告记录新视频及返回后的新原片，后者 93,452 字节。该文件后摄流程通过。 \\
+T-02 甲、丙 & 首次点选后逐帧送入六段标注序列；另在泰姬陵序列遮住拱门。 & 可见时建立并更新跟踪；身份失效时撤下引导。 & 甲的两组逐帧回放各初锁 6/6，后段仍有掉线。丙中旧计划在遮挡后失效，跨遮挡恢复待验。 \\
+T-03 乙、丙 & 从 1.60$\times$ 送入佩托湖参考帧，再按方案平移并改变模拟倍率。 & 按可用像素返回合法绝对倍率，对齐后能进入稳定状态。 & 几何边界仪器用例通过；跟随轨迹到 1.78$\times$，末 16 帧对齐。范围限于模拟运动。 \\
+T-04 乙 & 在模式菜单分别选择端侧、默认云端，点选同一露台，待自动效果出现后拍摄并回看。 & 当前配方随快门冻结，原片和带效果的副本均发布。 & 端侧应用“层次黑白”100\%；云端应用“鲜明风景”72\%，同次原片与副本分别为 208,139、217,807 字节。 \\
+T-05 甲、丙 & 在云端构图等待中按快门；仪器另行扣留旧应答或使首轮规划失败，再重试。 & 等待时可拍；旧应答被丢弃，重试捕获新参考。 & 甲记录等待时拍照并回看；丙的受控会话回归通过，覆盖重选、失败后重试和倍率未确认。 \\
+\bottomrule
+\end{tabularx}
+\end{table}

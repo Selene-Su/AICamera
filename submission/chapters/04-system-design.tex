@@ -1,133 +1,47 @@
-\chapter{系统总体设计}
+\chapter{系统架构与端云双路线}
 \label{ch:system-design}
 
-\section{技术选型与设计原则}
-取景器要同时处理两类时间尺度不同的操作。拍摄者移动手机或按快门时，相机须按当前镜头状态工作。视觉分析则依赖某一时刻的图像，结果可能在主体或机位改变后才返回。因此，分析模块交付建议，相机持有执行权。表~\ref{tab:design-choices}~说明这一划分如何落实到课程版本。\cite{aicamera-source,camerax,aicamera-sdk,aicamera-cloud}
+\section{让两种决策使用同一部相机}
+一次点选涉及两种时间尺度。相机持续接收新的画面，用户随时可能移动、改选主体或按下快门。模型依据点选时的参考画面提出构图，云端还要经历图像上传和服务响应。因此，系统将给出建议的职责交给模型，把是否采用建议的决定留给持有实时状态的手机。普通拍摄、端侧辅助和云端辅助由此可以共享快门。\cite{aicamera-source,camerax}
 
-\begin{table}[H]
-\centering\small
-\caption{主要设计决策与工程依据}\label{tab:design-choices}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.25\linewidth}>{\raggedright\arraybackslash}X@{}}
-\toprule
-决策 & 工程依据及影响 \\
-\midrule
-Android 原生相机与 CameraX & 预览、拍照和分析可以共享取景画幅。客户端可读取实际倍率、相机就绪状态和控制回执，据此决定何时向用户显示下一步。 \\
-随包分发端侧 SDK & 模型、脚本和滤镜资源可随 APK 固定并离线加载。本地 WebView 桥接复用 B SDK 的取景分析与试片排序，输入和返回值均须符合版本化契约。 \\
-独立 Python 服务 & 候选裁图、上游视觉模型调用和响应校验集中在服务端。手机只需连接项目后端，上游凭据与客户端安装包分开管理。 \\
-共享镜头与保存流程 & 普通拍摄、端侧和云端模式共用快门与照片存储。分析等待时仍可拍摄，原片发布成功后才写风格副本，使副本失败时仍有可回看的文件。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
+端云协作可以发生在不同层次。图~\ref{fig:architecture} 上半部以神经网络的中间特征为例，说明一项推理任务如何分在设备与服务器两处计算。AICamera 采用图中下半部的任务分工。左侧将参考图像、点选区域、主体状态和起始倍率交给中间选定的决策路线。端侧运行 GAIC 和 NIMA；选择云端时，手机把参考图或候选照片提交给 Python 服务，由 Qwen3-VL-Plus 参与比较。右侧的相机执行层在两种模式中共用，底部的返回箭头表示手机渲染的试片可送回当前路线参与选片。
 
-\section{系统总体架构}
-图~\ref{fig:architecture}~从一次点选说明组件间传递的信息。相机提供参考图、拍摄时的倍率和当前视口，跟踪组件用同一时刻的主体框与锚点描述拍摄对象。会话向当前选定的分析路径提交这些输入，取得可执行裁框或重新取景的提示。手机将裁框投影到新画面，拍摄者对齐并确认倍率后，客户端才用实际取景复核风格。普通快门可在分析等待期间进入同一条保存路径。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=\linewidth,height=.40\textheight,keepaspectratio]{build/figures/system-architecture.pdf}
-\caption{相机、分析组件与成片保存之间的数据交换}\label{fig:architecture}
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{figures/author/system-overview.png}
+\caption{AICamera 端云架构}\label{fig:architecture}\label{fig:F02}
 \end{figure}
 
-\section{两项核心决策的处理流程}
-图~\ref{fig:core-framing}~中，端侧使用随包的 GAIC（MobileNetV2）给同一画面的多个裁框打分，再由 NIMA（MobileNetV1，AVA 美学权重）复评少数实际裁图。二者经 ONNX Runtime Web 1.22.0 的 WASM 后端运行。云端顺序路径使用 Qwen3-VL-Plus，先解释点选意图，后看实际候选裁图。项目在 SDK 的资源清单中固定模型摘要、上游权重来源和运行时版本。跟踪器负责传递主体和选区，相机控制负责执行获选构图。\cite{core-gaic,core-nima,core-ort,aicamera-sdk,aicamera-cloud}
+这种分工还给比较留下了共同条件。例如，同一张石凳照片在两条路线上都可以保留全幅，即使随后选出的颜色不同，差异也能沿各自的试片集合追溯。相反，若一条路线收紧取景而另一条保留全幅，风格比较所依据的画面就已不同。实验中因此另设固定视野来观察色彩。
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{build/figures/core-framing.pdf}
-\caption{构图决策的双路径。云端无法验证候选编号时，返回带原因的保守结果。}\label{fig:core-framing}
-\end{figure}
+\section{同一拍摄任务的两种解法}
+在构图阶段，两条路线从不同的候选集合出发。端侧的 GAIC 使用 MobileNetV2 骨干网络比较候选布局，再由使用 MobileNetV1 骨干网络的 NIMA 复评少数实际裁片。云端先让 Qwen3-VL-Plus 根据点选解释主体和拍摄范围，由服务去掉超出画幅、镜头能力或像素预算的提案，再把合法裁图送回模型选择。两条路线在这里有一个实质差异。端侧从有限的窗口出发比较布局；云端对内容的理解还会影响哪些窗口被提出。\cite{core-gaic,core-nima,aicamera-sdk,aicamera-cloud}
 
-图~\ref{fig:core-color}~中，端侧接收 Android 原生渲染出的实际像素。云端可以解释场景，但需要在手机可执行的配方中给出色调意图，并在原生试片上选编号。这样可沿同一风格、强度和版本定位到最后写入照片的颜色。原型按五种示例场景分别给两个固定名称，适合验证交互。正式 Android 目录含原色及六款矩阵风格。SDK 资源清单的 45 份 LUT 有各自的作者、授权和摘要，与相机的可执行配方分开计数。\cite{aicamera-sdk,aicamera-source}
+构图一旦改变，画面中天空、肤色和背景的比例也会变化，滤镜选择应当跟随实际视野。沿图~\ref{fig:architecture} 底部的返回路径，两条路线看到的都是手机原生渲染器产生的试片。端侧可在参考裁图上首次试色，并在对齐后的新帧上复核。默认云端流程则等待对齐和曝光稳定，再从同一新帧的试片中选择。固定图实验采用的配方包括原色和六款风格，模型选中的试片编号可以还原为确定的风格与强度。\cite{aicamera-sdk,aicamera-cloud,aicamera-source}
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{build/figures/core-color.pdf}
-\caption{滤镜决策的双路径。端侧计算采样像素差，云端在五张限额内分配试色机会。}\label{fig:core-color}
-\end{figure}
-
-\section{功能模块划分}
-表~\ref{tab:module-roles}~按功能责任列出输入和输出。两个分析模块各自决定推荐内容。推荐能否在当前画面显示、镜头能否执行变焦，以及最终保存哪种效果，均需由持有实时状态的客户端确认。\cite{aicamera-source,aicamera-sdk,aicamera-cloud}
-
-\begin{table}[H]
-\centering\small
-\caption{拍摄链路的模块责任}\label{tab:module-roles}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.20\linewidth}>{\raggedright\arraybackslash}p{.26\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{.13\linewidth}@{}}
-\toprule
-模块 & 输入 & 判断与输出 & 关联 FR \\
-\midrule
-相机采集与控制 & 权限、镜头、画幅和用户操作 & 绑定可用的采集组合，输出取景帧、实际倍率、控制回执及拍摄文件。 & 01、07 \\
-主体检测与跟踪 & 用户点选、检测框和连续帧 & 确认目标身份，输出带时间戳的主体框、锚点和跟踪状态。 & 03、04 \\
-端侧构图 & 转正图像、锚点、像素与倍率预算 & 比较可执行的原位或偏心裁框，返回参考帧标识及建议绝对倍率。 & 02、05 \\
-云端分析 & 参考图或对齐后试片、主体及请求身份 & 校验构图提案或从实际试片中选片，返回方案、原因或错误。 & 02、05、08 \\
-校准与变焦 & 获选裁框、新锚点和镜头回执 & 投影成片框，提示移动、持稳或确认倍率，失锁时暂停。 & 04、06、07 \\
-风格管理与渲染 & 当前帧、自动推荐及手动选择 & 生成预览和带版本的配方，保留手动指定的效果。 & 08 \\
-保存与回看 & 相机原片、拍摄时生效的配方 & 分别发布原片和可选副本，返回可读取的位置和失败信息。 & 01、09、10 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{数据结构与信息流设计}
-图像、主体以及镜头状态须指向同一次观测。例如，换主体前后的两次点选可能具有相同的屏幕坐标；只有标出会话、跟踪身份和帧，才能判断哪一次点选仍然有效。表~\ref{tab:camera-data}~列出沿拍摄链路传递的五类数据。云端框以左上、右下表示边界，端侧 SDK 的取景框使用起点和宽高，宿主在投影前统一为取景坐标。\cite{aicamera-sdk,aicamera-cloud,aicamera-source}
-
-\begin{table}[H]
-\centering\small
-\caption{拍摄数据的坐标、身份和使用时机}\label{tab:camera-data}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.20\linewidth}>{\raggedright\arraybackslash}X@{}}
-\toprule
-数据 & 生成与使用约定 \\
-\midrule
-参考帧 & 保留取景画幅、方向、镜像约定和采样时实际倍率。云端请求带参考帧标识和几何版本，图像转正，框与锚点随图像同步变换。 \\
-主体与锚点 & 主体框描述要保护的区域，锚点是该区域内可随帧跟踪的位置。换主体、变更镜头或缺少同一锚点的可靠观测时，需重新核对方案。 \\
-构图方案 & 裁框确定目标范围和中心，目标倍率决定镜头执行值。云端方案编号绑定主体、参考帧、几何与会话版本，端侧回包须能还原到发起分析的帧。 \\
-风格配方 & 风格标识、强度、配方版本和渲染器版本共同定义效果。自动候选随场景更新，用户锁定的配方可保留至下一次手动选择。 \\
-保存结果 & 分别携带原片与副本的 URI，以及警告或错误。回看可以打开已成功写入的照片，也可从原片另存其他风格。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{系统接口设计}
+\section{画面变化时，建议怎样继续有效}
 \label{sec:design-interface}
-B SDK 包版本为 3.1.0，取景分析 JSON 使用 3.0 契约。Android 经本地桥接调用 \texttt{analyzePhoto}，同时传入图像、主体框、帧号、参考倍率、可达范围和可用像素。宿主验证返回状态及源帧编号，再从构图组或偏心引导项中恢复目标。试片排序失败时可保留已接受的构图和原色。SDK 的 Canvas 接口 \texttt{renderLook} 也面向独立调用方；正式 Android 各种渲染入口见第~\ref{sec:look-rendering}~节。\cite{aicamera-sdk,aicamera-source}
+跟踪一个对象，和沿用刚才针对它的拍摄建议，是两件不同的事。主体框描述哪一部分应尽量保留，锚点提供可以在连续画面中寻找的位置，裁框则规定成片的范围。为了在移动中保持三者的关系，相机为建议保存参考帧、拍摄方向和当时的倍率。从云端返回的结果也要与当前会话、主体和参考帧相符。切换镜头或重新点选会使这些条件变化，界面随即撤下旧提示。
 
-表~\ref{tab:cloud-api}~给出手机与 Python 服务的协作约定。默认路径先确定构图，对齐后再比较风格。设置中开启实验性联合选择时，手机为候选构图生成带配方的组合试片，供服务比较。两种路径都须在收到结果时复核方案身份。\cite{aicamera-cloud,aicamera-source}
+图~\ref{fig:android-views} 是拍摄者在校园道路上取得的两张真机截图。左图打开 AI 菜单，端侧和云端两个入口并列在预览底部，快门仍在原位。右图进入端侧引导，白点标出当前视野中心，彩环落在左上方的楼顶。此时镜头读数仍是 $1\times$，建议值是 $3.11\times$。沿虚线移动可以先改变取景中心，随后采用倍率才会收紧视野。图中路人和车辆仍在移动，用户也可在当前位置直接拍摄。有关帧、方案及服务端状态的约定见附录~\ref{app:implementation}。
 
-\begin{table}[H]
-\centering\small
-\caption{云端接口及返回值的用途}\label{tab:cloud-api}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.44\linewidth}>{\raggedright\arraybackslash}X@{}}
-\toprule
-方法与路径 & 关键输入、返回值与约束 \\
-\midrule
-\texttt{GET /health} & 检查进程能否响应，并读取模型标识。实际图像分析需要单独发起请求。 \\
-\texttt{POST /v1/composition} & 接收参考 JPEG、主体几何和请求身份。返回有绑定的裁框、保留原图的决定，或重新取景的原因。 \\
-\texttt{POST /v1/filters} & 以原方案绑定提交稳定新帧的实际倍率和试片。服务核对源帧与试片指纹，从现有编号中返回推荐。 \\
-\texttt{POST /v1/composition/select} & 用于实验性联合选择。根据手机提交的组合试片，确认已提供的构图与风格组合。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-顺序路径中，客户端为构图和滤镜请求分别配置 45 秒和 32 秒的总超时，服务端相应的默认业务预算为 36 秒和 24 秒，同一请求的模型调用共享预算。服务在单进程内最多保留最近 1024 份可执行方案，每份最多有效 30 分钟。绑定不符、过期或重启后的旧方案须重建，旧版本请求会被拒绝。上游超时或输出无效时，按阶段保留原视野或原色，并向界面提供重试或直接拍摄的操作。接口字段和证据位置见附录~\ref{app:evidence}。\cite{aicamera-cloud,aicamera-source}
-
-\section{界面与交互设计}
-图~\ref{fig:android-views}~记录同一次露台文件后摄测试的四个界面。中央白点固定于取景中心，彩环给出计划成片框的中心。用户对准两者后，主体仍可位于画面一侧。预览显示用户将要拍摄的效果，回看页用已保存的文件确认输出。表~\ref{tab:ui-states}~列出等待、对齐、失效及保存时可执行的操作。\cite{aicamera-source,aicamera-acceptance}
-
-\begin{table}[H]
-\centering\small
-\caption{取景反馈与可执行操作}\label{tab:ui-states}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.22\linewidth}>{\raggedright\arraybackslash}X@{}}
-\toprule
-界面状态 & 用户动作与反馈 \\
-\midrule
-等待分析 & 用户可直接按快门，也可重选主体或退出。结果返回后，仍有效的方案才进入取景器。 \\
-对齐与倍率确认 & 移动手机使白点与彩环重合，按提示持稳并确认建议倍率。实际倍率尚未到位时界面继续等待。 \\
-失锁或请求失败 & 暂停位置提示，可重新点选。服务失败后可按阶段重试，普通拍摄保持可用。 \\
-回看与部分成功 & 拍摄者可查看已保存的原片。风格副本生成失败时提示部分成功，可在回看中从原片另存。 \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{figure}[H]\centering
-\begin{minipage}{.47\linewidth}\centering\includegraphics[height=.33\textheight]{figures/screenshots/terrace-01-mode-picker.png}\par\small 选择模式\end{minipage}%
-\begin{minipage}{.47\linewidth}\centering\includegraphics[height=.33\textheight]{figures/screenshots/terrace-04-calibration.png}\par\small 取景校准\end{minipage}\par\medskip
-\begin{minipage}{.47\linewidth}\centering\includegraphics[height=.33\textheight]{figures/screenshots/terrace-06-live-filters.png}\par\small 滤镜预览\end{minipage}%
-\begin{minipage}{.47\linewidth}\centering\includegraphics[height=.33\textheight]{figures/screenshots/terrace-07-review.png}\par\small 成片回看\end{minipage}
-\caption{0.8.1 第二轮模拟器实录，CameraX 文件后摄输入露台照片，默认云端顺序模式}\label{fig:android-views}
+\begin{figure}[htbp]\centering
+\begin{subfigure}[t]{.47\linewidth}\centering
+\includegraphics[height=.39\textheight]{figures/real/mode/00-mode-picker.jpg}
+\caption{模式选择}\end{subfigure}\hfill
+\begin{subfigure}[t]{.47\linewidth}\centering
+\includegraphics[height=.39\textheight]{figures/real/mode/01-device-guidance.jpg}
+\caption{端侧彩环指引}\end{subfigure}
+\caption{Android 真机模式选择与取景指引}\label{fig:android-views}
 \end{figure}
+
+图中的彩环只在手机仍能定位原锚点时显示。构图规划完成以后，跟踪器还能读到新的主体位置和镜头状态。相机借助这些观测更新指引，既能延续模型选定的偏心构图，也能在目标移出画面时及时撤下提示。
+
+\section{一次点选如何穿过端云接口}
+\label{sec:request-lifetime}
+拍摄者先点楼顶，随即改点路边的树。在取景器里这是两个紧邻的动作，决策模块却可能在第二次点选之后才算完第一个裁框。相机需要在提交时固定输入像素，在结果返回时核实这份结果仍属于当前选择。只做前一项，楼顶的构图可以计算得完全正确，却被画在树上。
+
+端侧桥接器在提交时复制转正的 sRGB 位图，同时记录帧号、主体标识、点选范围和参考倍率。归一化主体框从 Android 的左右上下边界换算成 SDK 的左上角、宽和高。若相机传入的右边界是 0.80、左边界是 0.60，SDK 应读到宽 0.20。若把 0.80 传入宽度字段，候选就会越过画面右边缘。按需创建的 WebView 持有模型运行环境，一次受理一项作业。拍摄者改选后，桥接器立即解除旧作业的有效状态。收到消息时还要核对通道和作业编号，才把裁框或选片结果交回界面。\cite{aicamera-source,aicamera-sdk}
+
+默认云端路线要再处理一种情形。服务已经完成规划，但手机没有收到响应，随后重发了同一个请求。服务用会话、请求编号和修订号识别请求，再以请求内容和推理配置的摘要核对它是否与前一次一致。相同请求仍在执行时，第二个处理线程可以在时限内等待。结果已经就绪且方案仍有效时，可以复用已完成的响应。相同身份携带不同内容会触发校验错误。用户重新点选则会发起新的构图修订，服务在提交结果前再检查修订号，较早开始、较晚完成的任务无法覆盖新方案。\cite{aicamera-cloud}
+
+试色请求还有一项约束。服务端保存选中构图的目标倍率、主体上下文和手机可执行的配方，手机在新视野上拍取试片后带回方案编号。只有属于同一方案的照片才进入该轮比较。这样，通信重试可以节省一次模型调用，而从楼顶改选到树的动作仍会产生一项新的拍摄任务。附录表~\ref{tab:cloud-api} 给出了各请求的入口。

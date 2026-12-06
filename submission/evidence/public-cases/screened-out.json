@@ -1,0 +1,21 @@
+{
+  "id": "bike",
+  "used": false,
+  "reason": "EXIF 转正后双轮原已截边，不能借裁框恢复完整轮缘",
+  "size_encoded": [
+    4128,
+    3096
+  ],
+  "exif_orientation": 6,
+  "display_size": [
+    3096,
+    4128
+  ],
+  "source_sha256": "a3c67eb25304047dbc87df2767a24e413f6a6f964a9dad7c79d6a3bd68ebfc64",
+  "author": "Kevoyugi",
+  "license": "CC BY-SA 4.0",
+  "source_page": "https://commons.wikimedia.org/wiki/File:A_bicycle_next_to_a_wall.jpg",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "file": "artifacts/report-revision-20261205/originals/bike.jpg",
+  "download_time": "2026-12-05T17:26:11.159421+08:00"
+}

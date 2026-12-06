@@ -1,0 +1,26 @@
+表~\ref{tab:new-cases} 列出四组照片的取景倍率和配方，图~\ref{fig:route-results} 从左至右依次呈现池鸭、石凳、猫头和山湖，上排为端侧，下排为默认云端。猫头和石凳呈现出两种不同的效果。猫头的差异首先来自画面边界，而石凳在相同景别下仍有明显的色彩差异。
+
+\begin{table}[H]\centering\small
+\caption{同图两条路线的自动首选。倍率为静态计划值，括号为配方强度。}\label{tab:new-cases}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}\toprule
+输入 & 运行前目标 & 端侧 & 默认云端 \\ \midrule
+池鸭 & 保住整鸭和喙前水面 & 1.45 倍，暖调柔和（0.70） & 全幅，暖调柔和（0.60）\\
+石凳 & 保住两端雕像及石材原色 & 全幅，层次黑白（0.55） & 全幅，自然清透（0.70）\\
+猫头 & 双耳、眼睛和下巴优先 & 1.63 倍，柔和胶片（0.80） & 全幅，自然清透（0.70）\\
+山湖 & 保住雪峰至倒影的上下关系 & 全幅，鲜明风景（0.396） & 1.23 倍，暖调柔和（0.65）\\
+\bottomrule\end{tabularx}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/revision/route-results.jpg}
+\caption{四组样片的端云成片对照}\label{fig:route-results}
+\end{figure}
+
+猫头一例中，端侧从 11 个合法候选中选中约 $1.63\times$ 的偏心框，从 $1280\times783$ 的输入导出 $785\times480$ 的照片。双耳和下巴都在框内，猫脸占据的面积增加；云端保留了前爪与身体所在的全幅。以突出表情为任务，端侧的取舍更贴近预设意图。石凳一例中，两条路线都保留了斜贯画面的座面和两端石雕，但端侧选择的低强度黑白同时消去了草地与地砖的色差。轮廓完整与自然环境色得以保留，在这张照片上是两个独立的判断。
+
+池鸭则让同一成片中的构图和色彩可以分开观察。图~\ref{fig:F06} 的左列保持原色，从上向下看，落叶退出画面，羽纹所占面积增大，喙前的空间也随之变窄。实际留白约为原图宽度的 7\%，低于事先设定的 10\%。右列两幅均使用强度 0.70 的暖调。右下是自动首选，右上把同一配方应用于全幅，以便单独观察水色的变化。云端保留较多水面，选取的暖调也较轻。由此可以具体指出建议满足了哪一项意图，又在哪一处取舍得过多。
+
+\begin{figure}[H]\centering
+\ReportFigure{F06}{\includegraphics[width=.90\linewidth]{figures/revision/duck-factorial.jpg}}
+\caption{池鸭的取景与色彩对照}\label{fig:F06}
+\end{figure}
