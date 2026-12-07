@@ -1,0 +1,26 @@
+[
+  {
+    "ratio": "9:16",
+    "finderPx": "0 0 720 1280",
+    "savedWidth": 720,
+    "savedHeight": 1280,
+    "exifRotation": 90,
+    "viewport": "9\/16"
+  },
+  {
+    "ratio": "1:1",
+    "finderPx": "0 0 720 720",
+    "savedWidth": 960,
+    "savedHeight": 960,
+    "exifRotation": 90,
+    "viewport": "1\/1"
+  },
+  {
+    "ratio": "3:4",
+    "finderPx": "0 0 720 960",
+    "savedWidth": 960,
+    "savedHeight": 1280,
+    "exifRotation": 90,
+    "viewport": "3\/4"
+  }
+]

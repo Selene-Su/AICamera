@@ -2,9 +2,12 @@ package com.example.ai_camera.camerab
 
 import android.app.Activity
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.os.Build
 import android.os.Environment
@@ -13,9 +16,12 @@ import android.provider.MediaStore
 import android.test.InstrumentationTestCase
 import android.view.Choreographer
 import android.view.MotionEvent
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.camera.view.PreviewView
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModelProvider
 import com.example.ai_camera.ai.runtime.CompatibilityTestRunner
 import com.example.ai_camera.BuildConfig
@@ -24,6 +30,8 @@ import com.example.ai_camera.ShotReviewActivity
 import com.example.ai_camera.review.ShotReviewModel
 import com.example.ai_camera.diagnostics.PipelineDiagnostics
 import com.example.ai_camera.filter.FilterPresetId
+import com.example.ai_camera.gallery.GalleryNavigation
+import com.example.ai_camera.ui.ColorPalettePad
 import com.example.ai_camera.ui.CameraScreen
 import com.example.ai_camera.ui.FilterRecommendationTray
 import com.example.ai_camera.camera.ShotRecords
@@ -38,6 +46,170 @@ import java.util.concurrent.TimeUnit
 /** Drives CameraX, the user-facing mode controls and MediaStore, including AVD file cameras. */
 @Suppress("DEPRECATION")
 class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
+    /** Change the real finder, press the shutter, then inspect the published, EXIF-oriented JPEG. */
+    fun testPhotoRatiosMatchLiveFinderAndSavedJpeg() {
+        if (Build.VERSION.SDK_INT < 29) return // Uses the scoped MediaStore originals.
+        val context = instrumentation.targetContext
+        val captureUi = (instrumentation as CompatibilityTestRunner).replayArguments.getString("captureUi") == "true"
+        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val resolver = context.contentResolver
+        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val captures = mutableListOf<android.net.Uri>()
+        val records = ShotRecords(context)
+        try {
+            val screen = ui { descendants(activity.window.decorView).filterIsInstance<CameraScreen>().first() }
+            fun streaming() = screen.shutter.isEnabled && screen.preview.previewStreamState.value == PreviewView.StreamState.STREAMING
+            assertTrue("Camera did not stream", until(25_000) { ui { streaming() } })
+            ui { click(activity, "切换至后置相机") }
+            assertTrue(until(25_000) { ui { streaming() } })
+            val config = screen.resources.configuration
+            val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            val directory = if (captureUi) File(context.filesDir,
+                "camera-viewport/${screen.width}x${screen.height}-${if (night) "night" else "day"}").apply { mkdirs() } else null
+            val rows = JSONArray()
+            for ((label, portraitAspect) in listOf("9:16" to 9.0 / 16, "1:1" to 1.0, "3:4" to .75)) {
+                ui {
+                    assertTrue(click(activity, "展开快捷设置"))
+                    val tile = descendants(screen).first { it.isShown && it.contentDescription?.startsWith("画幅，") == true }
+                    assertTrue(tile.performClick())
+                    val option = descendants(screen).filterIsInstance<TextView>().first { it.isShown && it.isClickable && it.text == label }
+                    assertTrue(option.performClick())
+                    screen.closeTool()
+                }
+                val expected = if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) 1 / portraitAspect else portraitAspect
+                assertTrue("New $label camera stream was not ready", until(25_000) { ui {
+                    streaming() && kotlin.math.abs(screen.preview.width - screen.preview.height * expected) <= 2.0
+                } })
+                val finder = ui { Rect().also { assertTrue(screen.preview.getGlobalVisibleRect(it)) } }
+                awaitLiveFrames(screen)
+                if (label == "9:16") verifyLivePalette(activity, screen, finder, directory)
+                val name = label.replace(':', '-')
+                val previous = photos(context).keys
+                val window = if (directory != null) checkNotNull(instrumentation.uiAutomation.takeScreenshot()) else null
+                // Snapshot the actual texture and press the real shutter on the same main-loop turn.
+                val reference = ui {
+                    checkNotNull(screen.preview.bitmap).also {
+                        assertTrue("Shutter blocked for $label", tapControl(activity, screen.shutter))
+                    }
+                }
+                try {
+                    assertEquals(finder.width(), reference.width)
+                    assertEquals(finder.height(), reference.height)
+                    if (directory != null) {
+                        File(directory, "$name-preview.png").outputStream().use { check(reference.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                        File(directory, "$name-screen.png").outputStream().use { check(checkNotNull(window).compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                    }
+                } finally { window?.recycle(); reference.recycle() }
+                var savedName: String? = null
+                assertTrue("No published $label JPEG", until(30_000) {
+                    savedName = photos(context).keys.firstOrNull { it !in previous && it.endsWith("_original.jpg") }
+                    savedName != null
+                })
+                val id = checkNotNull(resolver.query(collection, arrayOf("_id"), "relative_path = ? AND _display_name = ?",
+                    arrayOf("Pictures/AICamera/", checkNotNull(savedName)), null)).use { check(it.moveToFirst()); it.getLong(0) }
+                val uri = ContentUris.withAppendedId(collection, id)
+                captures.add(uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                checkNotNull(resolver.openInputStream(uri)).use { BitmapFactory.decodeStream(it, null, bounds) }
+                val rotation = checkNotNull(resolver.openInputStream(uri)).use { ExifInterface(it).rotationDegrees }
+                val quarterTurn = rotation == 90 || rotation == 270
+                val width = if (quarterTurn) bounds.outHeight else bounds.outWidth
+                val height = if (quarterTurn) bounds.outWidth else bounds.outHeight
+                assertTrue(width > 0 && height > 0)
+                val viewport = checkNotNull(records.read(uri)).getJSONObject("capture").getString("viewport_aspect")
+                assertEquals(android.util.Rational(finder.width(), finder.height()).toString(), viewport)
+                assertEquals("Saved $label crop differs from the live finder", finder.width().toDouble() / finder.height(),
+                    width.toDouble() / height, .004)
+                rows.put(JSONObject().put("ratio", label).put("finderPx", finder.flattenToString())
+                    .put("savedWidth", width).put("savedHeight", height).put("exifRotation", rotation).put("viewport", viewport))
+                if (directory != null) {
+                    checkNotNull(resolver.openInputStream(uri)).use { source ->
+                        File(directory, "$name-original.jpg").outputStream().use { source.copyTo(it) }
+                    }
+                    File(directory, "metrics.json").writeText(rows.toString(2))
+                }
+                assertTrue(until(8_000) { ui { streaming() } })
+            }
+        } finally {
+            captures.forEach { resolver.delete(it, null, null); records.remove(it) }
+            ui { activity.finish() }
+        }
+    }
+
+    private fun awaitLiveFrames(screen: CameraScreen) {
+        // STREAMING can still describe the previous binding while CameraX replaces its TextureView.
+        // Wait for three distinct producer frames on the same surface after layout has settled.
+        instrumentation.waitForIdleSync()
+        var surface: android.graphics.SurfaceTexture? = null
+        var timestamp = 0L
+        var frames = 0
+        assertTrue("No fresh preview frames after changing ratio", until(20_000) { ui {
+            val texture = descendants(screen.preview).filterIsInstance<TextureView>().firstOrNull { it.isAvailable }
+            val current = texture?.surfaceTexture
+            if (current !== surface) {
+                surface = current
+                timestamp = 0L
+                frames = 0
+            }
+            val next = current?.timestamp ?: 0L
+            if (next > timestamp) { timestamp = next; frames++ }
+            frames >= 3 && screen.shutter.isEnabled && screen.preview.previewStreamState.value == PreviewView.StreamState.STREAMING
+        } })
+    }
+
+    private fun verifyLivePalette(activity: Activity, screen: CameraScreen, finder: Rect, directory: File?) {
+        fun bounds(view: View) = Rect().also {
+            assertTrue("Clipped or hidden: ${view.contentDescription}", view.isShown && view.getGlobalVisibleRect(it))
+            assertEquals(view.width, it.width())
+            assertEquals(view.height, it.height())
+        }
+        // Changing ratio posts a CameraX rebind on the main queue. The control can be
+        // temporarily disabled between the first correctly sized layout and the new OPEN event.
+        val paletteLabel = "打开调色盘"
+        val tapped = until(10_000) { ui {
+            val entry = control(activity, paletteLabel)
+            entry != null && touchable(entry) && screen.shutter.isEnabled &&
+                screen.preview.previewStreamState.value == PreviewView.StreamState.STREAMING && tapControl(activity, entry)
+        } }
+        if (!tapped) {
+            val state = ui {
+                val entry = descendants(screen).first { it.contentDescription == paletteLabel }
+                generateSequence(entry) { it.parent as? View }.joinToString(" / ") {
+                    val rect = Rect(); it.getGlobalVisibleRect(rect)
+                    "${it.javaClass.simpleName} $rect enabled=${it.isEnabled} alpha=${it.alpha} visible=${it.visibility}"
+                }
+            }
+            fail("Could not tap palette after rebind: $state")
+        }
+        assertTrue("Palette did not open", until(5_000) { ui { control(activity, "收起调色") != null } })
+        // The pad glass uses an animated tray. Measure its completed on-screen position.
+        val scale = android.provider.Settings.Global.getFloat(activity.contentResolver, "animator_duration_scale", 1f)
+        SystemClock.sleep((320 * scale).toLong() + 250)
+        instrumentation.waitForIdleSync()
+        ui {
+            val tray = checkNotNull(control(activity, "推荐与调色托盘"))
+            val panel = bounds(tray)
+            val nav = bounds(descendants(screen).filterIsInstance<GalleryNavigation>().single())
+            val shutter = bounds(screen.shutter)
+            assertTrue(panel.contains(bounds(descendants(tray).filterIsInstance<ColorPalettePad>().first { it.isShown })))
+            assertFalse("Palette obscures shutter: $panel / $shutter", Rect.intersects(panel, shutter))
+            assertFalse("Palette obscures navigation: $panel / $nav", Rect.intersects(panel, nav))
+            assertFalse("Shutter obscures navigation: $shutter / $nav", Rect.intersects(shutter, nav))
+            assertEquals(finder, bounds(screen.preview))
+        }
+        if (directory != null) {
+            val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                File(directory, "9-16-palette.png").outputStream().use { check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { screenshot.recycle() }
+        }
+        assertTrue(ui { tapControl(activity, checkNotNull(control(activity, "收起调色"))) })
+        assertTrue("Manual palette did not close", until(5_000) { ui {
+            control(activity, "推荐与调色托盘") == null && bounds(screen.preview) == finder
+        } })
+    }
+
     fun testRearWheelProducesTheDisplayedHighZoomCrop() {
         val context = instrumentation.targetContext
         if (Build.VERSION.SDK_INT < 29) return

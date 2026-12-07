@@ -105,6 +105,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private val glass = if (dark) 0xc6181716.toInt() else 0xeef8f8f8.toInt()
     private val glassEdge = if (dark) CameraSpectrum.edge else 0x38919b9f
     private val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Three 51dp mode slots remain fully readable beside the landscape shutter.
+    private val landscapeDockWidth = dp(153)
     private val prefs = context.getSharedPreferences("camera-viewfinder", Context.MODE_PRIVATE)
     private var hardware = CameraState()
     private var activeTool: Tool? = null
@@ -168,8 +170,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         }
     }.apply { visibility = if (prefs.getBoolean("grid", false)) VISIBLE else GONE }
     val permissionHint = text("正在打开相机", 15f).apply {
-        setPadding(dp(24), 0, dp(24), 0)
-        setBackgroundColor(surface)
+        setPadding(dp(18), dp(8), dp(18), dp(8))
+        minimumHeight = dp(48)
+        background = rounded(glass, 24)
         setOnClickListener { actions.permission() }
     }
     val status = text("", 14f).apply {
@@ -188,7 +191,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         setPadding(dp(10), dp(5), dp(10), dp(5))
         visibility = GONE
     }
-    private val shutterFace = ShutterDrawable(dark = dark)
+    private val shutterFace = ShutterDrawable()
     val shutter = Button(context).apply {
         text = ""
         background = shutterFace
@@ -208,7 +211,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private val thumbnail = ImageView(context).apply {
         setOnClickListener { actions.openRecent() }
         isEnabled = false
-        scaleType = ImageView.ScaleType.CENTER_CROP
+        scaleType = ImageView.ScaleType.CENTER
+        setImageDrawable(iconDrawable(CameraIcon.GALLERY, colors.secondary))
         background = rounded(controlFill, 9)
         clipToOutline = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -309,15 +313,23 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         visibility = GONE
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    private val zoomRail = row().apply { gravity = Gravity.CENTER; background = rounded(glass, 24) }
+    private val zoomRail = row().apply { gravity = Gravity.CENTER }
+    private val zoomScroll = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        background = rounded(glass, 24)
+        clipToOutline = true
+        addView(zoomRail)
+    }
     private val finderControls = FrameLayout(context)
     private val toolLayer = FrameLayout(context).apply { visibility = GONE; setOnClickListener { closeTool() } }
     private val inlinePanel = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
-    private val modeHandle = View(context).apply { background = rounded(if (dark) Color.LTGRAY else Color.DKGRAY, 2) }
     private var adjustmentRuler: View? = null
-    private val photoMode = CameraModeStrip(context, ::selectCaptureMode)
+    private val photoMode = CameraModeStrip(context, ::selectCaptureMode).apply { background = rounded(glass, 22) }
     private val dock = FrameLayout(context)
-    private val finderArea = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+    private val finderArea = FrameLayout(context)
+    private val safeArea = FrameLayout(context)
+    private val workArea = FrameLayout(context)
+    private var navigation: View? = null
     private val captures = FrameLayout(context)
     private val trayCameraControls = FrameLayout(context)
     private val modeAdjustment = row().apply {
@@ -354,27 +366,30 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     ).apply { background = trayGlass }
 
     init {
-        setBackgroundColor(surface)
-        ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
+        // Only the selected sensor crop is drawn here. Keep the space beyond its edge neutral
+        // in both themes, including when a square or 4:3 shot leaves room for the controls.
+        setBackgroundColor(0xff151618.toInt())
+        val frameGravity = if (landscape) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        addView(frame, LayoutParams(-1, -1, frameGravity))
+        addView(safeArea, LayoutParams(-1, -1))
+        safeArea.addView(workArea, LayoutParams(-1, -1))
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(safe.left, if (landscape) safe.top else 0, safe.right, if (landscape) safe.bottom else 0)
-            if (!landscape) {
-                toolbar.setPadding(toolbar.paddingLeft, safe.top, toolbar.paddingRight, 0)
-                dock.setPadding(0, 0, 0, safe.bottom)
-                quickPanel.setPadding(0, safe.top, 0, safe.bottom)
-            }
-            insets
+            safeArea.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
         }
         val shell = LinearLayout(context).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-        addView(shell, LayoutParams(-1, -1))
+        workArea.addView(shell, LayoutParams(-1, -1))
         val cameraColumn = column()
         if (landscape) shell.addView(cameraColumn, LinearLayout.LayoutParams(0, -1, 1f))
         val column = if (landscape) cameraColumn else shell
-        toolbar.setPadding(dp(8), 0, dp(8), 0)
+        toolbar.setPadding(dp(4), 0, dp(4), 0)
+        toolbar.background = rounded(glass, 24)
         buildToolbar()
-        column.addView(toolbar, LinearLayout.LayoutParams(-1, dp(52)))
+        column.addView(toolbar, size(-1, 48).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6); bottomMargin = dp(4)
+        })
         column.addView(finderArea, LinearLayout.LayoutParams(-1, 0, 1f))
-        finderArea.addView(frame, LayoutParams(-1, -1, Gravity.CENTER))
         frame.addView(lookLayer)
         lookLayer.addView(preview)
         frame.addView(comparison)
@@ -387,13 +402,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         frame.addView(compositionGrid)
         frame.addView(overlay)
         frame.addView(focusRing, place(64, 64, Gravity.TOP or Gravity.LEFT))
-        frame.addView(permissionHint)
+        frame.addView(permissionHint, place(-2, -2, Gravity.CENTER).apply { leftMargin = dp(12); rightMargin = dp(12) })
         finderArea.addView(finderControls)
-        frame.addView(lockLabel, place(96, 30, Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(6); leftMargin = dp(6) })
-        frame.addView(aiLens, place(-2, -2, Gravity.BOTTOM or Gravity.LEFT).apply {
+        finderArea.addView(lockLabel, place(96, 30, Gravity.TOP or Gravity.LEFT).apply { topMargin = dp(52); leftMargin = dp(8) })
+        finderArea.addView(aiLens, place(-2, -2, Gravity.BOTTOM or Gravity.LEFT).apply {
             leftMargin = dp(12); bottomMargin = dp(114)
         })
-        frame.addView(guidePill, place(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) })
+        finderArea.addView(guidePill, place(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(6) })
         guidePill.minimumHeight = dp(36)
         guidePill.addView(guideIcon, size(16, 16).apply { marginEnd = dp(6) })
         status.textSize = 12.5f
@@ -403,7 +418,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         finderControls.addView(applyZoom, actionRow(44))
         finderControls.addView(aiPicker, actionRow(48))
         finderControls.addView(recoveryActions, actionRow(44).apply { bottomMargin = dp(60) })
-        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGuideWidth() }
+        finderArea.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGuideWidth() }
         frame.addView(captureLabel, place(-1, 68, Gravity.CENTER))
         listOf(exposureButton, filterButton, beautyButton).forEach { it.background = finderBackground(false) }
         finderControls.addView(exposureButton, corner(Gravity.LEFT, 8))
@@ -413,7 +428,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         })
         finderControls.addView(aiButton, corner(Gravity.RIGHT, 60))
         finderControls.addView(beautyButton, corner(Gravity.LEFT, 60))
-        finderControls.addView(zoomRail, place(-2, 44, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = dp(8) })
+        finderControls.addView(zoomScroll, actionRow(44).apply { leftMargin = dp(68); rightMargin = dp(68) })
         // Guide options are accessed from the hint; the action row stays free for zoom and filters.
         finderArea.addView(liveFilms, floatingFilmRow())
 
@@ -421,14 +436,14 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         zoom.onDismiss = { closeTool() }
         finderArea.addView(toolLayer)
         setupDock()
-        addView(trayCameraControls, LayoutParams(-1, -1))
-        addView(paletteTray, LayoutParams(-1, dp(136), Gravity.BOTTOM).apply {
-            if (landscape) rightMargin = dp(112)
+        workArea.addView(trayCameraControls, LayoutParams(-1, -1))
+        workArea.addView(paletteTray, LayoutParams(-1, dp(136), Gravity.BOTTOM).apply {
+            if (landscape) rightMargin = landscapeDockWidth
         })
-        addView(quickPanel, LayoutParams(-1, -1))
-        addView(guideSession, LayoutParams(-1, -1))
-        if (landscape) shell.addView(dock, LinearLayout.LayoutParams(dp(112), -1))
-        else shell.addView(dock, LinearLayout.LayoutParams(-1, dp(154)))
+        workArea.addView(quickPanel, LayoutParams(-1, -1))
+        workArea.addView(guideSession, LayoutParams(-1, -1))
+        if (landscape) shell.addView(dock, LinearLayout.LayoutParams(landscapeDockWidth, -1))
+        else shell.addView(dock, size(-1, 128))
         setSliderListener(intensity) { actions.filterIntensity(it / 100f) }
         setSliderListener(beautyRuler, actions.setBeauty)
         updateLook(false, 0)
@@ -438,20 +453,29 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         renderAvailability()
     }
 
+    fun attachNavigation(bar: View) {
+        navigation?.let(safeArea::removeView)
+        navigation = bar
+        bar.background = rounded(glass, 30)
+        bar.isClickable = true
+        bar.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        safeArea.addView(bar, place(232, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(3) })
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val availableHeight = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
-        paletteTray.fit(availableHeight, if (landscape) 0 else dock.paddingBottom)
-        if (!landscape) {
-            val width = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-            val height = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
-            val minToolbar = maxOf(dp(50), toolbar.paddingTop + dp(44))
-            val minDock = maxOf((width * .39f).roundToInt().coerceIn(dp(138), dp(168)), dp(116) + dock.paddingBottom)
-            val finder = minOf((width * 4f / 3).roundToInt(), (height - minToolbar - minDock).coerceAtLeast(0))
-            val chrome = height - finder
-            val top = (chrome / 2.9f).roundToInt().coerceIn(minToolbar, maxOf(minToolbar, chrome - minDock))
-            toolbar.layoutParams.height = top
-            dock.layoutParams.height = (chrome - top).coerceAtLeast(0)
-        }
+        val width = (MeasureSpec.getSize(widthMeasureSpec) - safeArea.paddingLeft - safeArea.paddingRight).coerceAtLeast(0)
+        val height = MeasureSpec.getSize(heightMeasureSpec) - safeArea.paddingTop - safeArea.paddingBottom
+        val navSpace = navigation?.let { bar ->
+            val barWidth = minOf(dp(232), width)
+            bar.layoutParams.width = barWidth
+            bar.measure(MeasureSpec.makeMeasureSpec(barWidth, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
+            bar.measuredHeight + dp(6)
+        } ?: 0
+        (workArea.layoutParams as LayoutParams).bottomMargin = navSpace
+        val controlWidth = (width - if (landscape) landscapeDockWidth else 0).coerceAtLeast(0)
+        toolbar.layoutParams.width = minOf((controlWidth - dp(12)).coerceAtLeast(0), dp(304))
+        if (!landscape) photoMode.layoutParams.width = minOf((width - dp(32)).coerceAtLeast(0), dp(300))
+        paletteTray.fit((height - navSpace).coerceAtLeast(0), 0)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -460,10 +484,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         if (landscape) {
             dock.addView(photoMode, place(-1, 44, Gravity.TOP).apply { topMargin = dp(4) })
             dock.addView(shutter, place(68, 68, Gravity.CENTER))
-            dock.addView(thumbnail, place(38, 38, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(54) })
-            dock.addView(flip, place(50, 50, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) })
+            dock.addView(thumbnail, place(48, 48, Gravity.BOTTOM or Gravity.LEFT).apply { leftMargin = dp(5); bottomMargin = dp(8) })
+            dock.addView(flip, place(48, 48, Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = dp(5); bottomMargin = dp(8) })
         } else {
-            dock.addView(modeHandle, place(22, 2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
             dock.addView(photoMode, dockModePosition())
             dock.addView(modeAdjustment, place(-1, 54, Gravity.TOP))
             dock.addView(captures, place(-1, 70, Gravity.TOP))
@@ -474,7 +497,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         }
     }
 
-    private fun dockModePosition() = place(-1, 44, Gravity.TOP).apply { topMargin = dp(9) }
+    private fun dockModePosition() = place(-1, 44, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+        leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(2)
+    }
 
     private fun positionDockCaptures() {
         if (captures.parent !== dock) return
@@ -659,7 +684,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     fun showLastPhoto(bitmap: Bitmap?) {
-        thumbnail.setImageBitmap(bitmap)
+        if (bitmap == null) {
+            thumbnail.scaleType = ImageView.ScaleType.CENTER
+            thumbnail.setImageDrawable(iconDrawable(CameraIcon.GALLERY, colors.secondary))
+        } else {
+            thumbnail.scaleType = ImageView.ScaleType.CENTER_CROP
+            thumbnail.setImageBitmap(bitmap)
+        }
         thumbnail.isEnabled = bitmap != null
         thumbnail.contentDescription = if (bitmap != null) "查看最近成片" else null
         thumbnail.importantForAccessibility = if (bitmap == null) IMPORTANT_FOR_ACCESSIBILITY_NO else IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -709,7 +740,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         aiButton.contentDescription = if (aiEnabled) "关闭 AI 构图模式" else if (choosingAi) "收起 AI 模式选择" else "开启 AI 构图模式"
         val params = aiButton.layoutParams as? LayoutParams
         val offset = dp(if (assisted) 8 else 60)
-        if (params != null && params.bottomMargin != offset) { params.bottomMargin = offset; aiButton.layoutParams = params }
+        if (!trayVisible && params != null && params.bottomMargin != offset) { params.bottomMargin = offset; aiButton.layoutParams = params }
         enabled(deviceMode, deviceAiAvailable)
         deviceMode.text = if (deviceAiAvailable) "端侧模式" else "仅后摄"
         cloudMode.text = if (cloudAiAvailable) "云端模式" else "配置云端"
@@ -833,7 +864,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         finderControls.visibility = if (unobstructed && guideSession.visibility != VISIBLE) VISIBLE else GONE
         listOf(exposureButton, filterButton, beautyButton).forEach { it.visibility = if (assisted) GONE else VISIBLE }
         aiLens.visibility = if (active && p?.phase !in listOf(GuideVisualPhase.ZOOM, GuideVisualPhase.ALIGNED, GuideVisualPhase.SETTLING)) VISIBLE else GONE
-        zoomRail.visibility = if (picker) GONE else VISIBLE
+        zoomScroll.visibility = if (picker) GONE else VISIBLE
         if (active) updateAiLens()
         aiPicker.visibility = if (picker) VISIBLE else GONE
         val showFilmRow = show && !aiPaused && analysisAvailable
@@ -865,6 +896,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val editing = activeTool == Tool.PALETTE && (openedOffer == null || validComparison) && !busy && remainingSeconds == 0 &&
             quickPanel.visibility != VISIBLE && guideSession.visibility != VISIBLE
         displayLiveFilms(hasFilms, holdingFilms, planId, editing)
+        paletteButton.visibility = if (trayVisible) GONE else VISIBLE
         val offerZoom = show && !aiPaused && canApply && p?.phase == GuideVisualPhase.ZOOM && !p.uncertain
         applyZoom.visibility = if (offerZoom) VISIBLE else GONE
         if (offerZoom) {
@@ -966,16 +998,12 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         if (visible) {
             paletteTray.mountRail()
             liveFilms.background = null
+            aiButton.layoutParams = place(48, 48, Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(8) }
             if (!landscape) {
                 dock.visibility = INVISIBLE
-                // The raised lens switch occupies the original AI button's lower-right corner.
-                aiButton.layoutParams = place(44, 44, Gravity.TOP or Gravity.LEFT).apply {
-                    leftMargin = dp(22); topMargin = dp(10)
-                }
                 captures.translationY = 0f
                 mount(trayCameraControls, captures, place(-1, 70, Gravity.BOTTOM))
-                mount(trayCameraControls, photoMode, place(-1, 44, Gravity.BOTTOM))
-                photoMode.background = rounded(glass, 20)
+                mount(trayCameraControls, photoMode, dockModePosition().apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL })
             }
         } else {
             paletteTray.hide()
@@ -984,11 +1012,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             // Insert below toolLayer so an inactive comparison row cannot intercept tool gestures.
             finderArea.addView(liveFilms, finderArea.indexOfChild(toolLayer), floatingFilmRow())
             liveFilms.background = aiGlass()
+            aiButton.layoutParams = corner(Gravity.RIGHT, if ((choosingAi || aiEnabled) && guideLensAvailable) 8 else 60)
             if (!landscape) {
-                aiButton.layoutParams = corner(Gravity.RIGHT, if ((choosingAi || aiEnabled) && guideLensAvailable) 8 else 60)
                 mount(dock, captures, place(-1, 70, Gravity.TOP))
                 mount(dock, photoMode, dockModePosition())
-                photoMode.background = null
                 positionDockCaptures()
                 photoMode.translationY = 0f
                 photoMode.visibility = if (activeTool == null) VISIBLE else GONE
@@ -1036,14 +1063,14 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun openGuideSession() {
         guideSession.show()
-        getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        setBackgroundAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
         updateGuideSession()
         updateGuide(canApplyZoom)
     }
 
     private fun closeGuideSession() {
         guideSession.visibility = GONE
-        getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        setBackgroundAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO)
         updateGuide(canApplyZoom)
         guidePill.requestFocus()
     }
@@ -1064,7 +1091,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     private fun updateGuideWidth() {
-        if (frame.width > 0) status.maxWidth = (frame.width - dp(76)).coerceAtLeast(dp(32))
+        if (finderArea.width > 0) status.maxWidth = (finderArea.width - dp(if (trayVisible) 164 else 76)).coerceAtLeast(dp(32))
     }
 
     fun updateFilter(state: FilterUiState, analysisAvailable: Boolean) {
@@ -1185,12 +1212,17 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun positionZoomRail(compact: Boolean) {
         compactZoomRail = compact
-        val params = zoomRail.layoutParams as? LayoutParams ?: return
-        val gravity = Gravity.BOTTOM or if (compact) Gravity.LEFT else Gravity.CENTER_HORIZONTAL
+        val params = zoomScroll.layoutParams as? LayoutParams ?: return
+        val gravity = when {
+            trayVisible -> Gravity.TOP or Gravity.RIGHT
+            compact -> Gravity.BOTTOM or Gravity.LEFT
+            else -> Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        }
         if (params.gravity != gravity) {
             params.gravity = gravity
-            params.leftMargin = if (compact) dp(8) else 0
-            zoomRail.layoutParams = params
+            params.leftMargin = if (compact || trayVisible) dp(8) else dp(68)
+            params.rightMargin = params.leftMargin
+            zoomScroll.layoutParams = params
         }
         val selected = closestPreset()
         for ((value, button) in zoomButtons) button.visibility = if (!compact || selected == value) VISIBLE else GONE
@@ -1221,7 +1253,6 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         activeTool = null
         openedOffer = null
         needsFilterFrames = false
-        modeHandle.visibility = VISIBLE
         inlinePanel.removeAllViews()
         adjustmentRuler = null
         comparison.setFrames(null, null)
@@ -1268,7 +1299,6 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         inlinePanel.removeAllViews()
         modeAdjustment.removeAllViews()
         adjustmentRuler = null
-        modeHandle.visibility = GONE
         photoMode.visibility = GONE
         modeAdjustment.visibility = if (landscape) GONE else VISIBLE
         val deck = if (landscape) inlinePanel else modeAdjustment
@@ -1399,7 +1429,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             null -> {
                 toolbar.addView(flash, weighted(48))
                 toolbar.addView(motion, weighted(48))
-                toolbar.addView(more, LinearLayout.LayoutParams(0, dp(48), 4.5f))
+                toolbar.addView(more, weighted(48))
                 toolbar.addView(hdr, weighted(48))
                 toolbar.addView(colorStyle, weighted(48))
             }
@@ -1421,7 +1451,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     internal fun openQuickTools(settings: Boolean = false) {
         closeTool()
         quickPanel.open(settings)
-        getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        setBackgroundAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
         refreshQuickPanel()
         dock.visibility = INVISIBLE
         more.rotation = 180f
@@ -1441,7 +1471,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         if (toolbarPicker == null && quickPanel.visibility != VISIBLE) return false
         toolbarPicker = null
         quickPanel.dismiss()
-        getChildAt(0).importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        setBackgroundAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO)
         buildToolbar()
         dock.visibility = VISIBLE
         more.rotation = 0f
@@ -1449,6 +1479,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         more.contentDescription = "展开快捷设置"
         renderAvailability()
         return true
+    }
+
+    private fun setBackgroundAccessibility(importance: Int) {
+        frame.importantForAccessibility = importance
+        workArea.getChildAt(0).importantForAccessibility = importance
+        trayCameraControls.importantForAccessibility = importance
+        paletteTray.importantForAccessibility = importance
     }
 
     private fun flashGlyph(mode: PhotoFlash) = when (mode) {
@@ -1535,7 +1572,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private fun size(w: Int, h: Int) = LinearLayout.LayoutParams(dp(w), dp(h))
     private fun weighted(h: Int) = LinearLayout.LayoutParams(0, dp(h), 1f)
     private fun place(w: Int, h: Int, gravity: Int) = LayoutParams(dp(w), dp(h), gravity)
-    private fun corner(side: Int, offset: Int) = place(44, 44, Gravity.BOTTOM or side).apply {
+    private fun corner(side: Int, offset: Int) = place(48, 48, Gravity.BOTTOM or side).apply {
         bottomMargin = dp(offset); leftMargin = dp(16); rightMargin = dp(16)
     }
 

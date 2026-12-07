@@ -1,0 +1,96 @@
+{
+  "coordinateSpace": "window pixels",
+  "portrait": true,
+  "animatorDurationScale": 1,
+  "animationsEnabled": true,
+  "frames": [
+    {
+      "phase": "collapsed",
+      "uptimeOffsetMs": 1105,
+      "tray": "[0,1008][720,1280]",
+      "shutterRow": "[0,846][720,986]",
+      "shutter": "[290,846][430,986]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "opening",
+      "uptimeOffsetMs": 8468,
+      "tray": "[0,1008][720,1280]",
+      "shutterRow": "[0,846][720,986]",
+      "shutter": "[290,846][430,986]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "opening",
+      "uptimeOffsetMs": 8509,
+      "tray": "[0,888][720,1280]",
+      "shutterRow": "[0,726][720,866]",
+      "shutter": "[290,726][430,866]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "opening",
+      "uptimeOffsetMs": 9306,
+      "tray": "[0,790][720,1280]",
+      "shutterRow": "[0,628][720,768]",
+      "shutter": "[290,628][430,768]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9411,
+      "tray": "[0,790][720,1280]",
+      "shutterRow": "[0,628][720,768]",
+      "shutter": "[290,628][430,768]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9450,
+      "tray": "[0,910][720,1280]",
+      "shutterRow": "[0,748][720,888]",
+      "shutter": "[290,748][430,888]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9542,
+      "tray": "[0,987][720,1280]",
+      "shutterRow": "[0,825][720,965]",
+      "shutter": "[290,825][430,965]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9598,
+      "tray": "[0,1002][720,1280]",
+      "shutterRow": "[0,840][720,980]",
+      "shutter": "[290,840][430,980]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9641,
+      "tray": "[0,1005][720,1280]",
+      "shutterRow": "[0,843][720,983]",
+      "shutter": "[290,843][430,983]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9704,
+      "tray": "[0,1007][720,1280]",
+      "shutterRow": "[0,845][720,985]",
+      "shutter": "[290,845][430,985]",
+      "rowToTrayGapPx": 22
+    },
+    {
+      "phase": "closing",
+      "uptimeOffsetMs": 9813,
+      "tray": "[0,1008][720,1280]",
+      "shutterRow": "[0,846][720,986]",
+      "shutter": "[290,846][430,986]",
+      "rowToTrayGapPx": 22
+    }
+  ]
+}
