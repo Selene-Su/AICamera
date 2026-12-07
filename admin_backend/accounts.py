@@ -1,18 +1,14 @@
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import Account, AdminAction, MobileSession
+from .permissions import require_staff
 
 
 class StateConflict(Exception):
     pass
-
-
-def require_staff(actor, permission):
-    if not (actor.is_active and actor.is_staff and actor.has_perm("admin_backend." + permission)):
-        raise PermissionDenied
 
 
 def create_camera_account(actor, username, password):

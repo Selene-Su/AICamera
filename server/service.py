@@ -10,48 +10,14 @@ import time
 import uuid
 
 from . import composition, filters, joint
-from .qwen import MODEL_NAME, remaining_time, request_deadline
-from .validation import Invalid, ModelError, StalePlan, binding, identifier, object_value
+from .protocol import FAILURE_REASONS, MODEL_NAME
+from .qwen import remaining_time, request_deadline
+from .validation import Invalid, ModelError, RequestIdentity, StalePlan, binding, identifier, object_value
 
 logger = logging.getLogger(__name__)
 PLAN_TTL = 1800
 STATE_LIMIT = 1024
-IDENTITY_FIELDS = ("session_id", "request_id", "revision")
 CACHE_VERSION = "cloud-delivery-1"
-FAILURE_REASONS = {"UPSTREAM_TIMEOUT", "UPSTREAM_RATE_LIMITED", "UPSTREAM_UNAVAILABLE", "INVALID_MODEL_OUTPUT"}
-
-
-@dataclass(frozen=True)
-class RequestIdentity:
-    session_id: str
-    request_id: str
-    revision: int
-    account_id: int | None = None
-
-    @classmethod
-    def read(cls, body, *, account_id=None):
-        if account_id is None and not any(name in body for name in IDENTITY_FIELDS):
-            return None
-        revision = body.get("revision")
-        if type(revision) is not int or not 0 <= revision <= (2**53 - 1):
-            raise Invalid("invalid revision")
-        return cls(identifier(body.get("session_id"), "session_id"),
-                   identifier(body.get("request_id"), "request_id"), revision, account_id)
-
-    @property
-    def session_key(self):
-        return self.account_id, self.session_id
-
-    @property
-    def owner(self):
-        return self.account_id, self.session_id, self.revision
-
-    @property
-    def key(self):
-        return self.account_id, self.session_id, self.request_id
-
-    def json(self):
-        return {"session_id": self.session_id, "request_id": self.request_id, "revision": self.revision}
 
 
 @dataclass

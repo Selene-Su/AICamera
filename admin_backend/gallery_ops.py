@@ -2,12 +2,13 @@
 import hashlib
 import io
 import json
+import logging
 
 from django.db import transaction
 from django.utils import timezone
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .models import AdminAction, Theme, Work, WorkMedia
+from .permissions import has_staff_permission
 
 
 MAX_UPLOAD = 2 * 1024 * 1024
@@ -27,7 +28,7 @@ def work_not_found():
 
 
 def require_staff(actor, permission):
-    if not (actor.is_active and actor.is_staff and actor.has_perm("admin_backend." + permission)):
+    if not has_staff_permission(actor, permission):
         raise GalleryError("PERMISSION_DENIED", "当前职员无此操作权限", 403)
 
 
@@ -135,20 +136,26 @@ def moderate_work(actor, work_id, action, version, reason=""):
 
 
 def jpeg_variant(photo, edge, byte_limit):
+    from PIL.Image import Resampling
+
     resized = photo.copy()
-    resized.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+    resized.thumbnail((edge, edge), Resampling.LANCZOS)
     while True:
         for quality in (88, 72, 55):
             stream = io.BytesIO()
             resized.save(stream, "JPEG", quality=quality, optimize=True)
             if stream.tell() <= byte_limit:
                 return stream.getvalue()
-        resized.thumbnail(tuple(max(1, side * 3 // 4) for side in resized.size), Image.Resampling.LANCZOS)
+        resized.thumbnail(tuple(max(1, side * 3 // 4) for side in resized.size), Resampling.LANCZOS)
 
 
 def prepare_photo(raw):
-    if len(raw) > MAX_UPLOAD:
-        raise GalleryError("IMAGE_TOO_LARGE", "分享图超过 2 MiB", 413)
+    # Only a new submission needs the image codecs. Existing images are served from storage.
+    try:
+        from PIL import Image, ImageOps, UnidentifiedImageError
+    except ImportError as error:
+        logging.getLogger(__name__).exception("Gallery image codecs unavailable")
+        raise GalleryError("IMAGE_PROCESSING_UNAVAILABLE", "暂时无法处理分享图", 503) from error
     try:
         with Image.open(io.BytesIO(raw), formats=["JPEG"]) as source:
             if source.width * source.height > MAX_PIXELS:
@@ -164,6 +171,12 @@ def prepare_photo(raw):
 
 
 def submit_work(author, theme_id, title, submission_id, raw, *, guest_visible=False):
+    title = title.strip() if isinstance(title, str) else ""
+    max_title = Work._meta.get_field("title").max_length
+    if not 1 <= len(title) <= max_title:
+        raise GalleryError("INVALID_WORK", f"标题须为 1 至 {max_title} 字")
+    if len(raw) > MAX_UPLOAD:
+        raise GalleryError("IMAGE_TOO_LARGE", "分享图超过 2 MiB", 413)
     # Hash the canonical fields and exact uploaded bytes before any lossy re-encoding.
     digest = hashlib.sha256(json.dumps([theme_id, title], ensure_ascii=False).encode("utf-8"))
     digest.update(b"\0")

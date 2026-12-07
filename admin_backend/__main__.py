@@ -7,6 +7,8 @@ from django.core.management import call_command
 from django.core.files import locks
 from waitress import create_server
 
+from server.protocol import MAX_BODY
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -33,7 +35,7 @@ def main():
         call_command("collectstatic", interactive=False, verbosity=0)
         app = WhiteNoise(application, root=settings.STATIC_ROOT, prefix=settings.STATIC_URL)
         server = create_server(app, host=options.host, port=options.port, threads=slots + 4,
-                               max_request_body_size=24 * 1024 * 1024 + 1, channel_timeout=90,
+                               max_request_body_size=MAX_BODY + 1, channel_timeout=90,
                                url_scheme="https" if settings.SESSION_COOKIE_SECURE else "http")
         try:
             recovered = CloudRequest.objects.filter(outcome="pending").update(

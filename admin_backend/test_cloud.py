@@ -1,10 +1,16 @@
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from textwrap import dedent
 import threading
 from unittest.mock import patch
 
 from django.db import OperationalError, connections
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase
 
 from server.filters import blind_order
 from server.service import Service
@@ -33,6 +39,32 @@ def post(client, route, body):
     return client.post(route, body, content_type="application/json")
 
 
+class GatewayStartupTests(SimpleTestCase):
+    def test_public_routes_start_without_the_inference_runtime(self):
+        # A fresh process matters: this test suite has already imported the real AI service.
+        probe = dedent("""
+            import json
+            import sys
+            sys.modules.update(dict.fromkeys(("PIL", "server.__main__", "server.qwen", "server.service")))
+            import django
+            from django.core.management import call_command
+            from django.test import Client
+
+            django.setup()
+            call_command("migrate", verbosity=0)
+            client = Client()
+            print(json.dumps([client.get("/health").json(), client.get("/v1/auth/me").status_code,
+                              client.get("/v1/gallery/themes").json()]))
+        """)
+        with tempfile.TemporaryDirectory() as directory:
+            env = os.environ | {"DJANGO_SETTINGS_MODULE": "admin_backend.settings", "AICAMERA_DATA_DIR": directory,
+                                "AICAMERA_ALLOWED_HOSTS": "testserver"}
+            result = subprocess.run([sys.executable, "-c", probe], cwd=Path(__file__).resolve().parent.parent,
+                                    env=env, capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertEqual(json.loads(result.stdout), [{"status": "ok", "model": "qwen3-vl-plus"}, 401, {"items": []}])
+
+
 class TeamCloudTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -43,6 +75,7 @@ class TeamCloudTests(TestCase):
         self.phone = sign_in(self.a)
 
     def test_retry_counts_two_http_attempts_and_two_actual_model_calls(self):
+        self.phone.defaults["SCRIPT_NAME"] = "/camera"
         data = request(zoom_range=[1, 3], intent="private-photo-note")
         model = Scripted(proposal(), decision())
         with patch("admin_backend.cloud.get_service", return_value=Service(model)):
@@ -57,6 +90,7 @@ class TeamCloudTests(TestCase):
         self.assertEqual(len(model.calls), 2)
         self.assertNotEqual(rows[0].attempt_id, rows[1].attempt_id)
         for row in rows:
+            self.assertEqual(row.route, PLAN)
             self.assertEqual((row.account_id, row.session_id, row.request_id, row.revision),
                              (self.a.pk, data["session_id"], data["request_id"], data["revision"]))
             self.assertIsNotNone(row.entered_at)
@@ -138,6 +172,10 @@ class TeamCloudTests(TestCase):
         with patch.dict(os.environ, {"DASHSCOPE_API_KEY": ""}), patch("admin_backend.cloud._service", None):
             self.assertEqual(post(self.phone, PLAN, request()).status_code, 503)
         self.assertEqual(CloudRequest.objects.get().reason_code, "CLOUD_UNAVAILABLE")
+        with patch.dict(sys.modules, {"server.service": None}), patch("admin_backend.cloud._service", None):
+            with self.assertLogs("admin_backend.cloud", level="ERROR"):
+                response = post(self.phone, PLAN, request())
+            self.assertEqual((response.status_code, response.json()["reason_code"]), (503, "CLOUD_UNAVAILABLE"))
         with patch("admin_backend.cloud.get_service") as factory:
             for bad in ({}, request(revision=-1), {"session_id": "only-session"}, []):
                 self.assertEqual(post(self.phone, PLAN, bad).status_code, 400)

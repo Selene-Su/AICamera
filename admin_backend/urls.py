@@ -3,8 +3,9 @@ from django.urls import include, path
 from django.views.decorators.http import require_GET
 from django.views.generic import RedirectView
 
+from server.protocol import MODEL_NAME
+
 from . import auth
-from server.qwen import MODEL_NAME
 
 
 @require_GET

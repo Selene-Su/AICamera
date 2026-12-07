@@ -6,11 +6,10 @@ import os
 from threading import BoundedSemaphore
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from .qwen import MODEL_NAME, QwenClient
+from .protocol import MAX_BODY, MODEL_NAME
+from .qwen import QwenClient
 from .service import Service
 from .validation import Invalid, ModelError, StalePlan
-
-MAX_BODY = 24 * 1024 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):

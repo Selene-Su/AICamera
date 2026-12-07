@@ -10,9 +10,10 @@ from django.http.multipartparser import MultiPartParserError
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 
-from .auth import api_error, mobile_account
+from .auth import api_error, mobile_account, private
 from .gallery_ops import MAX_UPLOAD, GalleryError, submit_work, withdraw_work, work_not_found
 from .models import Theme, Work
+from .permissions import has_staff_permission
 
 
 PAGE_SIZE = 20
@@ -27,7 +28,7 @@ def gallery_endpoint(*methods, public_read=False, staff_read=False):
             has_credentials = "Authorization" in request.headers
             if account is None and staff_read and not has_credentials:
                 user = request.user
-                if user.is_authenticated and user.is_active and user.is_staff and user.has_perm("admin_backend.review_works"):
+                if has_staff_permission(user, "review_works"):
                     account = user
             try:
                 anonymous_read = public_read and request.method == "GET" and not has_credentials
@@ -40,8 +41,7 @@ def gallery_endpoint(*methods, public_read=False, staff_read=False):
                     response = view(request, account, *args, **kwargs)
             except GalleryError as error:
                 response = api_error(error.code, error.message, error.status)
-            response["Cache-Control"] = "private, no-store"
-            return response
+            return private(response)
         return csrf_exempt(wrapped)
     return decorate
 
@@ -140,9 +140,6 @@ def upload(request, author):
     audience = fields.get("audience", "members")
     if audience not in ("members", "public"):
         raise GalleryError("INVALID_WORK", "可见范围须为 members 或 public")
-    title = fields["title"].strip()
-    if not 1 <= len(title) <= 60:
-        raise GalleryError("INVALID_WORK", "标题须为 1 至 60 字")
     try:
         submission_id = uuid.UUID(fields["client_submission_id"])
     except ValueError:
@@ -151,7 +148,7 @@ def upload(request, author):
     image = files["image"]
     if image.size > MAX_UPLOAD:
         raise GalleryError("IMAGE_TOO_LARGE", "分享图超过 2 MiB", 413)
-    work, created = submit_work(author, theme_id, title, submission_id, image.read(MAX_UPLOAD + 1),
+    work, created = submit_work(author, theme_id, fields["title"], submission_id, image.read(MAX_UPLOAD + 1),
                                 guest_visible=audience == "public")
     return JsonResponse({"id": work.pk, "status": work.status}, status=201 if created else 200)
 

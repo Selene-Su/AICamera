@@ -3,6 +3,8 @@ import secrets
 import tempfile
 from pathlib import Path
 
+from server.protocol import MAX_BODY
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("AICAMERA_DATA_DIR", BASE_DIR / ".gallery-data"))
 DATA_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -63,6 +65,6 @@ STATIC_ROOT = DATA_DIR / "static"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.environ.get("AICAMERA_HTTPS") == "1"
-DATA_UPLOAD_MAX_MEMORY_SIZE = 24 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_BODY
 DATA_UPLOAD_MAX_NUMBER_FILES = 4
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 64

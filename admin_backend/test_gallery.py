@@ -1,4 +1,5 @@
 import io
+import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -53,6 +54,37 @@ class GalleryFlowTests(TestCase):
     def setUp(self):
         self.author = signed_in(self.a)
         self.reader = signed_in(self.b)
+
+    def test_submission_rules_are_shared_by_python_and_mobile_callers(self):
+        raw, key = photo(), uuid.uuid4()
+        for title in (None, "   ", "字" * 61):
+            with self.subTest(title=title):
+                with self.assertRaises(GalleryError) as caught:
+                    submit_work(self.a, self.theme.pk, title, key, raw)
+                self.assertEqual(caught.exception.code, "INVALID_WORK")
+        self.assertFalse(Work.objects.exists())
+
+        work, created = submit_work(self.a, self.theme.pk, "  晚霞  ", key, raw)
+        self.assertTrue(created)
+        self.assertEqual(work.title, "晚霞")
+        retry = submit(self.author, self.theme, raw, key, title="晚霞")
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json()["id"], work.pk)
+        self.assertEqual(AdminAction.objects.filter(work=work, action="submit").count(), 1)
+
+    def test_missing_image_codecs_only_block_new_uploads(self):
+        raw, key = photo(), uuid.uuid4()
+        original = submit(self.author, self.theme, raw, key).json()
+        with patch.dict(sys.modules, {"PIL": None}):
+            with self.assertLogs("admin_backend.gallery_ops", level="ERROR"):
+                failed = submit(self.author, self.theme, raw)
+            self.assertEqual((failed.status_code, failed.json()["reason_code"]), (503, "IMAGE_PROCESSING_UNAVAILABLE"))
+            self.assertEqual(self.author.get("/v1/auth/me").status_code, 200)
+            self.assertEqual(self.author.get(f"{BASE}/works/{original['id']}/image").status_code, 200)
+            retry = submit(self.author, self.theme, raw, key)
+            self.assertEqual((retry.status_code, retry.json()), (200, original))
+        self.assertEqual(Work.objects.count(), 1)
+        self.assertEqual(AdminAction.objects.filter(action="submit").count(), 1)
 
     def test_guest_reads_approved_public_works_only(self):
         guest = Client()

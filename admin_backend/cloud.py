@@ -13,10 +13,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from server.__main__ import MAX_BODY
-from server.qwen import QwenClient
-from server.service import FAILURE_REASONS, RequestIdentity, Service
-from server.validation import Invalid, ModelError, StalePlan, object_value
+from server.protocol import FAILURE_REASONS, MAX_BODY
+from server.validation import Invalid, ModelError, RequestIdentity, StalePlan, object_value
 
 from .auth import api_error, mobile_account
 from .models import CloudRequest
@@ -35,6 +33,9 @@ def get_service():
     global _service
     with _service_lock:
         if _service is None:
+            from server.qwen import QwenClient
+            from server.service import Service
+
             _service = Service(
                 QwenClient(),
                 composition_timeout=float(os.environ.get("AICAMERA_COMPOSITION_TIMEOUT", 36)),
@@ -71,7 +72,9 @@ def dispatch(request, attempt):
     attempt.revision = identity.revision
     try:
         service = get_service()
-    except ValueError:
+    except (ImportError, ValueError) as exc:
+        if isinstance(exc, ImportError):
+            logger.error("Cloud runtime dependency unavailable: %s", exc.name)
         return failure(503, "CLOUD_UNAVAILABLE", "团队模型服务尚未就绪")
 
     attempt.entered_at = timezone.now()
@@ -93,7 +96,8 @@ def cloud_request(request):
         account = mobile_account(request)
         if account is None:
             return api_error("AUTH_REQUIRED", "请登录相机账号", 401)
-        attempt = CloudRequest.objects.create(account=account, route=request.path)
+        # SCRIPT_NAME is the deployment mount; the inference protocol uses only PATH_INFO.
+        attempt = CloudRequest.objects.create(account=account, route=request.path_info)
     except DatabaseError:
         logger.error("Cloud request registration unavailable")
         return api_error("CLOUD_UNAVAILABLE", "暂时无法登记云请求", 503)

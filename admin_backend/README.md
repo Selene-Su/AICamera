@@ -2,7 +2,7 @@
 
 普通拍照、保存到相册和端侧 AI 都在手机上运行。游客可联网浏览已审核且公开的作品。投稿、撤回、查看自己的记录及调用团队 AI 需要相机账号。职员在电脑浏览器打开 `/admin/` 管理账号和审核作品。
 
-Android → Django 是第一段连接，承载账号、广场和团队 AI 接口。Django → 模型供应商是第二段连接，仅在调用团队 AI 时使用。开发机运行 `python -m admin_backend` 即可提供完整的第一段。单独运行 `python -m server` 提供 AI 开发接口。两种服务都有 `/health`，用 `/v1/gallery/themes` 返回的 JSON 确认连上了 Django。[后端逻辑图](../docs/admin-backend.md#1-系统边界与选型)
+Android → Django 是第一段连接，承载账号、广场和团队 AI 接口。Django → 模型供应商是第二段连接，仅在调用团队 AI 时使用。开发机运行 `python -m admin_backend` 即可提供完整的第一段。单独运行 `python -m server` 提供 AI 开发接口。两种服务都有 `/health`，用 `/v1/gallery/themes` 返回的 JSON 确认连上了 Django。[后端逻辑图](../docs/admin-backend.md#1-系统边界与选型) · [新模块的接入位置](../docs/admin-backend.md#新模块的接入位置)
 
 ## 启动
 
@@ -117,6 +117,12 @@ Invoke-RestMethod "$base/v1/gallery/me/works" -Headers $auth
 后台测试覆盖双账号发布与撤回、受控读图、幂等重试、真实 SQLite 并发、职员表单和权限、团队 AI 隔离与统计。重启测试在临时目录运行 Waitress，使用固定模型响应，在处理中终止进程，再验证会话与作品持久化、遗留请求结算和旧方案失效。Android 的回看选图、端上草稿和断网拍摄由手机联调验证。
 
 </details>
+
+## 后端扩展边界实测（2026-12-08）
+
+在临时 SQLite 库上，40 项 Django 测试和 41 项独立 AI 服务测试通过。新进程屏蔽 Pillow 和推理实现后，探活和公开主题列表仍可读取，受保护接口仍要求登录。图片库不可用时，新投稿返回 503，旧图片仍可读取。
+
+用真实本机 HTTP 服务复查手机登录与登出、职员登录与主题发布、游客可见性和团队云缺密钥等行为，结果与重构前一致。另在 WSGI 层用固定模型验证了部署前缀：同一构图输入在根路径和 `/camera` 下均返回 200，各记录一次模型调用，审计路由均为 `/v1/composition`。本轮线上模型和正式 HTTPS 未实测。
 
 ## 账号与连接实测（2026-12-07）
 

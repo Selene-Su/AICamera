@@ -1,12 +1,11 @@
 """Input validation shared by the HTTP boundary and the model-output boundary."""
 import base64
 import binascii
+from dataclasses import dataclass
 import hashlib
 import io
 import math
 import re
-
-from PIL import Image, UnidentifiedImageError
 
 
 class Invalid(ValueError):
@@ -42,6 +41,39 @@ def identifier(value, name):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,128}", value):
         raise Invalid(f"invalid {name}")
     return value
+
+
+@dataclass(frozen=True)
+class RequestIdentity:
+    session_id: str
+    request_id: str
+    revision: int
+    account_id: int | None = None
+
+    @classmethod
+    def read(cls, body, *, account_id=None):
+        if account_id is None and not any(name in body for name in ("session_id", "request_id", "revision")):
+            return None
+        revision = body.get("revision")
+        if type(revision) is not int or not 0 <= revision <= (2**53 - 1):
+            raise Invalid("invalid revision")
+        return cls(identifier(body.get("session_id"), "session_id"),
+                   identifier(body.get("request_id"), "request_id"), revision, account_id)
+
+    @property
+    def session_key(self):
+        return self.account_id, self.session_id
+
+    @property
+    def owner(self):
+        return self.account_id, self.session_id, self.revision
+
+    @property
+    def key(self):
+        return self.account_id, self.session_id, self.request_id
+
+    def json(self):
+        return {"session_id": self.session_id, "request_id": self.request_id, "revision": self.revision}
 
 
 def number(value, name):
@@ -98,6 +130,8 @@ def sha256_value(value, name):
 
 
 def decode_frame(encoded, expected_sha256=None):
+    from PIL import Image, UnidentifiedImageError
+
     if not isinstance(encoded, str) or not 0 < len(encoded) <= 8 * 1024 * 1024:
         raise Invalid("invalid image_jpeg size")
     try:

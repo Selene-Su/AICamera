@@ -13,9 +13,9 @@ from urllib.parse import urlparse
 
 from PIL import Image
 
+from .protocol import MODEL_NAME
 from .validation import ModelError
 
-MODEL_NAME = "qwen3-vl-plus"
 _deadline = ContextVar("cloud_request_deadline", default=None)
 
 

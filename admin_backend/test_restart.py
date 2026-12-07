@@ -35,7 +35,7 @@ def fixture_server():
 
     directory = Path(os.environ["AICAMERA_DATA_DIR"])
     django.setup()
-    from . import cloud
+    from server import qwen
     from .gallery_ops import change_theme, create_theme, moderate_work, submit_work
     from .models import Account
     from .test_gallery import photo
@@ -56,7 +56,7 @@ def fixture_server():
                 time.sleep(45)  # Parent terminates this process during the call.
             return proposal()
 
-    cloud.QwenClient = LocalModel
+    qwen.QwenClient = LocalModel
     (directory / "worker.pid").write_text(str(os.getpid()), encoding="ascii")
     main()
 
