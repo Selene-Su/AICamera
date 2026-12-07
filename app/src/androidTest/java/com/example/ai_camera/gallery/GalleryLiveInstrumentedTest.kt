@@ -85,11 +85,11 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
                     val cool = version(false)
                     try {
                         val key = UUID.randomUUID().toString()
-                        val first = api.submit(theme, warmTitle, warm, key)
+                        val first = api.submit(theme, warmTitle, warm, key, publicAudience = true)
                         assertEquals("pending", first.status)
                         // Replay identical bytes/UUID, including after a lost success response.
-                        assertEquals(first.id, api.submit(theme, warmTitle, warm, key).id)
-                        expectFailure(409, "SUBMISSION_ID_CONFLICT") { api.submit(theme, warmTitle, cool, key) }
+                        assertEquals(first.id, api.submit(theme, warmTitle, warm, key, publicAudience = true).id)
+                        expectFailure(409, "SUBMISSION_ID_CONFLICT") { api.submit(theme, warmTitle, cool, key, publicAudience = true) }
                         expectFailure(409, "THEME_CLOSED") { api.submit(closed, coolTitle, cool, UUID.randomUUID().toString()) }
                         val other = api.submit(theme, coolTitle, cool, UUID.randomUUID().toString())
                         assertFalse(first.id == other.id)
@@ -101,6 +101,11 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
                         val oldSession = api.forCurrentUser()
                         api.logout()
                         assertNull(api.user)
+                        val guest = api.forGallery()
+                        assertTrue(guest.themes().any { it.id == theme })
+                        assertFalse(guest.works(theme).items.any { it.id == first.id })
+                        expectFailure(401, "AUTH_REQUIRED") { guest.myWorks() }
+                        expectFailure(404, "WORK_NOT_FOUND") { guest.image(display) }
                         b()
                         expectFailure(401, "AUTH_REQUIRED") { oldSession.withdraw(first.id) }
                         assertFalse(api.works(theme).items.any { it.id in setOf(first.id, other.id) })
@@ -130,6 +135,10 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
                     checkColor(api.image(display), true)
                     checkColor(api.image(thumb), true)
                     api.logout()
+                    val guest = api.forGallery()
+                    assertTrue(guest.works(theme).items.any { it.id == warm.id })
+                    assertEquals(warm.id, guest.detail(warm.id).id)
+                    checkColor(guest.image(thumb), true)
                     a()
                     assertEquals("withdrawn", api.withdraw(warm.id).status)
                     assertEquals("withdrawn", api.withdraw(warm.id).status)

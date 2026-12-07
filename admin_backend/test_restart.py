@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # Windows venv python.exe is a launcher. Own the interpreter that holds the
 # sockets and database lock, so wait() means all server handles have closed.
 INTERPRETER = sys._base_executable if os.name == "nt" else sys.executable
+# Include cold interpreter/Django startup on Windows build hosts.
+STARTUP_TIMEOUT = 60
 
 
 def fixture_server():
@@ -72,7 +74,7 @@ def fetch(base, path, data=None, token=None):
         return response.status, response.read()
 
 
-def wait_for(check, timeout=20):
+def wait_for(check, timeout=STARTUP_TIMEOUT):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if check():
@@ -95,9 +97,9 @@ def unused_port():
         return reservation.getsockname()[1]
 
 
-def try_second_server(directory, port):
+def run_rejected_startup(directory, port):
     return subprocess.run([INTERPRETER, "-m", "admin_backend", "--port", str(port)],
-                          env=server_env(directory), cwd=ROOT, capture_output=True, timeout=15)
+                          env=server_env(directory), cwd=ROOT, capture_output=True, timeout=STARTUP_TIMEOUT)
 
 
 def interrupted_state(directory):
@@ -134,6 +136,15 @@ def server(directory, port):
 
 
 class WaitressRestartTests(unittest.TestCase):
+    def test_team_server_requires_migrations_before_listening(self):
+        with tempfile.TemporaryDirectory(prefix="camera-waitress-setup-") as path:
+            directory = Path(path)
+            result = run_rejected_startup(directory, unused_port())
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"python manage.py migrate", result.stderr)
+            with closing(sqlite3.connect(directory / "team.sqlite3")) as db:
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(), [])
+
     def test_restart_keeps_gallery_session_and_audit_recovers_pending_and_expires_plan(self):
         with tempfile.TemporaryDirectory(prefix="camera-waitress-restart-") as path:
             directory = Path(path)
@@ -163,7 +174,7 @@ class WaitressRestartTests(unittest.TestCase):
                     try:
                         wait_for((directory / "model-entered").exists, timeout=10)
                         self.assertEqual(interrupted_state(directory), ("pending", None))
-                        contender = try_second_server(directory, unused_port())
+                        contender = run_rejected_startup(directory, unused_port())
                         self.assertEqual(contender.returncode, 1)
                         self.assertIn(b"already using this data directory", contender.stderr)
                         self.assertEqual(interrupted_state(directory), ("pending", None))
@@ -178,7 +189,7 @@ class WaitressRestartTests(unittest.TestCase):
             with socket.socket() as occupied:
                 occupied.bind(("127.0.0.1", 0))
                 occupied.listen()
-                unavailable = try_second_server(directory, occupied.getsockname()[1])
+                unavailable = run_rejected_startup(directory, occupied.getsockname()[1])
                 self.assertNotEqual(unavailable.returncode, 0)
                 self.assertNotIn(b"already using this data directory", unavailable.stderr)
                 self.assertEqual(interrupted_state(directory), ("pending", None))

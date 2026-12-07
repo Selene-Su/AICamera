@@ -78,15 +78,21 @@ private fun InputStream.bounded(limit: Int): ByteArray = use { input ->
 private fun expired() = GalleryException(401, "AUTH_REQUIRED", "请登录团队账号后继续")
 
 /** Synchronous transport. UI jobs can bind a session before entering their executor queue. */
-internal class GalleryApi private constructor(private val context: Context, private val pinnedToken: String?) {
-    constructor(context: Context) : this(context.applicationContext, null)
+internal class GalleryApi private constructor(private val context: Context, private val pinnedToken: String?,
+                                             private val publicAddress: String?) {
+    constructor(context: Context) : this(context.applicationContext, null, null)
 
     val baseUrl: String get() = TeamAccountStore.address(context)
     val user: GalleryUser? get() = session()?.user
     val expiresAtMillis: Long? get() = session()?.expiresAt
 
     fun setBaseUrl(address: String) = TeamAccountStore.setAddress(context, CloudBackendSettings.normalize(address))
-    fun forCurrentUser() = GalleryApi(context, session()?.token.orEmpty())
+    fun forCurrentUser() = GalleryApi(context, session()?.token.orEmpty(), null)
+    fun forGallery(): GalleryApi {
+        val viewer = session()
+        return if (viewer == null) GalleryApi(context, "", baseUrl)
+        else GalleryApi(context, viewer.token, null)
+    }
 
     private fun session(): TeamSession? = TeamAccountStore.current(context)?.takeIf {
         pinnedToken == null || pinnedToken == it.token
@@ -122,8 +128,8 @@ internal class GalleryApi private constructor(private val context: Context, priv
         request(URI(current.address + "/v1/auth/logout"), "POST", current, null, null, 4096)
     }
 
-    fun themes(): List<GalleryTheme> = withSession { session ->
-        val items = requestJson(session.address, "/v1/gallery/themes", session).getJSONArray("items")
+    fun themes(): List<GalleryTheme> = read { address, session ->
+        val items = requestJson(address, "/v1/gallery/themes", session).getJSONArray("items")
         List(items.length()) { i ->
             val item = items.getJSONObject(i)
             GalleryTheme(item.getString("id"), item.getString("name"), item.optString("description"),
@@ -134,27 +140,31 @@ internal class GalleryApi private constructor(private val context: Context, priv
     fun works(themeId: String?, featured: Boolean = false, cursor: String? = null): GalleryPage {
         val query = listOfNotNull(themeId?.let { "theme_id=" + encode(it) }, "featured=true".takeIf { featured },
             cursor?.let { "cursor=" + encode(it) }).joinToString("&")
-        return page("/v1/gallery/works" + if (query.isEmpty()) "" else "?" + query)
+        return read { address, session ->
+            page(requestJson(address, "/v1/gallery/works" + if (query.isEmpty()) "" else "?" + query, session))
+        }
     }
 
-    fun myWorks(cursor: String? = null): GalleryPage =
-        page("/v1/gallery/me/works" + (cursor?.let { "?cursor=" + encode(it) } ?: ""))
+    fun myWorks(cursor: String? = null): GalleryPage = withSession { session ->
+        val path = "/v1/gallery/me/works" + (cursor?.let { "?cursor=" + encode(it) } ?: "")
+        page(requestJson(session.address, path, session))
+    }
 
-    private fun page(path: String): GalleryPage = withSession { session ->
-        val response = requestJson(session.address, path, session)
+    private fun page(response: JSONObject): GalleryPage {
         val items = response.getJSONArray("items")
-        GalleryPage(List(items.length()) { items.getJSONObject(it).work() }, response.optional("next_cursor"))
+        return GalleryPage(List(items.length()) { items.getJSONObject(it).work() }, response.optional("next_cursor"))
     }
 
-    fun detail(id: String): GalleryWork = withSession { session ->
-        requestJson(session.address, "/v1/gallery/works/" + checkedId(id), session).work()
+    fun detail(id: String): GalleryWork = read { address, session ->
+        requestJson(address, "/v1/gallery/works/" + checkedId(id), session).work()
     }
 
-    fun image(url: String): ByteArray = withSession { session ->
-        request(galleryImageUrl(session.address, url), "GET", session, null, null, 1024 * 1024)
+    fun image(url: String): ByteArray = read { address, session ->
+        request(galleryImageUrl(address, url), "GET", session, null, null, 1024 * 1024)
     }
 
-    fun submit(themeId: String, title: String, image: File, submissionId: String): GalleryReceipt = withSession { session ->
+    fun submit(themeId: String, title: String, image: File, submissionId: String,
+               publicAudience: Boolean = false): GalleryReceipt = withSession { session ->
         require(title.isNotBlank() && title.codePointCount(0, title.length) in 1..60) { "标题需为 1–60 字" }
         require(submissionId == UUID.fromString(submissionId).toString()) { "投稿编号无效，请重新确认" }
         if (!image.isFile || image.length() == 0L) throw IOException("成片已不存在，请重新选择")
@@ -168,6 +178,7 @@ internal class GalleryApi private constructor(private val context: Context, priv
         field("theme_id", checkedId(themeId))
         field("title", title)
         field("client_submission_id", submissionId)
+        if (publicAudience) field("audience", "public")
         write("--$boundary\r\nContent-Disposition: form-data; name=\"image\"; filename=\"work.jpg\"\r\n")
         write("Content-Type: image/jpeg\r\n\r\n")
         body.write(image.inputStream().bounded(2 * 1024 * 1024))
@@ -179,6 +190,16 @@ internal class GalleryApi private constructor(private val context: Context, priv
 
     fun withdraw(id: String): GalleryReceipt = withSession { session ->
         requestJson(session.address, "/v1/gallery/works/" + checkedId(id) + "/withdraw", session, "POST").receipt()
+    }
+
+    private fun <T> read(block: (String, TeamSession?) -> T): T {
+        if (publicAddress == null && (pinnedToken != null || session() != null)) {
+            return withSession { block(it.address, it) }
+        }
+        val address = publicAddress ?: baseUrl
+        if (address.isBlank()) throw IOException("请先设置团队服务地址。")
+        if (address != baseUrl) throw IOException("团队服务地址已更改，请刷新。")
+        return block(address, null)
     }
 
     private fun <T> withSession(block: (TeamSession) -> T): T {

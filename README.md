@@ -9,6 +9,7 @@ Android 原生 AI 相机。0.8.1 支持端侧连续倍率取景和云端构图�
 | 正式相机的取景界面、跟踪、校准、拍摄和回看 | [Android 应用](app/src/main/java/com/example/ai_camera/) |
 | 随 APK 发布的端侧 B 模块、倍率和滤镜推荐 | [B SDK](modules/camera-b-sdk/) · [A/B 接口](modules/camera-b-sdk/docs/API_CONTRACT.md) |
 | 云端构图和选片接口 | [Python 服务](server/) |
+| 启动账号后台、连接手机与模拟器、配置团队 HTTPS 服务 | [后台与手机联调](admin_backend/README.md) |
 | 用固定场景演示前端交互 | [网页原型](prototypes/camera-web/) |
 
 构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。日常构建只留最新成功批次，需要冻结时使用 `--archive`。`artifacts/` 保存当前 APK 和验收证据，原始交接包与历史复验材料归档在工作区外。[目录与模块分工](docs/项目架构.md#目录) · [产物保留](docs/开发环境.md#清理与保留)

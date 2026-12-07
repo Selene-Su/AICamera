@@ -1,6 +1,7 @@
 from django.http import JsonResponse
 from django.urls import include, path
 from django.views.decorators.http import require_GET
+from django.views.generic import RedirectView
 
 from . import auth
 from server.qwen import MODEL_NAME
@@ -12,6 +13,7 @@ def health(request):
 
 
 urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="console:overview", http_method_names=["get", "head"])),
     path("health", health),
     path("v1/auth/login", auth.login),
     path("v1/auth/me", auth.me),

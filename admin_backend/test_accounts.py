@@ -46,7 +46,9 @@ class AccountsTests(TestCase):
         self.assertEqual(self.client.get("/v1/auth/me", **auth2).status_code, 401)
 
     def test_failed_login_throttle_inactive_and_staff(self):
-        self.assertEqual(self.login("lead", "Lead-test-35491").status_code, 401)
+        denied = self.login("lead", "Lead-test-35491")
+        self.assertEqual((denied.status_code, denied.json()["reason_code"]), (401, "INVALID_CREDENTIALS"))
+        self.assertEqual(self.login(password="wrong").json()["reason_code"], "INVALID_CREDENTIALS")
         raw = self.login().json()["access_token"]
         Account.objects.filter(pk=self.phone.pk).update(is_active=False)
         self.assertEqual(self.client.get("/v1/auth/me", HTTP_AUTHORIZATION="Bearer " + raw).status_code, 401)

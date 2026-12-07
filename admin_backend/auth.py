@@ -30,6 +30,10 @@ def unauthorized():
     return api_error("AUTH_REQUIRED", "请重新登录", 401)
 
 
+def invalid_credentials():
+    return api_error("INVALID_CREDENTIALS", "请核对相机账号和密码", 401)
+
+
 def digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -93,18 +97,18 @@ def login(request):
         return api_error("INVALID_INPUT", "需要账号与密码", 400)
     username, password = data.get("username"), data.get("password")
     if not isinstance(username, str) or not isinstance(password, str) or len(username) > 150 or len(password) > 4096:
-        return unauthorized()
+        return invalid_credentials()
     try:
         username.encode("utf-8")
         password.encode("utf-8")
     except UnicodeEncodeError:
-        return unauthorized()
+        return invalid_credentials()
     keys = reserve_attempt(request.META.get("REMOTE_ADDR", ""), username)
     if keys is None:
         return api_error("LOGIN_THROTTLED", "尝试次数过多，请稍后重试", 429)
     account = authenticate(request, username=username, password=password)
     if not account or account.is_staff or account.is_superuser:
-        return unauthorized()
+        return invalid_credentials()
     release_success(keys)
     raw = secrets.token_urlsafe(32)
     expires_at = timezone.now() + timedelta(days=7)

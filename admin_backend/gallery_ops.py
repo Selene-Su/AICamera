@@ -163,7 +163,7 @@ def prepare_photo(raw):
     return jpeg_variant(upright, 1600, 1024 * 1024), jpeg_variant(upright, 320, 64 * 1024)
 
 
-def submit_work(author, theme_id, title, submission_id, raw):
+def submit_work(author, theme_id, title, submission_id, raw, *, guest_visible=False):
     # Hash the canonical fields and exact uploaded bytes before any lossy re-encoding.
     digest = hashlib.sha256(json.dumps([theme_id, title], ensure_ascii=False).encode("utf-8"))
     digest.update(b"\0")
@@ -173,7 +173,7 @@ def submit_work(author, theme_id, title, submission_id, raw):
 
     def replay():
         existing = prior.first()
-        if existing and existing.fingerprint != fingerprint:
+        if existing and (existing.fingerprint != fingerprint or existing.guest_visible != guest_visible):
             raise GalleryError("SUBMISSION_ID_CONFLICT", "此提交编号已用于其他内容", 409)
         return existing
 
@@ -189,7 +189,7 @@ def submit_work(author, theme_id, title, submission_id, raw):
         if not Theme.objects.filter(pk=theme_id, status="open").exists():
             raise GalleryError("THEME_CLOSED", "此主题当前未征集，请重新选择主题", 409)
         work = Work.objects.create(author=author, theme_id=theme_id, title=title, status="pending",
-                                   client_submission_id=submission_id, fingerprint=fingerprint)
+                                   client_submission_id=submission_id, fingerprint=fingerprint, guest_visible=guest_visible)
         WorkMedia.objects.create(work=work, display=display, thumb=thumb)
         AdminAction.objects.create(actor=author, theme_id=theme_id, work=work, action="submit", after="pending")
         return work, True

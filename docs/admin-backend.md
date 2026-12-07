@@ -64,7 +64,7 @@ Android 端侧 / 个人云 ───→ 现有本机路径
 | `POST /v1/composition`、`/v1/composition/select`、`/v1/filters` | Bearer，加既有 AI 请求体，团队入口要求完整 `session_id / request_id / revision` | 保留三个接口的成功响应和模型错误语义。未登录返回 401，团队云停用返回 403。拒绝请求消耗 0 次模型调用。 |
 | `/admin/` | 职员网页会话。写操作用 POST 和 CSRF 令牌 | 首页展示统计。用户列表可搜索、筛选。详情展示近期调用和操作记录。开通、停用、恢复走专门的表单和权限检查。 |
 
-鉴权失败沿用既有错误结构，例如 `{"error":"团队云已停用","reason_code":"CLOUD_DISABLED","metrics":{"calls":0}}`。401 使用 `AUTH_REQUIRED`，手机引导登录。403 保留登录状态并展示停用提示。409 方案失效按原流程重新规划。Android 的 HTTP 层需读取有长度限制的错误 JSON 并将原因传给界面。令牌存入应用私有存储，使用 Android Keystore 保护加密密钥。只向配置好的团队地址发送，换成其他自定义地址或发生重定向时不转送。旧 APK 和回放工具可走独立的本机开发实例。[现有 HTTP 协议](../server/README.md) · [Android 连接检查](../app/src/main/java/com/example/ai_camera/cloud/CloudBackendSettings.kt)
+鉴权失败沿用既有错误结构，例如 `{"error":"团队云已停用","reason_code":"CLOUD_DISABLED","metrics":{"calls":0}}`。受保护操作的 401 使用 `AUTH_REQUIRED`，手机引导登录。登录接口的账号或密码校验失败返回 401 `INVALID_CREDENTIALS`，保留表单便于更正。403 保留登录状态并展示停用提示。409 方案失效按原流程重新规划。Android 的 HTTP 层需读取有长度限制的错误 JSON 并将原因传给界面。令牌存入应用私有存储，使用 Android Keystore 保护加密密钥。只向配置好的团队地址发送，换成其他自定义地址或发生重定向时不转送。旧 APK 和回放工具可走独立的本机开发实例。[现有 HTTP 协议](../server/README.md) · [Android 连接检查](../app/src/main/java/com/example/ai_camera/cloud/CloudBackendSettings.kt)
 
 ## 4. 一次云端请求如何结算
 

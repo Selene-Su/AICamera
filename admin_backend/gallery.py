@@ -12,24 +12,26 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .auth import api_error, mobile_account
 from .gallery_ops import MAX_UPLOAD, GalleryError, submit_work, withdraw_work, work_not_found
-from .models import Theme, Work, WorkMedia
+from .models import Theme, Work
 
 
 PAGE_SIZE = 20
 
 
-def gallery_endpoint(*methods, staff_read=False):
-    """Only review reads accept a browser cookie. Mutation always requires a phone bearer."""
+def gallery_endpoint(*methods, public_read=False, staff_read=False):
+    """Guests may browse public GETs. Only designated review reads accept a staff cookie."""
     def decorate(view):
         @wraps(view)
         def wrapped(request, *args, **kwargs):
             account = mobile_account(request)
-            if account is None and staff_read and not request.headers.get("Authorization"):
+            has_credentials = "Authorization" in request.headers
+            if account is None and staff_read and not has_credentials:
                 user = request.user
                 if user.is_authenticated and user.is_active and user.is_staff and user.has_perm("admin_backend.review_works"):
                     account = user
             try:
-                if account is None:
+                anonymous_read = public_read and request.method == "GET" and not has_credentials
+                if account is None and not anonymous_read:
                     raise GalleryError("AUTH_REQUIRED", "请先登录", 401)
                 if request.method not in methods:
                     response = api_error("METHOD_NOT_ALLOWED", "不支持此请求方法", 405)
@@ -67,9 +69,14 @@ def work_card(work, *, personal=False, detail=False):
     return item
 
 
-@gallery_endpoint("GET")
+def published_works(account):
+    rows = Work.objects.filter(status="published")
+    return rows.filter(guest_visible=True) if account is None else rows
+
+
+@gallery_endpoint("GET", public_read=True)
 def themes(request, account):
-    latest = Work.objects.filter(theme_id=OuterRef("pk"), status="published").order_by("-published_at", "-id")
+    latest = published_works(account).filter(theme_id=OuterRef("pk")).order_by("-published_at", "-id")
     rows = Theme.objects.filter(status__in=["open", "closed"]).annotate(
         cover_id=Subquery(latest.values("pk")[:1])).order_by("-published_at", "-pk")
     return JsonResponse({"items": [
@@ -127,8 +134,12 @@ def upload(request, author):
         raise GalleryError("INVALID_WORK", "无效的投稿表单")
     if set(files) != {"image"} or len(files.getlist("image")) != 1:
         raise GalleryError("INVALID_WORK", "每次投稿需要一张分享图")
-    if set(fields) != {"theme_id", "title", "client_submission_id"} or any(len(fields.getlist(k)) != 1 for k in fields):
+    required = {"theme_id", "title", "client_submission_id"}
+    if set(fields) not in (required, required | {"audience"}) or any(len(fields.getlist(k)) != 1 for k in fields):
         raise GalleryError("INVALID_WORK", "投稿表单字段无效")
+    audience = fields.get("audience", "members")
+    if audience not in ("members", "public"):
+        raise GalleryError("INVALID_WORK", "可见范围须为 members 或 public")
     title = fields["title"].strip()
     if not 1 <= len(title) <= 60:
         raise GalleryError("INVALID_WORK", "标题须为 1 至 60 字")
@@ -140,15 +151,16 @@ def upload(request, author):
     image = files["image"]
     if image.size > MAX_UPLOAD:
         raise GalleryError("IMAGE_TOO_LARGE", "分享图超过 2 MiB", 413)
-    work, created = submit_work(author, theme_id, title, submission_id, image.read(MAX_UPLOAD + 1))
+    work, created = submit_work(author, theme_id, title, submission_id, image.read(MAX_UPLOAD + 1),
+                                guest_visible=audience == "public")
     return JsonResponse({"id": work.pk, "status": work.status}, status=201 if created else 200)
 
 
-@gallery_endpoint("GET", "POST")
+@gallery_endpoint("GET", "POST", public_read=True)
 def works(request, account):
     if request.method == "POST":
         return upload(request, account)
-    rows = Work.objects.filter(status="published")
+    rows = published_works(account)
     theme_id = None
     if "theme_id" in request.GET:
         theme_id = theme_number(request.GET["theme_id"])
@@ -166,27 +178,31 @@ def my_works(request, account):
     return page(request, Work.objects.filter(author=account), "created_at", f"mine:{account.pk}", personal=True)
 
 
-@gallery_endpoint("GET", staff_read=True)
+def readable_works(account):
+    if account is None:
+        return published_works(account)
+    if account.is_staff:
+        return Work.objects.all()
+    return published_works(account) | Work.objects.filter(author=account)
+
+
+@gallery_endpoint("GET", public_read=True, staff_read=True)
 def work_detail(request, account, work_id):
-    rows = Work.objects.filter(pk=work_id)
-    if not account.is_staff:
-        rows = rows.filter(Q(status="published") | Q(author=account))
-    work = rows.first()
+    work = readable_works(account).filter(pk=work_id).first()
     if work is None:
         raise work_not_found()
-    return JsonResponse(work_card(work, personal=account.is_staff or work.author_id == account.pk, detail=True))
+    personal = account is not None and (account.is_staff or work.author_id == account.pk)
+    return JsonResponse(work_card(work, personal=personal, detail=True))
 
 
-@gallery_endpoint("GET", staff_read=True)
+@gallery_endpoint("GET", public_read=True, staff_read=True)
 def work_image(request, account, work_id):
     size = request.GET.get("size", "display")
     if size not in ("thumb", "display"):
         raise GalleryError("INVALID_WORK", "图片尺寸须为 thumb 或 display")
-    rows = WorkMedia.objects.filter(work_id=work_id).exclude(work__status="withdrawn")
-    if not account.is_staff:
-        rows = rows.filter(Q(work__status="published") | Q(work__author=account))
+    rows = readable_works(account).filter(pk=work_id).exclude(status="withdrawn")
     # Authorize and fetch just the requested JPEG in a single database snapshot.
-    content = rows.values_list(size, flat=True).first()
+    content = rows.values_list("media__" + size, flat=True).first()
     if content is None:
         raise work_not_found()
     return HttpResponse(content, content_type="image/jpeg")

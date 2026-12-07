@@ -24,6 +24,7 @@ class GalleryDraftInstrumentedTest : InstrumentationTestCase() {
         val temp = File.createTempFile("gallery-test-", ".jpg", context.cacheDir)
         try {
             store.select(a, first)
+            assertTrue(store.publicAudience)
             store.edit(theme = "9", title = "暖调")
             val firstId = store.revision
             temp.writeText("first saved version")
@@ -32,13 +33,18 @@ class GalleryDraftInstrumentedTest : InstrumentationTestCase() {
             val rotated = GalleryDraft(context)
             rotated.select(a, first)
             assertTrue(rotated.attempted)
+            // Model a draft created by the previous APK, including one awaiting its upload receipt.
+            context.getSharedPreferences("gallery_submission", 0).edit().remove("public_audience").commit()
+            assertFalse(rotated.publicAudience)
             assertEquals(firstId, rotated.revision)
             assertEquals("first saved version", rotated.file.readText())
             rotated.edit(title = "黄昏")
+            assertFalse(rotated.publicAudience)
             assertFalse(rotated.attempted)
             assertFalse(firstId == rotated.revision)
             val staleTarget = rotated.file
             rotated.select(a, second)
+            assertTrue(rotated.publicAudience)
             assertFalse(staleTarget.exists())
             assertEquals("", rotated.title)
             rotated.select(b, second)
