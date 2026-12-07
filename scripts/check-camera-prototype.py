@@ -89,8 +89,9 @@ def check_size(browser, width, height, scheme, directory):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type in ("error", "warning") else None)
-    page.goto(PROTOTYPE.as_uri())
-    assert page.url == PROTOTYPE.as_uri() and page.title() == "AI Camera · UI Prototype"
+    camera_entry = PROTOTYPE.as_uri() + "#app"
+    page.goto(camera_entry)
+    assert page.url == camera_entry and page.title() == "AI Camera · UI Prototype"
     expect(page.locator("html")).to_have_attribute("data-theme", scheme)
     expect(page.locator("#page-camera")).to_be_visible()
     page.locator("#finderLive").evaluate("img => img.decode()")
