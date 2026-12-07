@@ -4,7 +4,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.widget.FrameLayout
 import kotlin.math.min
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+internal val photoRatios = listOf("3:4", "1:1", "9:16")
+internal fun photoRatioLabel(value: String, landscape: Boolean) =
+    if (landscape) value.substringAfter(':') + ":" + value.substringBefore(':') else value
 
 /** Keeps the detector and overlay on the same selected viewport without stretching the preview. */
 class PreviewFrame(context: Context) : FrameLayout(context) {
@@ -15,9 +20,11 @@ class PreviewFrame(context: Context) : FrameLayout(context) {
             requestLayout()
         }
 
+    private val ratio get() =
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 1f / portraitRatio else portraitRatio
+    val matchesSelectedRatio get() = width > 0 && height > 0 && abs(width - height * ratio) <= maxOf(1f, ratio)
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val ratio = if (landscape) 1f / portraitRatio else portraitRatio
         val defaultWidth = (320f * resources.displayMetrics.density).roundToInt()
         val availableWidth = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
             defaultWidth

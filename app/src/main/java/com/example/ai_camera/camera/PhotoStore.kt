@@ -97,21 +97,26 @@ internal class PhotoStore(
 
     /** Publish only the chosen variant of an already-saved capture, at its original resolution. */
     fun saveReviewCopy(original: Uri, recipe: FilterRecipe, watermark: Boolean, look: PhotoLook, format: PhotoFormat,
-                       sdkLook: CameraBLook? = null): Uri {
+                       sdkLook: CameraBLook? = null, palette: FilterRecipe? = null, displayedFile: Uri? = null): Uri {
         val previous = records.read(original)
         val neutral = previous?.getString("original_uri")?.let(Uri::parse) ?: original
         val geometry = previous?.getJSONObject("capture") ?: CaptureGeometry().toJson()
         val source = File.createTempFile("review-source-", ".jpg", context.cacheDir)
         try {
-            checkNotNull(context.contentResolver.openInputStream(neutral)).use { input ->
+            checkNotNull(context.contentResolver.openInputStream(displayedFile ?: neutral)).use { input ->
                 source.outputStream().use { output -> input.copyTo(output) }
             }
             val output = File.createTempFile("review-copy-", ".${format.extension}", context.cacheDir)
             try {
-                writeFiltered(source, recipe, output, watermark, look, format, sdkLook)
+                writeFiltered(source, recipe, output, watermark, look, format, sdkLook, palette, displayedFile != null)
                 val style = sdkLook?.lookId ?: recipe.presetId.name.lowercase(Locale.US)
                 val name = "AICamera_${UUID.randomUUID()}_${style}.${format.extension}"
-                return publish(output, name, format) { ShotRecords.record(neutral, geometry, recipe, look, watermark, format, sdkLook) }
+                return publish(output, name, format) {
+                    ShotRecords.record(neutral, geometry, recipe, look, watermark, format, sdkLook).apply {
+                        // A review edit runs over the chosen version, including its existing watermark.
+                        palette?.let { put("review_palette", it.toShotRecipe()) }
+                    }
+                }
             } finally { output.delete() }
         } finally { source.delete() }
     }
@@ -170,8 +175,10 @@ internal class PhotoStore(
     }
 
     private fun writeFiltered(source: File, recipe: FilterRecipe, destination: File, watermark: Boolean,
-                              look: PhotoLook, format: PhotoFormat, sdkLook: CameraBLook? = null) {
-        val image = renderReview(decodeUpright(source), recipe, look, watermark, sdkLook)
+                              look: PhotoLook, format: PhotoFormat, sdkLook: CameraBLook? = null, palette: FilterRecipe? = null, alreadyStyled: Boolean = false) {
+        val decoded = decodeUpright(source)
+        val base = if (alreadyStyled) decoded else renderReview(decoded, recipe, look, watermark, sdkLook)
+        val image = if (palette == null) base else renderReview(base, palette, PhotoLook(), false)
         try {
             FileOutputStream(destination).use { stream ->
                 val encoding = if (format == PhotoFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG

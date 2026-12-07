@@ -5,7 +5,7 @@ import base64
 import io
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -28,9 +28,10 @@ def check_frame(page, ratio):
     aspect = long / short if landscape else short / long
     width = min(area["width"], area["height"] * aspect)
     height = width / aspect
+    center_x = min(area["width"], area["height"] * 16/9)/2 if landscape else area["width"]/2
+    center_y = area["height"]/2 if landscape else min(area["height"], area["width"] * 16/9)/2
     expected = {"width": width, "height": height,
-                "x": area["x"] + (0 if landscape else (area["width"] - width) / 2),
-                "y": area["y"] + ((area["height"] - height) / 2 if landscape else 0)}
+                "x": area["x"] + center_x - width/2, "y": area["y"] + center_y - height/2}
     assert all(abs(frame[key] - val) < 1 for key, val in expected.items()), (frame, expected)
     return frame, aspect
 
@@ -69,10 +70,21 @@ def compare_capture(page, frame, aspect):
         errors.append(max(abs(a-b) for a, b in zip(seen, saved)))
     # Shadows from nearby floating controls can affect individual scene pixels.
     assert sum(errors) / len(errors) < 4 and sorted(errors)[len(errors)*9//10] < 10, errors
+    return jpeg
+
+
+def check_same_sensor(full, cropped):
+    # A narrower format cannot add scene content outside the full sensor image.
+    assert cropped.width <= full.width and cropped.height <= full.height
+    x = (full.width-cropped.width)//2
+    y = (full.height-cropped.height)//2
+    reference = full.crop((x, y, x+cropped.width, y+cropped.height))
+    diff = ImageChops.difference(cropped.resize((64, 64)), reference.resize((64, 64)))
+    assert max(ImageStat.Stat(diff).mean) < 3.0
 
 
 def check_hit_targets(page):
-    for selector in ("#finderTools", "#finderGrade", "#finderAi", "#finderFilters", "#finderExposure",
+    for selector in ("#finderTools", "#finderRatio", "#finderGrade", "#finderAi", "#finderFilters", "#finderExposure",
                      "#finderBeauty", "#shutter", "#openReview", "[data-zoom-preset]", ".nav-item"):
         for button in page.locator(selector).all():
             button.click(trial=True)
@@ -138,12 +150,19 @@ def check_size(browser, width, height, scheme, directory):
     expect(page.locator("#shutter span")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(page.locator("#shutter")).to_have_css("border-top-color", "rgb(28, 29, 31)")
     expect(page.locator("#shutter span")).to_have_css("border-top-color", "rgb(28, 29, 31)")
+    full = None
     for ratio in ("3:4", "1:1", "9:16"):
-        page.locator("#finderTools").click()
-        page.locator("[data-quick=ratio]").click()
-        page.locator("#finderPanel").get_by_role("button", name=ratio, exact=True).click()
-        expect(page.locator("#finderPanel")).to_have_attribute("data-section", "tools")
-        page.locator("#finderTools").click()
+        if ratio == "1:1":
+            page.locator("#finderTools").click()
+            page.locator("[data-quick=ratio]").click()
+        else:
+            page.locator("#finderRatio").click()
+            expect(page.locator("#finderPanel")).to_have_attribute("data-context", "ratio-bar")
+        area = rect(page, ".native-finder")
+        label = ":".join(reversed(ratio.split(":"))) if area["width"] >= area["height"] else ratio
+        page.locator("#finderPanel").get_by_role("button", name=label, exact=True).click()
+        expect(page.locator("#finderPanel")).to_be_hidden()
+        expect(page.locator("#finderRatio")).to_have_text(label)
         frame, aspect = check_frame(page, ratio)
         check_hit_targets(page)
         expect(page.locator("#toast")).not_to_have_class("toast show")
@@ -153,9 +172,14 @@ def check_size(browser, width, height, scheme, directory):
             screenshot(page, directory, "prototype-20x9-dark.jpg")
         if (width, height, ratio) == (640, 360, "1:1"):
             screenshot(page, directory, "prototype-landscape-square.jpg")
+        shot = compare_capture(page, frame, aspect)
+        if full is None:
+            full = shot
+        else:
+            check_same_sensor(full, shot)
         if (width, height, ratio) == (640, 360, "9:16"):
             page.locator("[data-zoom-preset='2']").click()
-        compare_capture(page, frame, aspect)
+            compare_capture(page, frame, aspect)
     page.reload()
     expect(page.locator(".native-finder")).to_have_attribute("data-ratio", "9:16")
     check_quick_panel(page, directory if (width, height) in [(360, 640), (360, 800)] else None, scheme)

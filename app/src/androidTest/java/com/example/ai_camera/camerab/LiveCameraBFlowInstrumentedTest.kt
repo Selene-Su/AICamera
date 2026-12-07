@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
 import android.os.Environment
@@ -50,7 +52,9 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
     fun testPhotoRatiosMatchLiveFinderAndSavedJpeg() {
         if (Build.VERSION.SDK_INT < 29) return // Uses the scoped MediaStore originals.
         val context = instrumentation.targetContext
-        val captureUi = (instrumentation as CompatibilityTestRunner).replayArguments.getString("captureUi") == "true"
+        val arguments = (instrumentation as CompatibilityTestRunner).replayArguments
+        val captureUi = arguments.getString("captureUi") == "true"
+        val verifyTwoX = arguments.getString("ratioZoom") == "2"
         val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         val resolver = context.contentResolver
@@ -60,28 +64,56 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
         try {
             val screen = ui { descendants(activity.window.decorView).filterIsInstance<CameraScreen>().first() }
             fun streaming() = screen.shutter.isEnabled && screen.preview.previewStreamState.value == PreviewView.StreamState.STREAMING
-            assertTrue("Camera did not stream", until(25_000) { ui { streaming() } })
+            // A cold emulator may spend more than one minute starting its camera service.
+            // Only initial startup gets this allowance. Each aspect rebind still has 25s.
+            if (!until(120_000) { ui { streaming() } }) fail(ui {
+                "Camera startup timed out: stream=${screen.preview.previewStreamState.value}, " +
+                    "frame=${screen.preview.width}x${screen.preview.height}, aspectReady=${screen.matchesSelectedRatio}, " +
+                    "shutter=${screen.shutter.isEnabled}"
+            })
             ui { click(activity, "切换至后置相机") }
             assertTrue(until(25_000) { ui { streaming() } })
+            fun atTwoX() = screen.zoomLabel.text.toString().removeSuffix("×").toFloatOrNull()?.let { kotlin.math.abs(it - 2f) < .01f } == true
+            if (verifyTwoX) {
+                ui { if (!atTwoX()) assertTrue("This camera must advertise a 2× preset", click(activity, "变焦至 2×")) }
+                assertTrue("2× was not applied before aspect switching", until(10_000) { ui { atTwoX() && streaming() } })
+            }
             val config = screen.resources.configuration
             val night = config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             val directory = if (captureUi) File(context.filesDir,
                 "camera-viewport/${screen.width}x${screen.height}-${if (night) "night" else "day"}").apply { mkdirs() } else null
             val rows = JSONArray()
+            val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
             for ((label, portraitAspect) in listOf("9:16" to 9.0 / 16, "1:1" to 1.0, "3:4" to .75)) {
+                val visibleLabel = if (landscape) label.split(":").reversed().joinToString(":") else label
+                val changed = ui {
+                    val button = descendants(screen).filterIsInstance<TextView>().single { it.isShown && it.contentDescription?.startsWith("照片画幅：") == true }
+                    val different = button.text.toString() != visibleLabel
+                    assertTrue(button.performClick())
+                    different
+                }
+                if (directory != null && label == "9:16") {
+                    instrumentation.waitForIdleSync()
+                    val menu = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+                    try { File(directory, "ratio-picker.png").outputStream().use { menu.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                    finally { menu.recycle() }
+                }
                 ui {
-                    assertTrue(click(activity, "展开快捷设置"))
-                    val tile = descendants(screen).first { it.isShown && it.contentDescription?.startsWith("画幅，") == true }
-                    assertTrue(tile.performClick())
-                    val option = descendants(screen).filterIsInstance<TextView>().first { it.isShown && it.isClickable && it.text == label }
-                    assertTrue(option.performClick())
-                    screen.closeTool()
+                    assertTrue(click(activity, "照片画幅：$visibleLabel"))
+                    if (changed) assertFalse("Cannot capture the old stream during layout", screen.shutter.isEnabled)
+                    assertTrue(descendants(screen).any { it.isShown && it.contentDescription == "照片画幅：$visibleLabel，点按切换" })
                 }
                 val expected = if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) 1 / portraitAspect else portraitAspect
                 assertTrue("New $label camera stream was not ready", until(25_000) { ui {
                     streaming() && kotlin.math.abs(screen.preview.width - screen.preview.height * expected) <= 2.0
                 } })
+                if (verifyTwoX) assertTrue("Shutter reopened before restoring 2× for $label", ui { atTwoX() })
                 val finder = ui { Rect().also { assertTrue(screen.preview.getGlobalVisibleRect(it)) } }
+                val windowPosition = ui { IntArray(2).also(screen::getLocationOnScreen) }
+                val centerX = if (landscape) minOf(screen.width.toDouble(), screen.height * 16.0 / 9) / 2 else screen.width / 2.0
+                val centerY = if (landscape) screen.height / 2.0 else minOf(screen.height.toDouble(), screen.width * 16.0 / 9) / 2
+                assertEquals("Stable optical center X", windowPosition[0] + centerX, finder.exactCenterX().toDouble(), 1.0)
+                assertEquals("Stable optical center Y", windowPosition[1] + centerY, finder.exactCenterY().toDouble(), 1.0)
                 awaitLiveFrames(screen)
                 if (label == "9:16") verifyLivePalette(activity, screen, finder, directory)
                 val name = label.replace(':', '-')
@@ -89,7 +121,7 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                 val window = if (directory != null) checkNotNull(instrumentation.uiAutomation.takeScreenshot()) else null
                 // Snapshot the actual texture and press the real shutter on the same main-loop turn.
                 val reference = ui {
-                    checkNotNull(screen.preview.bitmap).also {
+                    displayedPreview(screen.preview).also {
                         assertTrue("Shutter blocked for $label", tapControl(activity, screen.shutter))
                     }
                 }
@@ -117,12 +149,16 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
                 val width = if (quarterTurn) bounds.outHeight else bounds.outWidth
                 val height = if (quarterTurn) bounds.outWidth else bounds.outHeight
                 assertTrue(width > 0 && height > 0)
-                val viewport = checkNotNull(records.read(uri)).getJSONObject("capture").getString("viewport_aspect")
+                val record = checkNotNull(records.read(uri)).getJSONObject("capture")
+                val viewport = record.getString("viewport_aspect")
+                val shotZoom = record.getDouble("shutter_zoom")
+                if (verifyTwoX) assertEquals("Saved shot must use the selected zoom", 2.0, shotZoom, .01)
                 assertEquals(android.util.Rational(finder.width(), finder.height()).toString(), viewport)
                 assertEquals("Saved $label crop differs from the live finder", finder.width().toDouble() / finder.height(),
                     width.toDouble() / height, .004)
                 rows.put(JSONObject().put("ratio", label).put("finderPx", finder.flattenToString())
-                    .put("savedWidth", width).put("savedHeight", height).put("exifRotation", rotation).put("viewport", viewport))
+                    .put("savedWidth", width).put("savedHeight", height).put("exifRotation", rotation)
+                    .put("viewport", viewport).put("shutterZoom", shotZoom))
                 if (directory != null) {
                     checkNotNull(resolver.openInputStream(uri)).use { source ->
                         File(directory, "$name-original.jpg").outputStream().use { source.copyTo(it) }
@@ -135,6 +171,18 @@ class LiveCameraBFlowInstrumentedTest : InstrumentationTestCase() {
             captures.forEach { resolver.delete(it, null, null); records.remove(it) }
             ui { activity.finish() }
         }
+    }
+
+    private fun displayedPreview(preview: PreviewView): Bitmap {
+        val texture = checkNotNull(preview.bitmap)
+        // PreviewView.bitmap contains its CameraX transformation. Its parent also
+        // applies this View matrix when zoom exceeds the camera's hardware range.
+        if (preview.matrix.isIdentity) return texture
+        return try {
+            Bitmap.createBitmap(preview.width, preview.height, Bitmap.Config.ARGB_8888).also { displayed ->
+                Canvas(displayed).drawBitmap(texture, preview.matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+        } finally { texture.recycle() }
     }
 
     private fun awaitLiveFrames(screen: CameraScreen) {

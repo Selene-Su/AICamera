@@ -1,6 +1,7 @@
 """Exercise the single-file interface directory and its cross-role publishing journey."""
 
 import argparse
+import hashlib
 import re
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from PIL import Image, ImageStat
 
 
 PROTOTYPE = Path(__file__).resolve().parents[1] / "prototypes" / "ai-camera-ui-rebuild.html"
@@ -184,6 +186,8 @@ def check_sizes(page, url, evidence):
         for key, selector in [
             ("design", "#directoryTitle"),
             ("view/finder-tools", "#finderPanel"),
+            ("view/finder-ratio-shortcut", "#finderPanel"),
+            ("view/mobile-review-palette", "#reviewColorPad"),
             ("view/mobile-abandon", "#modalContent"),
             ("view/admin-reviews", "#admin-reviews"),
         ]:
@@ -192,6 +196,7 @@ def check_sizes(page, url, evidence):
             if key == "design":
                 expect(page.locator("#toast")).not_to_have_class("toast show")
                 page.evaluate("window.scrollTo(0, 0)")
+                page.locator("#runtimePhotos").evaluate("rail => rail.scrollTo({left:0,behavior:'instant'})")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (width, key)
             if evidence:
                 page.mouse.move(0, 0)
@@ -221,6 +226,136 @@ def check_back(page, url):
     expect(page.locator("#modalBackdrop")).to_be_hidden()
     expect(page.locator("#page-submit")).to_be_visible()
     print("Browser Back and Escape dismiss one active layer", flush=True)
+
+
+def check_review_edit(page, url, folder):
+    page.goto(url + "#app")
+    page.reload()
+    page.locator("#shutter").click()
+    page.locator("#openReview").click()
+    photo = page.locator("#reviewPreviewMobile")
+    page.locator("#editReviewColor").click()
+    page.locator("#reviewColorPad").press("ArrowUp")
+    page.keyboard.press("Escape")
+    expect(page.locator("#reviewColorEditor")).to_be_hidden()
+    expect(page.locator("#page-review")).to_be_visible()
+    fixture = Path(folder) / "album.png"
+    Image.new("RGB", (240, 180), (75, 100, 120)).save(fixture)
+    original = hashlib.sha256(fixture.read_bytes()).digest()
+    page.locator("#reviewPhotoFile").set_input_files(fixture)
+    expect(photo).to_have_attribute("src", re.compile("^blob:"))
+    page.locator("#editReviewColor").click()
+    pad = page.locator("#reviewColorPad")
+    strength = page.locator("#reviewStrength")
+    strength.press("ArrowLeft")
+    page.locator("#finishReviewColor").click()
+    page.locator("#editReviewColor").click()
+    expect(strength).to_have_value("99")
+    strength.press("End")
+    page.locator("#finishReviewColor").click()
+    page.locator("#editReviewColor").click()
+    for _ in range(10):
+        pad.press("ArrowUp")
+    page.locator("#resetReviewColor").click()
+    expect(page.locator("#reviewColorReadout")).to_contain_text("明暗 0")
+    for _ in range(12):
+        pad.press("ArrowUp")
+    page.locator("#finishReviewColor").click()
+    expect(page.locator("#saveReviewCopy")).to_be_visible()
+    with page.expect_download() as event:
+        page.locator("#saveReviewCopy").click()
+    exported = Path(folder) / "graded.jpg"
+    event.value.save_as(exported)
+    with Image.open(exported) as adjusted:
+        assert adjusted.size == (240, 180)
+        expected_green = 100 * 2 ** (.24 * 1.8)
+        assert abs(ImageStat.Stat(adjusted).mean[1] - expected_green) <= 2
+    assert hashlib.sha256(fixture.read_bytes()).digest() == original
+    expect(page.locator("#saveReviewCopy")).to_be_hidden()
+    page.locator("#versionPicker [data-version=original]").click()
+    saved = page.locator("#versionPicker").get_by_role("button", name="原图 · 手动调色")
+    saved.click()
+    expect(saved).to_have_attribute("aria-pressed", "true")
+    edited_image = photo.get_attribute("src")
+    page.locator("#editReviewColor").click()
+    expect(page.locator("#reviewColorReadout")).to_contain_text("明暗 0")
+    pad.press("ArrowDown")
+    page.keyboard.press("Escape")
+    expect(photo).to_have_attribute("src", edited_image)
+    page.locator("#resumeCamera").click()
+    expect(page.locator(".finder-thumb")).to_have_attribute("src", edited_image)
+    page.locator("#openReview").click()
+    expect(photo).to_have_attribute("src", edited_image)
+
+    picker = page.locator("#reviewPhotoFile")
+    picker.set_input_files(fixture)
+    expect(photo).to_have_attribute("src", re.compile("^blob:"))
+    saved.click()
+    expect(photo).to_have_attribute("src", edited_image)
+    page.locator("#versionPicker [data-version=original]").click()
+    source_image = photo.get_attribute("src")
+    page.locator("#editReviewColor").click()
+    for _ in range(12):
+        pad.press("ArrowUp")
+    expect(page.locator("#saveReviewCopy")).to_be_hidden()
+    expect(page.locator("#goSubmit")).to_have_text("投稿到主题")
+    original_grade = photo.evaluate("image=>image.style.filter")
+    page.locator("#finishReviewColor").click()
+    expect(page.locator("#versionPicker [data-version=original]")).to_have_attribute("aria-pressed", "true")
+    page.locator("#editReviewColor").click()
+    expect(photo).to_have_attribute("src", source_image)
+    assert photo.evaluate("image=>image.style.filter") == original_grade
+    expect(page.locator("#reviewColorReadout")).to_contain_text("明暗 48")
+    page.keyboard.press("Escape")
+
+    delay_decode = """() => {
+        const decode=HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode=function() {
+            HTMLImageElement.prototype.decode=decode;
+            const result=decode.call(this).then(()=>true,()=>false);
+            return new Promise((resolve,reject)=>{
+                window.finishDelayedAlbumRead=async()=>{
+                    if(await result)resolve();else reject(new Error('invalid photo'));
+                };
+            });
+        };
+    }"""
+    release_decode = "async()=>{await window.finishDelayedAlbumRead();delete window.finishDelayedAlbumRead}"
+    # Delay a broken selection so its eventual rejection follows a successful newer choice.
+    page.evaluate(delay_decode)
+    invalid = {"name": "bad.jpg", "mimeType": "image/jpeg", "buffer": b"invalid jpeg"}
+    picker.set_input_files(invalid)
+    expect(page.locator("#reviewLocalStatus")).to_have_text("正在打开所选照片")
+    other = Path(folder) / "other.png"
+    Image.new("RGB", (240, 180), (133, 55, 38)).save(other)
+    picker.set_input_files({"name": fixture.name, "mimeType": "image/png", "buffer": other.read_bytes()})
+    expect(saved).to_have_count(0)
+    page.evaluate(release_decode)
+    expect(page.locator("#reviewLocalStatus")).to_be_hidden()
+    different_source = photo.get_attribute("src")
+    picker.set_input_files(invalid)
+    expect(page.locator("#reviewLocalStatus")).to_have_text("所选照片无法读取，请从相册重新选择")
+    expect(photo).to_have_attribute("src", different_source)
+
+    # Merely viewing the second album image must not replace the first image's saved camera thumbnail.
+    page.locator("#resumeCamera").click()
+    page.locator("#openReview").click()
+    expect(photo).to_have_attribute("src", edited_image)
+    picker.set_input_files(fixture)
+    saved.click()
+    expect(photo).to_have_attribute("src", edited_image)
+    page.locator("#resumeCamera").click()
+    page.locator("#openReview").click()
+    page.evaluate(delay_decode)
+    picker.set_input_files(other)
+    expect(page.locator("#reviewLocalStatus")).to_have_text("正在打开所选照片")
+    page.locator("#bottomNav [data-tab=plaza]").click()
+    page.locator("#bottomNav [data-tab=camera]").click()
+    page.locator("#openReview").click()
+    page.evaluate(release_decode)
+    expect(photo).to_have_attribute("src", edited_image)
+    expect(page.locator("#pickAlbum")).to_be_enabled()
+    print("Album re-selection, source isolation, out-of-order decode, manual edit, copied pixels and thumbnail reopening passed", flush=True)
 
 
 def check_captures(page, url):
@@ -283,6 +418,7 @@ def main():
             page.reload()
             check_publishing(page)
             check_back(page, url)
+            check_review_edit(page, url, folder)
             check_captures(page, url)
             check_sizes(page, url, args.evidence)
             assert not errors, errors

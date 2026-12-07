@@ -1,0 +1,1451 @@
+{
+  "environment": {
+    "androidApi": 36,
+    "camera": "Emulator virtualscene rear camera, stationary",
+    "windowPx": [
+      720,
+      1280
+    ],
+    "densityDpi": 320,
+    "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+    "testApkSha256": "22d806487ea37d10a5f1d04dd541d927a32f9c158eb3d27d2f6544f1558a82e4"
+  },
+  "baseline": {
+    "git": "539c5bf",
+    "zoom": 1,
+    "finder": {
+      "9:16": {
+        "finderPx": "0 0 720 1280",
+        "screenCenterPx": [
+          360.0,
+          640.0
+        ],
+        "sceneOffsetFrom3x4Px": [
+          0.1,
+          160.1
+        ],
+        "sceneScaleVs3x4": 1.3334,
+        "inlierCount": 141
+      },
+      "1:1": {
+        "finderPx": "0 0 720 720",
+        "screenCenterPx": [
+          360.0,
+          360.0
+        ],
+        "sceneOffsetFrom3x4Px": [
+          0.4,
+          -120.1
+        ],
+        "sceneScaleVs3x4": 1.0016,
+        "inlierCount": 256
+      },
+      "3:4": {
+        "finderPx": "0 0 720 960",
+        "screenCenterPx": [
+          360.0,
+          480.0
+        ]
+      }
+    }
+  },
+  "updated": {
+    "finder1x": {
+      "9:16": {
+        "finderPx": "0 0 720 1280",
+        "screenCenterPx": [
+          360.0,
+          640.0
+        ],
+        "sceneOffsetFrom3x4Px": [
+          0.0,
+          0.1
+        ],
+        "sceneScaleVs3x4": 1.333,
+        "inlierCount": 132
+      },
+      "1:1": {
+        "finderPx": "0 280 720 1000",
+        "screenCenterPx": [
+          360.0,
+          640.0
+        ],
+        "sceneOffsetFrom3x4Px": [
+          -0.0,
+          0.0
+        ],
+        "sceneScaleVs3x4": 0.9999,
+        "inlierCount": 215
+      },
+      "3:4": {
+        "finderPx": "0 160 720 1120",
+        "screenCenterPx": [
+          360.0,
+          640.0
+        ]
+      }
+    },
+    "sampleDirectory": "ratio-review-captures",
+    "geometry1x": [
+      {
+        "ratio": "9:16",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.63,
+        "limitPx": 14.4,
+        "inliers": 85,
+        "coverage": 0.296,
+        "passed": true
+      },
+      {
+        "ratio": "9:16",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.04,
+        "limitPx": 14.4,
+        "inliers": 217,
+        "coverage": 0.358,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.29,
+        "limitPx": 14.4,
+        "inliers": 101,
+        "coverage": 0.452,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.04,
+        "limitPx": 19.2,
+        "inliers": 231,
+        "coverage": 0.408,
+        "passed": true
+      },
+      {
+        "ratio": "3:4",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.31,
+        "limitPx": 14.4,
+        "inliers": 106,
+        "coverage": 0.351,
+        "passed": true
+      }
+    ],
+    "geometry2x": [
+      {
+        "ratio": "9:16",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 3.29,
+        "limitPx": 14.4,
+        "inliers": 20,
+        "coverage": 0.235,
+        "passed": true
+      },
+      {
+        "ratio": "9:16",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 4.66,
+        "limitPx": 7.2,
+        "inliers": 88,
+        "coverage": 0.605,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 2.32,
+        "limitPx": 14.4,
+        "inliers": 32,
+        "coverage": 0.392,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.63,
+        "limitPx": 9.6,
+        "inliers": 188,
+        "coverage": 0.777,
+        "passed": true
+      },
+      {
+        "ratio": "3:4",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 2.69,
+        "limitPx": 14.4,
+        "inliers": 40,
+        "coverage": 0.324,
+        "passed": true
+      }
+    ],
+    "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+    "portrait20x9": [
+      {
+        "ratio": "9:16",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.55,
+        "limitPx": 14.4,
+        "inliers": 87,
+        "coverage": 0.296,
+        "passed": true
+      },
+      {
+        "ratio": "9:16",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.04,
+        "limitPx": 14.4,
+        "inliers": 217,
+        "coverage": 0.358,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.37,
+        "limitPx": 14.4,
+        "inliers": 103,
+        "coverage": 0.443,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.04,
+        "limitPx": 19.2,
+        "inliers": 230,
+        "coverage": 0.408,
+        "passed": true
+      },
+      {
+        "ratio": "3:4",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.31,
+        "limitPx": 14.4,
+        "inliers": 106,
+        "coverage": 0.386,
+        "passed": true
+      }
+    ],
+    "rotatedLandscape20x9": [
+      {
+        "ratio": "9:16",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.47,
+        "limitPx": 14.4,
+        "inliers": 89,
+        "coverage": 0.296,
+        "passed": true
+      },
+      {
+        "ratio": "9:16",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.05,
+        "limitPx": 14.4,
+        "inliers": 237,
+        "coverage": 0.39,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 5.18,
+        "limitPx": 14.4,
+        "inliers": 118,
+        "coverage": 0.328,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 5.23,
+        "limitPx": 19.2,
+        "inliers": 289,
+        "coverage": 0.486,
+        "passed": true
+      },
+      {
+        "ratio": "3:4",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.16,
+        "limitPx": 14.4,
+        "inliers": 107,
+        "coverage": 0.293,
+        "passed": true
+      }
+    ]
+  },
+  "reviewSave": {
+    "originalId": "33",
+    "copyId": "34",
+    "originalUpright": [
+      720,
+      1280
+    ],
+    "copyUpright": [
+      720,
+      1280
+    ],
+    "originalBeforeSha256": "287e0a9576a7d6bc427070f6417d538f899803d26c32014d77c72334430035f2",
+    "originalAfterSha256": "287e0a9576a7d6bc427070f6417d538f899803d26c32014d77c72334430035f2",
+    "copySha256": "e77a3b1a5d181feb9dba0feb19bc91710d604c3b189a023bb6f3e24ede8f6818",
+    "meanAbsoluteRgbDiff": [
+      70.042,
+      43.023,
+      16.879
+    ],
+    "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+    "originalFile": "ratio-review-captures/review/original.jpg",
+    "gradedFile": "ratio-review-captures/review/graded.jpg"
+  },
+  "instrumentation": [
+    {
+      "run": "updated-host-live",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "verified-host-2x",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "verified-host-review",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testManualPalettePreservesOriginalAndReopensSavedCopy"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "host-long",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "natural-landscape",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "final-layout",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testFinderUsesLargestUndistortedFrameWithFloatingNavigation",
+        "testToolbarOptionPlacementAndQuickNavigation",
+        "testQuickRatioTimerAndContinuousShutterDispatch"
+      ],
+      "passed": 3
+    },
+    {
+      "run": "final-glass-and-trays",
+      "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+      "tests": [
+        "testFloatingSheetReflectsOnlyThePartInsideTheOpticalFrame",
+        "testGlassFollowsTheLowerCameraFrameAndDropsItWhenCleared",
+        "testPortraitAndLandscapeFilterTrayPreservesViewfinderAndShutter"
+      ],
+      "passed": 3
+    },
+    {
+      "run": "fix-logical-1x",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-logical-2x",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-logical-2x-repeat",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-logical-2x-static",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-portrait",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-rotated",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testPhotoRatiosMatchLiveFinderAndSavedJpeg"
+      ],
+      "passed": 1
+    },
+    {
+      "run": "fix-final-review",
+      "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+      "tests": [
+        "testManualPalettePreservesOriginalAndReopensSavedCopy"
+      ],
+      "passed": 1
+    }
+  ],
+  "jvm": {
+    "suites": 48,
+    "tests": 341,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "logicalLandscapeBefore": {
+    "windowPx": [
+      1600,
+      720
+    ],
+    "displayRotationDegrees": 0,
+    "appApkSha256": "4c5e25b36549f6031a55e1cad35387980faa4bb80eba9a8f294e751fe11263f7",
+    "sampleDirectory": "ratio-review-captures/logical-window-before",
+    "geometry": [
+      {
+        "ratio": "9:16",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.96,
+        "limitPx": 14.4,
+        "inliers": 72,
+        "coverage": 0.269,
+        "passed": true
+      },
+      {
+        "ratio": "9:16",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 0.23,
+        "limitPx": 10.8,
+        "inliers": 186,
+        "coverage": 0.474,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.29,
+        "limitPx": 14.4,
+        "inliers": 100,
+        "coverage": 0.395,
+        "passed": true
+      },
+      {
+        "ratio": "1:1",
+        "comparison": "center-of-full-photo",
+        "p95FeatureErrorPx": 85.18,
+        "limitPx": 14.4,
+        "inliers": 135,
+        "coverage": 0.358,
+        "passed": false
+      },
+      {
+        "ratio": "3:4",
+        "comparison": "preview-to-photo",
+        "p95FeatureErrorPx": 1.59,
+        "limitPx": 14.4,
+        "inliers": 73,
+        "coverage": 0.228,
+        "passed": true
+      }
+    ]
+  },
+  "release": {
+    "appApkSha256": "eb05ad87c6a1d84bf337a356d2a831926c46b63b508edbc6d73d2e1b5975d019",
+    "cases": {
+      "fix-logical-1x": {
+        "windowPx": [
+          1600,
+          720
+        ],
+        "displayRotationDegrees": 0,
+        "zoom": 1,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 8.75,
+            "limitPx": 14.4,
+            "inliers": 78,
+            "coverage": 0.411,
+            "passed": true
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 7.25,
+            "limitPx": 10.8,
+            "inliers": 191,
+            "coverage": 0.478,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.51,
+            "limitPx": 14.4,
+            "inliers": 66,
+            "coverage": 0.305,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 0.04,
+            "limitPx": 14.4,
+            "inliers": 210,
+            "coverage": 0.371,
+            "passed": true
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.7,
+            "limitPx": 14.4,
+            "inliers": 86,
+            "coverage": 0.307,
+            "passed": true
+          }
+        ]
+      },
+      "fix-logical-2x": {
+        "windowPx": [
+          1600,
+          720
+        ],
+        "displayRotationDegrees": 0,
+        "zoom": 2,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 12.17,
+            "limitPx": 14.4,
+            "inliers": 27,
+            "coverage": 0.672,
+            "passed": true
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 2.2,
+            "limitPx": 5.4,
+            "inliers": 109,
+            "coverage": 0.871,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 10.22,
+            "limitPx": 14.4,
+            "inliers": 16,
+            "coverage": 0.339,
+            "passed": false
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 0.57,
+            "limitPx": 7.2,
+            "inliers": 30,
+            "coverage": 0.429,
+            "passed": true
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 3.39,
+            "limitPx": 14.4,
+            "inliers": 19,
+            "coverage": 0.371,
+            "passed": true
+          }
+        ],
+        "firstSquareCornerErrorsPx": {
+          "topLeft": 3.82,
+          "topRight": 14.63,
+          "center": 4.0,
+          "bottomLeft": 7.25,
+          "bottomRight": 11.64
+        },
+        "independentNativeResolutionCheck": {
+          "nativeJpegSizePx": [
+            360,
+            360
+          ],
+          "previewPxPerJpegPx": 2.0,
+          "sameSize": {
+            "preview": [
+              360,
+              360
+            ],
+            "jpegUpright": [
+              360,
+              360
+            ],
+            "matches": 48,
+            "inliers": 23,
+            "coverage": 0.474,
+            "p95FeatureErrorPx": 5.33,
+            "limitPx": 7.2,
+            "predictedErrorPx": {
+              "topLeft": 1.13,
+              "topRight": 6.37,
+              "center": 2.37,
+              "bottomLeft": 1.72,
+              "bottomRight": 5.85
+            },
+            "onlyCoverageFailed": false,
+            "passed": true
+          },
+          "shifted": {
+            "shiftJpegPx": 22,
+            "preview": [
+              360,
+              360
+            ],
+            "jpegUpright": [
+              360,
+              360
+            ],
+            "matches": 56,
+            "inliers": 26,
+            "coverage": 0.452,
+            "p95FeatureErrorPx": 26.67,
+            "limitPx": 7.2,
+            "predictedErrorPx": {
+              "topLeft": 20.46,
+              "topRight": 28.32,
+              "center": 24.0,
+              "bottomLeft": 20.16,
+              "bottomRight": 27.77
+            },
+            "onlyCoverageFailed": false,
+            "passed": false
+          }
+        }
+      },
+      "fix-logical-2x-repeat": {
+        "windowPx": [
+          1600,
+          720
+        ],
+        "displayRotationDegrees": 0,
+        "zoom": 2,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 54.75,
+            "limitPx": 14.4,
+            "inliers": 26,
+            "coverage": 0.108,
+            "passed": false
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 0.53,
+            "limitPx": 5.4,
+            "inliers": 54,
+            "coverage": 0.463,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 20.39,
+            "limitPx": 14.4,
+            "inliers": 12,
+            "coverage": 0.247,
+            "passed": false
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 1.97,
+            "limitPx": 7.2,
+            "inliers": 74,
+            "coverage": 0.716,
+            "passed": true
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 20.26,
+            "limitPx": 14.4,
+            "inliers": 22,
+            "coverage": 0.303,
+            "passed": false
+          }
+        ],
+        "independentNativeResolutionCheck": {
+          "9-16": {
+            "nativeJpegSizePx": [
+              480,
+              270
+            ],
+            "previewPxPerJpegPx": 2.6666666666666665,
+            "sameSize": {
+              "sift": {
+                "preview": [
+                  480,
+                  270
+                ],
+                "jpegUpright": [
+                  480,
+                  270
+                ],
+                "matches": 45,
+                "inliers": 24,
+                "coverage": 0.383,
+                "p95FeatureErrorPx": 1.85,
+                "limitPx": 5.4,
+                "predictedErrorPx": {
+                  "topLeft": 0.95,
+                  "topRight": 0.68,
+                  "center": 0.76,
+                  "bottomLeft": 1.03,
+                  "bottomRight": 0.67
+                },
+                "onlyCoverageFailed": false,
+                "passed": true
+              },
+              "grid": {
+                "matches": 7,
+                "inliers": 4,
+                "coverage": 0.101,
+                "p95FeatureErrorPx": 1.35,
+                "limitPx": 5.4,
+                "predictedErrorPx": {
+                  "topLeft": 1.83,
+                  "topRight": 3.63,
+                  "center": 1.04,
+                  "bottomLeft": 1.56,
+                  "bottomRight": 0.26
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              }
+            },
+            "negative": {
+              "shiftJpegPx": 16,
+              "sift": {
+                "preview": [
+                  480,
+                  270
+                ],
+                "jpegUpright": [
+                  480,
+                  270
+                ],
+                "matches": 39,
+                "inliers": 17,
+                "coverage": 0.353,
+                "p95FeatureErrorPx": 15.9,
+                "limitPx": 5.4,
+                "predictedErrorPx": {
+                  "topLeft": 15.16,
+                  "topRight": 15.78,
+                  "center": 15.47,
+                  "bottomLeft": 15.18,
+                  "bottomRight": 15.79
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              },
+              "grid": {
+                "matches": 8,
+                "inliers": 5,
+                "coverage": 0.322,
+                "p95FeatureErrorPx": 16.02,
+                "limitPx": 5.4,
+                "predictedErrorPx": {
+                  "topLeft": 15.15,
+                  "topRight": 15.36,
+                  "center": 15.56,
+                  "bottomLeft": 15.77,
+                  "bottomRight": 15.97
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              }
+            }
+          },
+          "1-1": {
+            "nativeJpegSizePx": [
+              360,
+              360
+            ],
+            "previewPxPerJpegPx": 2.0,
+            "sameSize": {
+              "sift": {
+                "preview": [
+                  360,
+                  360
+                ],
+                "jpegUpright": [
+                  360,
+                  360
+                ],
+                "matches": 41,
+                "inliers": 12,
+                "coverage": 0.033,
+                "p95FeatureErrorPx": 8.24,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 36.9,
+                  "topRight": 31.98,
+                  "center": 11.81,
+                  "bottomLeft": 8.83,
+                  "bottomRight": 18.29
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              },
+              "grid": {
+                "matches": 9,
+                "inliers": 6,
+                "coverage": 0.372,
+                "p95FeatureErrorPx": 1.41,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 0.61,
+                  "topRight": 0.44,
+                  "center": 0.99,
+                  "bottomLeft": 1.83,
+                  "bottomRight": 1.57
+                },
+                "onlyCoverageFailed": false,
+                "passed": true
+              }
+            },
+            "negative": {
+              "shiftJpegPx": 22,
+              "sift": {
+                "preview": [
+                  360,
+                  360
+                ],
+                "jpegUpright": [
+                  360,
+                  360
+                ],
+                "matches": 33,
+                "inliers": 16,
+                "coverage": 0.266,
+                "p95FeatureErrorPx": 21.43,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 22.56,
+                  "topRight": 13.76,
+                  "center": 17.54,
+                  "bottomLeft": 22.67,
+                  "bottomRight": 12.52
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              },
+              "grid": {
+                "matches": 8,
+                "inliers": 5,
+                "coverage": 0.309,
+                "p95FeatureErrorPx": 22.02,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 22.87,
+                  "topRight": 13.2,
+                  "center": 17.1,
+                  "bottomLeft": 21.07,
+                  "bottomRight": 11.34
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              }
+            }
+          },
+          "3-4": {
+            "nativeJpegSizePx": [
+              480,
+              360
+            ],
+            "previewPxPerJpegPx": 2.0,
+            "sameSize": {
+              "sift": {
+                "preview": [
+                  480,
+                  360
+                ],
+                "jpegUpright": [
+                  480,
+                  360
+                ],
+                "matches": 66,
+                "inliers": 33,
+                "coverage": 0.495,
+                "p95FeatureErrorPx": 9.86,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 0.26,
+                  "topRight": 10.42,
+                  "center": 5.33,
+                  "bottomLeft": 0.77,
+                  "bottomRight": 10.43
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              },
+              "grid": {
+                "matches": 8,
+                "inliers": 8,
+                "coverage": 0.433,
+                "p95FeatureErrorPx": 1.27,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 0.86,
+                  "topRight": 1.33,
+                  "center": 0.87,
+                  "bottomLeft": 0.41,
+                  "bottomRight": 1.0
+                },
+                "onlyCoverageFailed": false,
+                "passed": true
+              }
+            },
+            "negative": {
+              "shiftJpegPx": 22,
+              "sift": {
+                "preview": [
+                  480,
+                  360
+                ],
+                "jpegUpright": [
+                  480,
+                  360
+                ],
+                "matches": 61,
+                "inliers": 29,
+                "coverage": 0.388,
+                "p95FeatureErrorPx": 21.57,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 21.85,
+                  "topRight": 10.37,
+                  "center": 16.99,
+                  "bottomLeft": 23.82,
+                  "bottomRight": 12.22
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              },
+              "grid": {
+                "matches": 10,
+                "inliers": 8,
+                "coverage": 0.433,
+                "p95FeatureErrorPx": 22.01,
+                "limitPx": 7.2,
+                "predictedErrorPx": {
+                  "topLeft": 21.38,
+                  "topRight": 20.78,
+                  "center": 21.19,
+                  "bottomLeft": 21.6,
+                  "bottomRight": 21.0
+                },
+                "onlyCoverageFailed": false,
+                "passed": false
+              }
+            }
+          }
+        }
+      },
+      "fix-logical-2x-static": {
+        "windowPx": [
+          1600,
+          720
+        ],
+        "displayRotationDegrees": 0,
+        "zoom": 2,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 29.57,
+            "limitPx": 14.4,
+            "inliers": 95,
+            "coverage": 0.519,
+            "passed": false
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 9.85,
+            "limitPx": 5.4,
+            "inliers": 1037,
+            "coverage": 0.886,
+            "passed": false
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 15.37,
+            "limitPx": 14.4,
+            "inliers": 125,
+            "coverage": 0.83,
+            "passed": false
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 10.84,
+            "limitPx": 7.2,
+            "inliers": 1096,
+            "coverage": 0.924,
+            "passed": false
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 9.04,
+            "limitPx": 14.4,
+            "inliers": 195,
+            "coverage": 0.867,
+            "passed": true
+          }
+        ],
+        "scene": {
+          "avd": "AICamera_MVP_36_1",
+          "emulatorConsole": 5592,
+          "camera": "back virtualscene",
+          "scene": "Runtime console virtualscene-image wall, then SDK EmulatorController.setPhysicalModel on this AVD",
+          "source": "tools/cloud_eval/samples/moraine-lake.jpg",
+          "sourceSha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1",
+          "sourceSize": [
+            1280,
+            960
+          ],
+          "poseReference": "tools/tracking_eval/interactive_lake.py",
+          "positionMetres": [
+            -1.2533063888549805,
+            0.3499999940395355,
+            4.41897439956665
+          ],
+          "requestedEulerDegrees": [
+            0,
+            -150,
+            0
+          ],
+          "reportedEulerDegrees": [
+            180,
+            -30.000003814697266,
+            180
+          ],
+          "widthWindow": 1600,
+          "heightWindow": 720,
+          "displayRotation": 0,
+          "zoom": 2,
+          "preflight": "Inspect the 16:9, 1:1 and 4:3 screenshots for the same visible stationary photo before starting exactly one instrumented run."
+        }
+      },
+      "fix-portrait": {
+        "windowPx": [
+          720,
+          1280
+        ],
+        "displayRotationDegrees": 0,
+        "zoom": 1,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.74,
+            "limitPx": 14.4,
+            "inliers": 94,
+            "coverage": 0.326,
+            "passed": true
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 2.88,
+            "limitPx": 14.4,
+            "inliers": 325,
+            "coverage": 0.521,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.51,
+            "limitPx": 14.4,
+            "inliers": 95,
+            "coverage": 0.344,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 0.04,
+            "limitPx": 19.2,
+            "inliers": 225,
+            "coverage": 0.324,
+            "passed": true
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.29,
+            "limitPx": 14.4,
+            "inliers": 97,
+            "coverage": 0.287,
+            "passed": true
+          }
+        ],
+        "finder": {
+          "9:16": {
+            "finderPx": "0 0 720 1280",
+            "screenCenterPx": [
+              360.0,
+              640.0
+            ],
+            "sceneOffsetFrom3x4Px": [
+              0.8,
+              -0.4
+            ],
+            "sceneScaleVs3x4": 1.337,
+            "inlierCount": 187
+          },
+          "1:1": {
+            "finderPx": "0 280 720 1000",
+            "screenCenterPx": [
+              360.0,
+              640.0
+            ],
+            "sceneOffsetFrom3x4Px": [
+              -0.0,
+              0.0
+            ],
+            "sceneScaleVs3x4": 0.9999,
+            "inlierCount": 185
+          },
+          "3:4": {
+            "finderPx": "0 160 720 1120",
+            "screenCenterPx": [
+              360.0,
+              640.0
+            ]
+          }
+        }
+      },
+      "fix-rotated": {
+        "windowPx": [
+          1600,
+          720
+        ],
+        "displayRotationDegrees": 270,
+        "zoom": 1,
+        "geometry": [
+          {
+            "ratio": "9:16",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.68,
+            "limitPx": 14.4,
+            "inliers": 93,
+            "coverage": 0.344,
+            "passed": true
+          },
+          {
+            "ratio": "9:16",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 5.16,
+            "limitPx": 14.4,
+            "inliers": 269,
+            "coverage": 0.475,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.28,
+            "limitPx": 14.4,
+            "inliers": 94,
+            "coverage": 0.203,
+            "passed": true
+          },
+          {
+            "ratio": "1:1",
+            "comparison": "center-of-full-photo",
+            "p95FeatureErrorPx": 0.05,
+            "limitPx": 19.2,
+            "inliers": 243,
+            "coverage": 0.427,
+            "passed": true
+          },
+          {
+            "ratio": "3:4",
+            "comparison": "preview-to-photo",
+            "p95FeatureErrorPx": 1.31,
+            "limitPx": 14.4,
+            "inliers": 116,
+            "coverage": 0.361,
+            "passed": true
+          }
+        ]
+      }
+    }
+  },
+  "emulatorMotion": {
+    "steadyCameraUi": {
+      "display": [
+        1600,
+        720
+      ],
+      "ratio": "16:9",
+      "zoom": 2,
+      "roiPx": [
+        200,
+        140,
+        1000,
+        420
+      ],
+      "pose": [
+        {
+          "frame": 0,
+          "fromSeconds": 0.033,
+          "toSeconds": 0.772,
+          "before": {
+            "position": [
+              -1.2558050155639648,
+              0.3509872555732727,
+              4.415788173675537
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              0.013606059364974499,
+              -0.0108885383233428,
+              0.006989188026636839
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          },
+          "after": {
+            "position": [
+              -1.248483419418335,
+              0.34502503275871277,
+              4.422087669372559
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              -0.004142186138778925,
+              -0.0011102756252512336,
+              0.007096221204847097
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          }
+        },
+        {
+          "frame": 1,
+          "fromSeconds": 1.004,
+          "toSeconds": 1.908,
+          "before": {
+            "position": [
+              -1.250369668006897,
+              0.34535297751426697,
+              4.423342227935791
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              -0.012713121250271797,
+              0.0040992675349116325,
+              0.004413284361362457
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          },
+          "after": {
+            "position": [
+              -1.25727117061615,
+              0.3536730706691742,
+              4.421065330505371
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              0.010178426280617714,
+              0.007244387175887823,
+              -0.008343535475432873
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          }
+        },
+        {
+          "frame": 2,
+          "fromSeconds": 2.005,
+          "toSeconds": 3.085,
+          "before": {
+            "position": [
+              -1.2561664581298828,
+              0.35431692004203796,
+              4.420232772827148
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              0.012884367257356644,
+              0.005604055244475603,
+              -0.008777170442044735
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          },
+          "after": {
+            "position": [
+              -1.2514622211456299,
+              0.3485928773880005,
+              4.414011478424072
+            ],
+            "rotation": [
+              180.0,
+              -30.000003814697266,
+              180.0
+            ],
+            "velocity": [
+              -0.01460044365376234,
+              -0.01065830048173666,
+              0.0011046938598155975
+            ],
+            "ambientMotion": [
+              0.004999999888241291
+            ]
+          }
+        }
+      ],
+      "pairs": {
+        "0-1": {
+          "matches": 141,
+          "inliers": 111,
+          "medianDxDy": [
+            -14.092000007629395,
+            -3.072999954223633
+          ],
+          "p95MotionPx": 16.144,
+          "fittedRegionCenterDxDy": [
+            -14.666,
+            -2.951
+          ],
+          "scale": 1.00482
+        },
+        "1-2": {
+          "matches": 149,
+          "inliers": 130,
+          "medianDxDy": [
+            19.131999969482422,
+            16.299999237060547
+          ],
+          "p95MotionPx": 26.122,
+          "fittedRegionCenterDxDy": [
+            19.402,
+            16.35
+          ],
+          "scale": 0.996964
+        },
+        "0-2": {
+          "matches": 135,
+          "inliers": 119,
+          "medianDxDy": [
+            5.133999824523926,
+            13.416999816894531
+          ],
+          "p95MotionPx": 15.605,
+          "fittedRegionCenterDxDy": [
+            4.973,
+            13.462
+          ],
+          "scale": 1.001439
+        }
+      }
+    },
+    "attemptToDisable": {
+      "passed": false,
+      "reason": "Camera open; AMBIENT_MOTION never fell below threshold after SDK setPhysicalModel target 9 = 0.",
+      "seconds": 19.982,
+      "observations": 184,
+      "zeroRequests": 38,
+      "observedRange": [
+        0.004999999888241291,
+        0.004999999888241291
+      ],
+      "instrumentStarted": false
+    },
+    "failedSampleDirectory": "ratio-review-failures"
+  },
+  "fileCameraPreflight": {
+    "cameraId": "10",
+    "backend": "Ranchu, rear imagefile",
+    "source": "tools/cloud_eval/samples/moraine-lake.jpg",
+    "inputSha256": "e2e135a3908d0c74d0571fb5aed988a77609ea0c2645bfefe77ec9a819efe5f1",
+    "waitSeconds": 130,
+    "deviceStatus": "UNCONFIGURED",
+    "framesProducedByRequestedStreams": [
+      0,
+      0,
+      0
+    ],
+    "instrumentationStarted": false
+  }
+}
