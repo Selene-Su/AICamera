@@ -8,11 +8,11 @@ Android 原生 AI 相机。0.8.1 支持端侧连续倍率取景和云端构图�
 | --- | --- |
 | 正式相机的取景界面、跟踪、校准、拍摄和回看 | [Android 应用](app/src/main/java/com/example/ai_camera/) |
 | 随 APK 发布的端侧 B 模块、倍率和滤镜推荐 | [B SDK](modules/camera-b-sdk/) · [A/B 接口](modules/camera-b-sdk/docs/API_CONTRACT.md) |
-| 云端构图和选片接口 | [Python 服务](server/) |
-| 启动账号后台、连接手机与模拟器、配置团队 HTTPS 服务 | [后台与手机联调](admin_backend/README.md) |
+| 修改云端构图、选片和滤镜推理 | [AI 服务接口与实现](server/README.md) |
+| 启动团队后台、修改手机登录或验证投稿回流 | [后台与手机联调](admin_backend/README.md) · [Android 登录与广场源码](app/src/main/java/com/example/ai_camera/gallery/) |
 | 用固定场景演示前端交互 | [网页原型](prototypes/camera-web/) |
 
-构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。日常构建只留最新成功批次，需要冻结时使用 `--archive`。`artifacts/` 保存当前 APK 和验收证据，原始交接包与历史复验材料归档在工作区外。[目录与模块分工](docs/项目架构.md#目录) · [产物保留](docs/开发环境.md#清理与保留)
+构建工具在 `scripts/` 和 `docker/`，评测工具及固定样片在 `tools/`。固定构建的当前批次和验收证据保存在 `artifacts/`，需要冻结时使用 `--archive`。原始交接包另存在 Git 仓库外的项目总目录。[目录与模块分工](docs/项目架构.md#目录) · [产物保留](docs/开发环境.md#清理与保留)
 
 ## 使用相机
 
