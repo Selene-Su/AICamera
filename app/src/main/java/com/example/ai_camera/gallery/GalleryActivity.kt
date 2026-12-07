@@ -16,6 +16,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -30,6 +31,7 @@ import java.util.concurrent.Executors
 class GalleryActivity : ComponentActivity() {
     private val api by lazy { GalleryApi(applicationContext) }
     private val post by lazy { androidx.lifecycle.ViewModelProvider(this)[GalleryPost::class.java] }
+    private val accountRequest by lazy { androidx.lifecycle.ViewModelProvider(this)[GalleryAccountRequest::class.java] }
     private val draft by lazy { GalleryDraft(applicationContext) }
     private val ui by lazy { GalleryWidgets(this) }
     private val requests = Executors.newSingleThreadExecutor()
@@ -41,7 +43,7 @@ class GalleryActivity : ComponentActivity() {
     private var front = false
     @Volatile private var epoch = 0
     private var busy = false
-    private var formVisible = false
+    private var galleryHadSession = false
     private var tab = "gallery"
     private var owner: String? = null
     private var publicDetail: String? = null
@@ -58,7 +60,13 @@ class GalleryActivity : ComponentActivity() {
     private var message = ""
     private var loginName = ""
     private var loginAddress: String? = null
-    private val expire = Runnable { if (front) reload() }
+    private val expire = Runnable {
+        if (front) {
+            if (api.user == null) message = if (tab == "gallery") "登录已过期，现在只显示公开作品。"
+                else "登录已过期，请重新登录后继续。"
+            reload()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Appearance.applyTheme(this)
@@ -90,10 +98,10 @@ class GalleryActivity : ComponentActivity() {
         tab = savedInstanceState?.getString("tab") ?: intent.getStringExtra("tab") ?: "gallery"
         incoming = if (savedInstanceState != null) savedInstanceState.getString("incoming")?.let(Uri::parse)
             else if (tab == "submit") intent.data else null
-        if (savedInstanceState == null && tab == "submit" && api.user == null) owner = draft.owner
         loginName = savedInstanceState?.getString("loginName").orEmpty()
         loginAddress = savedInstanceState?.getString("loginAddress")
         post.completion.observe(this) { if (it != null) finishPost() }
+        accountRequest.completion.observe(this) { if (it != null) finishAccountRequest() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = back()
         })
@@ -168,7 +176,6 @@ class GalleryActivity : ComponentActivity() {
 
     private fun frame() {
         epoch++
-        formVisible = false
         root.removeAllViews()
         body = ui.column().apply {
             setPadding(ui.dp(18), ui.dp(6), ui.dp(18), ui.dp(22))
@@ -182,29 +189,48 @@ class GalleryActivity : ComponentActivity() {
     private fun reload() {
         rememberPosition()
         main.removeCallbacks(expire)
-        busy = post.running
+        busy = post.running || accountRequest.pending != null
         frame()
         if (post.running) { notice("正在提交…"); return }
+        when (accountRequest.pending) {
+            GalleryAccountRequest.Action.LOGIN -> { notice("正在登录…"); return }
+            GalleryAccountRequest.Action.LOGOUT -> { notice("正在退出…"); return }
+            null -> Unit
+        }
         if (tab == "me" && showSettings) { settings(); return }
         val user = api.user
+        if (user != null) {
+            val account = api.baseUrl + "\n" + user.id
+            if (owner != null && owner != account) {
+                resetVisit()
+                // A freshly selected camera image may start a new draft under the new account.
+                if (tab == "submit" && incoming == null) tab = "me"
+                frame()
+            }
+            if (draft.owner != null && draft.owner != account) draft.clear()
+            owner = account
+            api.expiresAtMillis?.let {
+                main.postDelayed(expire, (it - System.currentTimeMillis() + 1).coerceAtLeast(1))
+            }
+        }
+        if (tab == "gallery") {
+            if (message.isNotBlank()) notice(message)
+            val client = api.forGallery()
+            galleryHadSession = user != null
+            when {
+                publicDetail != null -> detail(client, publicDetail!!, false)
+                themeId != null -> theme(client, themeId!!)
+                else -> themes(client)
+            }
+            return
+        }
         if (user == null) {
+            if (owner != null && message.isBlank()) message = "登录已过期，请重新登录后继续。"
             login()
             return
         }
-        val account = api.baseUrl + "\n" + user.id
-        if (owner != null && owner != account) {
-            resetVisit()
-            incoming = null
-            if (tab == "submit") tab = "me"
-            frame()
-        }
-        if (draft.owner != null && draft.owner != account) draft.clear()
-        owner = account
-        api.expiresAtMillis?.let {
-            main.postDelayed(expire, (it - System.currentTimeMillis() + 1).coerceAtLeast(1))
-        }
         if (tab == "submit") {
-            incoming?.let { draft.select(account, it) }
+            incoming?.let { draft.select(checkNotNull(owner), it) }
             incoming = null
             if (draft.uri == null) {
                 tab = "me"
@@ -213,15 +239,9 @@ class GalleryActivity : ComponentActivity() {
         }
         val client = api.forCurrentUser()
         if (message.isNotBlank()) notice(message)
-        when (tab) {
-            "submit" -> confirm(client)
-            "me" -> if (privateDetail != null) detail(client, privateDetail!!, true) else mine(client, user)
-            else -> when {
-                publicDetail != null -> detail(client, publicDetail!!, false)
-                themeId != null -> theme(client, themeId!!)
-                else -> themes(client)
-            }
-        }
+        if (tab == "submit") confirm(client)
+        else if (privateDetail != null) detail(client, privateDetail!!, true)
+        else mine(client, user)
     }
 
     private fun chooseTab(next: String) {
@@ -241,7 +261,7 @@ class GalleryActivity : ComponentActivity() {
         if (busy) return
         message = ""
         if (tab == "me" && showSettings) { showSettings = false; reload(); return }
-        if (api.user == null) {
+        if (tab != "gallery" && api.user == null) {
             if (tab == "submit") finish() else camera()
             return
         }
@@ -298,19 +318,27 @@ class GalleryActivity : ComponentActivity() {
 
     private fun failure(err: Exception) {
         busy = false
-        if (err is GalleryException && err.status == 401 || !formVisible && api.user == null) {
-            message = "登录已过期，请重新登录。"
+        if (err is GalleryException && err.status == 401 && (tab != "gallery" || galleryHadSession)) {
+            message = if (tab == "gallery") "登录已过期，现在只显示公开作品。" else "登录已过期，请重新登录后继续。"
             reload()
             return
         }
-        notice(err.localizedMessage ?: "连接失败，请重试。")
+        notice(if (tab == "gallery" && err is GalleryException && err.status == 401)
+            "此地址的后台要求登录才能浏览广场，请检查团队地址或后台版本。" else connectionError(err))
         ui.add(body, ui.button("重试") { message = ""; reload() })
     }
 
+    private fun connectionError(err: Exception): String = when (err) {
+        is java.net.ConnectException -> "连不上团队服务，请检查服务地址和后台是否已启动。"
+        is java.net.SocketTimeoutException -> "团队服务响应超时，请稍后重试。"
+        is java.net.UnknownHostException -> "找不到团队服务，请检查地址和网络。"
+        is javax.net.ssl.SSLException -> "HTTPS 证书验证失败，请检查团队服务地址和证书。"
+        else -> err.localizedMessage ?: "连接失败，请重试。"
+    }
+
     private fun login() {
-        formVisible = true
-        if (tab == "me") settingsEntry()
-        ui.heading(body, "登录团队账号", "登录后可浏览主题、投稿并查看审核结果。")
+        ui.heading(body, "登录相机账号", if (tab == "submit") "登录后继续为刚选的照片填写投稿信息。"
+            else "使用团队分配的普通账号，查看自己的投稿和审核结果。")
         if (message.isNotBlank()) notice(message)
         ui.add(body, ui.text("账号", 13, color = ui.muted))
         val name = ui.field("账号", loginName)
@@ -324,6 +352,7 @@ class GalleryActivity : ComponentActivity() {
         ui.add(body, ui.text("团队服务地址", 13, color = ui.muted))
         val address = ui.field("团队服务地址", loginAddress ?: api.baseUrl).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_DONE
         }
         ui.add(body, address, top = 4)
         name.onEdit { loginName = it }
@@ -332,26 +361,48 @@ class GalleryActivity : ComponentActivity() {
             if (busy) return@button
             val username = name.text.toString().trim()
             val password = pass.text.toString()
-            if (username.isEmpty() || password.isEmpty()) { notice("请填写账号和密码。"); return@button }
-            val endpoint = address.text.toString().trim()
-            try {
-                if (endpoint != api.baseUrl) api.setBaseUrl(endpoint)
-            } catch (e: IllegalArgumentException) { notice(e.message ?: "请检查团队服务地址。"); return@button }
-            busy = true
+            if (username.isEmpty()) { name.error = "请填写账号"; name.requestFocus(); return@button }
+            if (password.isEmpty()) { pass.error = "请填写密码"; pass.requestFocus(); return@button }
+            if (!saveAddress(address)) return@button
             pass.setText("")
             val endpointAtClick = api.baseUrl
-            request({ api.login(username, password, endpointAtClick) }, { err ->
-                busy = false
-                notice(if (err is GalleryException && err.status == 401) "账号或密码不正确，请重试。" else err.localizedMessage ?: "登录失败")
-            }) {
-                busy = false
-                loginName = ""
-                loginAddress = null
-                message = ""
-                reload()
-            }
+            val client = api
+            accountRequest.start(GalleryAccountRequest.Action.LOGIN) { client.login(username, password, endpointAtClick) }
+            reload()
         }
         ui.add(body, submit)
+        address.setOnEditorActionListener { _, action, _ -> action == EditorInfo.IME_ACTION_DONE && submit.performClick() }
+        notice("游客可以直接拍照和浏览公开作品。管理员请在浏览器打开团队服务的 /admin/。")
+        if (tab == "me") settingsEntry()
+    }
+
+    private fun saveAddress(input: EditText): Boolean = try {
+        val value = input.text.toString().trim()
+        require(value.isNotEmpty()) { "请填写团队服务根地址。" }
+        if (value != api.baseUrl) api.setBaseUrl(value)
+        true
+    } catch (e: IllegalArgumentException) {
+        input.error = e.message ?: "请检查团队服务地址。"
+        input.requestFocus()
+        false
+    }
+
+    private fun finishAccountRequest() {
+        val done = accountRequest.consume() ?: return
+        val err = done.error
+        if (done.action == GalleryAccountRequest.Action.LOGOUT) {
+            tab = "me"
+            message = if (err == null || err is GalleryException && err.status == 401) "已退出登录。"
+                else "已退出本机，远端会话撤销尚未确认。"
+        } else if (err == null) {
+            loginName = ""
+            loginAddress = null
+            message = ""
+        } else {
+            message = if (err is GalleryException && err.status == 401 && err.code != "AUTH_REQUIRED")
+                "相机账号或密码有误，请重新输入。" else connectionError(err)
+        }
+        if (front) reload()
     }
 
     private fun EditText.onEdit(change: (String) -> Unit) {
@@ -365,6 +416,7 @@ class GalleryActivity : ComponentActivity() {
     private fun themes(client: GalleryApi) {
         toolbar()
         ui.heading(body, "主题广场", "选一个主题，看看大家如何观察这个世界。")
+        if (api.user == null) ui.add(body, ui.button("设置广场地址") { guestAddress() })
         load({ client.themes() }) { themes ->
             if (themes.isEmpty()) notice("还没有已发布的主题。")
             for (item in themes) {
@@ -387,6 +439,31 @@ class GalleryActivity : ComponentActivity() {
             }
             restorePosition("themes")
         }
+    }
+
+    private fun guestAddress() {
+        val field = ui.field("团队服务地址", api.baseUrl).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSelectAllOnFocus(true)
+        }
+        val form = ui.column().apply {
+            setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
+            ui.add(this, ui.text("填写团队提供的服务根地址，保存后即可浏览公开作品。", 14))
+            ui.add(this, field)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("广场服务地址").setView(form)
+            .setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (saveAddress(field)) {
+                    loginAddress = null
+                    message = ""
+                    dialog.dismiss()
+                    reload()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun pill(title: String, active: Boolean = false) =
@@ -586,16 +663,12 @@ class GalleryActivity : ComponentActivity() {
         if (!showMine) settingsEntry()
         if (!showMine) ui.add(body, ui.button("退出登录") {
             dialog("退出团队账号？", "这台设备上的投稿草稿会清除，已保存的照片保留在相册。", "退出登录") {
-                busy = true
                 draft.clear()
                 incoming = null
                 owner = null
                 resetVisit()
-                frame()
-                notice("正在退出…")
-                request({ client.logout() }, { _ -> finishLogout("已退出本机，远端会话撤销尚未确认。") }) {
-                    finishLogout("已退出登录。")
-                }
+                accountRequest.start(GalleryAccountRequest.Action.LOGOUT) { client.logout() }
+                reload()
             }
         })
     }
@@ -627,13 +700,6 @@ class GalleryActivity : ComponentActivity() {
         }
         ui.add(section, options)
         ui.add(body, section)
-    }
-
-    private fun finishLogout(text: String) {
-        busy = false
-        tab = "me"
-        message = text
-        reload()
     }
 
     private fun status(value: String?) = when (value) {
@@ -772,7 +838,9 @@ class GalleryActivity : ComponentActivity() {
         val title = ui.field("给这张照片起个标题", draft.title)
         title.onEdit { if (!busy) draft.edit(title = it) }
         ui.add(body, title, top = 4)
-        notice("审核通过后对已登录用户可见。原始照片保留在本机相册。")
+        val publicAudience = draft.publicAudience
+        notice(if (publicAudience) "审核通过后，游客也可以在广场查看这张照片。原始照片保留在本机相册。"
+            else "这份旧草稿沿用原可见范围，审核通过后仅团队登录用户可见。")
         lateinit var submit: Button
         submit = ui.button(if (draft.attempted) "重试提交审核" else "提交审核", true) {
             if (busy) return@button
@@ -790,7 +858,7 @@ class GalleryActivity : ComponentActivity() {
             submit.text = "正在提交…"
             post.start(checkNotNull(owner), id) {
                 ensureReadable(source)
-                client.submit(theme, text, file, id)
+                client.submit(theme, text, file, id, publicAudience)
             }
         }
         ui.add(body, submit)

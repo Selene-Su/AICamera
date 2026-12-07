@@ -4,7 +4,7 @@
 
 ## 运行入口
 
-安装 Debug APK 后直接进入原生相机。广场、我的、成片投稿共用团队账号。登录页可填团队 HTTPS 地址。USB 调试可用 `adb -s SERIAL reverse tcp:8787 tcp:HOST_PORT`，登录页使用 `http://127.0.0.1:8787`。发布构建可通过 Gradle 属性 `cloudCameraUrl` 设置团队地址。
+首版 Debug APK 直接进入原生相机，当时广场、我的、成片投稿共用团队账号。当前版的游客范围、升级步骤及 USB/HTTPS 命令见[后台与手机联调](../admin_backend/README.md)。
 
 回看页点选具体版本。已保存的版本可直接投稿，其他版本先保存为本机副本。确认页和上传共用一份纠正方向、重新编码的 JPEG。草稿归属于团队地址和账号，重试使用原提交编号，主动改图、主题或标题后使用新编号。[成片版本模型](../app/src/main/java/com/example/ai_camera/review/ShotReviewModel.kt) · [确认与我的投稿](../app/src/main/java/com/example/ai_camera/gallery/GalleryActivity.kt)
 

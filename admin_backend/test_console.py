@@ -22,15 +22,17 @@ class StaffConsoleTests(TestCase):
 
     def test_browser_session_login_csrf_and_logout(self):
         client = Client(enforce_csrf_checks=True)
+        self.assertRedirects(client.get("/"), "/admin/", fetch_redirect_response=False)
         self.assertRedirects(client.get("/admin/"), "/admin/login/?next=/admin/")
         login = reverse("console:login")
-        client.get(login)
+        destination = "/admin/reviews/?status=pending"
+        self.assertContains(client.get(login, {"next": destination}), "普通用户请在 AI 相机应用内")
         credentials = {"username": self.student.username, "password": "test-login-4321"}
         self.assertEqual(client.post(login, credentials).status_code, 403)
         credentials["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
         self.assertContains(client.post(login, credentials), "无法登录")
-        credentials.update(username="staff", password="test-login-1234")
-        self.assertRedirects(client.post(login, credentials), "/admin/")
+        credentials.update(username="staff", password="test-login-1234", next=destination)
+        self.assertRedirects(client.post(login, credentials), destination)
         self.assertEqual(client.get("/admin/logout/").status_code, 405)
         self.assertEqual(client.post("/admin/themes/", {"name": "X"}).status_code, 403)
         self.assertEqual(client.post("/admin/logout/", {"csrfmiddlewaretoken": client.cookies["csrftoken"].value}).status_code, 302)

@@ -14,13 +14,15 @@ internal class GalleryDraft(context: Context) {
     val title: String get() = prefs.getString("title", "").orEmpty()
     val theme: String get() = prefs.getString("theme", "").orEmpty()
     val attempted: Boolean get() = prefs.getBoolean("attempted", false)
+    // Existing drafts keep the signed-in audience that their original confirmation promised.
+    val publicAudience: Boolean get() = prefs.getBoolean("public_audience", false)
     val revision: String get() = prefs.getString("revision", null) ?: error("投稿草稿已清除")
     val file: File get() = File(folder, prefs.getString("photo", null) ?: error("投稿草稿已清除"))
 
     fun select(account: String, source: Uri): Unit = synchronized(lock) {
         if (owner == account && uri == source) return
         clear()
-        prefs.edit().putString("owner", account).putString("source", source.toString())
+        prefs.edit().putString("owner", account).putString("source", source.toString()).putBoolean("public_audience", true)
             .putString("photo", UUID.randomUUID().toString() + ".jpg")
             .putString("revision", UUID.randomUUID().toString()).commit()
     }

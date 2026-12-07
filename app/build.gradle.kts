@@ -15,7 +15,7 @@ val cameraBAssets = layout.buildDirectory.dir("generated/cameraBAssets").get().a
 val packageCameraB by tasks.registering(Sync::class) {
     from(cameraBSdk) { include(cameraBRuntimeFiles); into("camera-b") }
     into(cameraBAssets)
-    doFirst { check(cameraBSdk.resolve("dist/index.js").isFile) { "Missing $cameraBSdkPath/dist/index.js" } }
+    inputs.file(cameraBSdk.resolve("dist/index.js")).withPropertyName("cameraBSdkEntry")
 }
 
 // Fingerprint the exact source/configuration snapshot even without Git metadata.

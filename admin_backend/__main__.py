@@ -17,6 +17,8 @@ def main():
     from .wsgi import application
     from .models import CloudRequest
     from django.conf import settings
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
     from whitenoise import WhiteNoise
 
     slots = int(os.environ.get("AICAMERA_HTTP_CONCURRENCY", "8"))
@@ -25,6 +27,9 @@ def main():
     with (settings.DATA_DIR / "server.lock").open("a+b") as lock_file:
         if not locks.lock(lock_file, locks.LOCK_EX | locks.LOCK_NB):
             parser.exit(1, "A team server is already using this data directory.\n")
+        executor = MigrationExecutor(connection)
+        if executor.migration_plan(executor.loader.graph.leaf_nodes()):
+            parser.exit(1, "Database migrations pending. Run python manage.py migrate in this environment, then restart.\n")
         call_command("collectstatic", interactive=False, verbosity=0)
         app = WhiteNoise(application, root=settings.STATIC_ROOT, prefix=settings.STATIC_URL)
         server = create_server(app, host=options.host, port=options.port, threads=slots + 4,

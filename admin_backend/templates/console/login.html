@@ -3,6 +3,7 @@
 {% block body %}
 <main class="login-card"><div class="admin-brand">AI CAMERA<small>管理工作区</small></div>
   <h1>职员登录</h1>
+  <p class="muted">此处供职员管理团队账号、主题和投稿。普通用户请在 AI 相机应用内使用相机账号登录。</p>
   {% if form.errors %}<p class="notice error" role="alert">无法登录，请核对职员账号和密码。</p>{% endif %}
   <form method="post">{% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">

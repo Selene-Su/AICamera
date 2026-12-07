@@ -55,6 +55,7 @@ class Work(models.Model):
     theme = models.ForeignKey(Theme, on_delete=models.PROTECT)
     title = models.CharField(max_length=60)
     status = models.CharField(max_length=16, default="pending")
+    guest_visible = models.BooleanField(default=False)
     featured = models.BooleanField(default=False)
     reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

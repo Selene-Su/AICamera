@@ -14,7 +14,7 @@ class CloudBackendSettingsTest {
     }
 
     @Test fun rejectsRemoteCleartextAndCredentialsInAddress() {
-        for (address in listOf("http://host.example", "http://localhost.example:8787", "ftp://localhost",
+        for (address in listOf("http://host.example", "http://10.0.2.2:8787", "http://localhost.example:8787", "ftp://localhost",
             "https://user:secret@host.example", "https://host.example?token=x", "https://host.example#state",
             "https://host.example:65536")) {
             assertThrows(IllegalArgumentException::class.java) { CloudBackendSettings.normalize(address) }
@@ -32,5 +32,7 @@ class CloudBackendSettingsTest {
             .contains("登录"))
         assertTrue(CloudBackendSettings.failureMessage(CloudHttpException(403, "CLOUD_DISABLED"), url, "构图")
             .contains("本机拍照"))
+        assertEquals("团队模型服务尚未就绪", CloudBackendSettings.failureMessage(
+            CloudHttpException(503, "CLOUD_UNAVAILABLE", "团队模型服务尚未就绪"), url, "构图"))
     }
 }

@@ -26,6 +26,7 @@
     <div class="admin-panel-head"><h2>{{ selected.title }}</h2><span>{{ selected.author.username }}</span></div>
     {% if selected.status != 'withdrawn' %}<a href="/v1/gallery/works/{{ selected.pk }}/image?size=display"><img class="admin-preview" src="/v1/gallery/works/{{ selected.pk }}/image?size=display" alt="{{ selected.title }}"></a>{% endif %}
     <p class="muted">{{ selected.theme.name }} · {{ selected.state_label }} · {{ selected.created_at|date:'Y-m-d H:i' }}</p>
+    <p class="muted">发布范围 · {% if selected.guest_visible %}公开，游客可查看{% else %}仅限已登录的相机用户{% endif %}</p>
     {% if selected.reason %}<p class="note">处置原因 · {{ selected.reason }}</p>{% endif %}
     {% if selected.status == 'pending' and section == 'reviews' %}
       <form method="post" action="{% url 'console:review' selected.pk %}">{% csrf_token %}

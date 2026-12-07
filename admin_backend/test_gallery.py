@@ -32,11 +32,11 @@ def signed_in(account):
     return client
 
 
-def submit(client, theme, data, submission_id=None, title="校园黄昏"):
+def submit(client, theme, data, submission_id=None, title="校园黄昏", **fields):
     return client.post(BASE + "/works", {
         "image": SimpleUploadedFile("private-original.jpg", data, content_type="image/jpeg"),
         "client_submission_id": str(submission_id or uuid.uuid4()),
-        "theme_id": str(theme.pk), "title": title,
+        "theme_id": str(theme.pk), "title": title, **fields,
     })
 
 
@@ -53,6 +53,38 @@ class GalleryFlowTests(TestCase):
     def setUp(self):
         self.author = signed_in(self.a)
         self.reader = signed_in(self.b)
+
+    def test_guest_reads_approved_public_works_only(self):
+        guest = Client()
+        raw, key = photo(), uuid.uuid4()
+        public_id = submit(self.author, self.theme, raw, key, audience="public").json()["id"]
+        self.assertEqual(submit(self.author, self.theme, raw, key, audience="public").status_code, 200)
+        self.assertEqual(submit(self.author, self.theme, raw, key).status_code, 409)
+        self.assertEqual(submit(self.author, self.theme, raw, audience="invalid").status_code, 400)
+        legacy_id = submit(self.author, self.theme, raw).json()["id"]
+        public = f"{BASE}/works/{public_id}"
+        legacy = f"{BASE}/works/{legacy_id}"
+        self.assertEqual(guest.get(public).status_code, 404)
+        self.assertEqual(guest.get(public + "/image").status_code, 404)
+        self.assertEqual(guest.get(BASE + "/me/works").status_code, 401)
+        self.assertEqual(submit(guest, self.theme, raw).status_code, 401)
+        self.assertEqual(guest.post(public + "/withdraw").status_code, 401)
+        for work_id in (public_id, legacy_id):
+            moderate_work(self.staff, work_id, "approve", Work.objects.get(pk=work_id).version)
+        self.assertEqual(guest.get(BASE + "/themes").json()["items"][0]["cover_thumbnail_url"], public + "/image?size=thumb")
+        self.assertEqual(self.reader.get(BASE + "/themes").json()["items"][0]["cover_thumbnail_url"], legacy + "/image?size=thumb")
+        self.assertEqual([row["id"] for row in guest.get(BASE + "/works").json()["items"]], [public_id])
+        self.assertNotIn("reason", guest.get(public).json())
+        for path in (public, public + "/image?size=thumb", public + "/image?size=display"):
+            self.assertEqual(guest.get(path).status_code, 200)
+            self.assertEqual(guest.get(path, HTTP_AUTHORIZATION="Bearer invalid").status_code, 401)
+        for path in (legacy, legacy + "/image?size=thumb", legacy + "/image?size=display"):
+            self.assertEqual(guest.get(path).status_code, 404)
+            self.assertEqual(self.reader.get(path).status_code, 200)
+        self.author.post(public + "/withdraw")
+        self.assertIsNone(guest.get(BASE + "/themes").json()["items"][0]["cover_thumbnail_url"])
+        self.assertEqual(guest.get(public + "/image?size=thumb").status_code, 404)
+        self.assertEqual(guest.get(public + "/image?size=display").status_code, 404)
 
     def test_two_accounts_one_photo_through_withdrawal(self):
         uploaded = submit(self.author, self.theme, photo())
@@ -165,12 +197,12 @@ class GalleryFlowTests(TestCase):
         work_id = submit(self.author, self.theme, photo()).json()["id"]
         url = f"{BASE}/works/{work_id}/image?size=display"
         session = Client()
-        self.assertEqual(session.get(url).status_code, 401)
+        self.assertEqual(session.get(url).status_code, 404)
         session.force_login(self.a)
-        self.assertEqual(session.get(url).status_code, 401)
+        self.assertEqual(session.get(url).status_code, 404)
         ordinary_staff = Account.objects.create_user("limited-staff", is_staff=True)
         session.force_login(ordinary_staff)
-        self.assertEqual(session.get(url).status_code, 401)
+        self.assertEqual(session.get(url).status_code, 404)
         with self.assertRaises(GalleryError):
             moderate_work(ordinary_staff, work_id, "approve", Work.objects.get(pk=work_id).version)
         session.force_login(self.staff)

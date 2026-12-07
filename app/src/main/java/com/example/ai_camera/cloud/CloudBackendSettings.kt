@@ -69,7 +69,10 @@ internal object CloudBackendSettings {
             404 -> "找不到云服务接口，请检查服务地址"
             408, 504 -> "${operation}超时，请重试"
             409 -> "构图方案已失效，需重新规划"
-            429, 503 -> "云服务繁忙，请稍后重试"
+            503 -> if (error.reasonCode == "CLOUD_UNAVAILABLE")
+                error.detail.ifBlank { "团队云推理尚未就绪，请联系管理员检查后台。" }
+                else "云服务繁忙，请稍后重试"
+            429 -> "云服务繁忙，请稍后重试"
             else -> error.detail.ifBlank { "${operation}失败（HTTP ${error.status}）" }
         }
         is SSLException -> "HTTPS 验证失败，请检查云服务证书"
