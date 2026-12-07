@@ -3,6 +3,7 @@ package com.example.ai_camera.gallery
 import com.example.ai_camera.ui.Appearance
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -59,7 +60,8 @@ class GalleryActivity : ComponentActivity() {
     private var currentPositionKey: String? = null
     private var message = ""
     private var loginName = ""
-    private var loginAddress: String? = null
+    private var loginFailure: String? = null
+    private var addressDialog: AlertDialog? = null
     private val expire = Runnable {
         if (front) {
             if (api.user == null) message = if (tab == "gallery") "登录已过期，现在只显示公开作品。"
@@ -99,7 +101,8 @@ class GalleryActivity : ComponentActivity() {
         incoming = if (savedInstanceState != null) savedInstanceState.getString("incoming")?.let(Uri::parse)
             else if (tab == "submit") intent.data else null
         loginName = savedInstanceState?.getString("loginName").orEmpty()
-        loginAddress = savedInstanceState?.getString("loginAddress")
+        loginFailure = savedInstanceState?.getString("loginFailure")
+        savedInstanceState?.getString("editingAddress")?.let { connectionSettings(it) }
         post.completion.observe(this) { if (it != null) finishPost() }
         accountRequest.completion.observe(this) { if (it != null) finishAccountRequest() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -117,7 +120,7 @@ class GalleryActivity : ComponentActivity() {
 
     override fun onStop() {
         rememberPosition()
-        if (owner != null) lastVisit = snapshot()
+        if (owner != null && tab != TEAM_CLOUD_LOGIN) lastVisit = snapshot()
         front = false
         epoch++
         main.removeCallbacks(expire)
@@ -131,7 +134,9 @@ class GalleryActivity : ComponentActivity() {
         out.putAll(snapshot())
         out.putString("incoming", incoming?.toString())
         out.putString("loginName", loginName)
-        out.putString("loginAddress", loginAddress)
+        out.putString("loginFailure", loginFailure)
+        val addressInput = addressDialog?.findViewById<EditText>(android.R.id.edit)
+        out.putString("editingAddress", addressInput?.text?.toString())
     }
 
     private fun rememberPosition() {
@@ -183,7 +188,9 @@ class GalleryActivity : ComponentActivity() {
         }
         scroll = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(ui.background); addView(body) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(GalleryNavigation(this, if (tab == "submit") "camera" else tab, ::chooseTab))
+        if (tab != TEAM_CLOUD_LOGIN) {
+            root.addView(GalleryNavigation(this, if (tab == "submit") "camera" else tab, ::chooseTab))
+        }
     }
 
     private fun reload() {
@@ -209,6 +216,11 @@ class GalleryActivity : ComponentActivity() {
             }
             if (draft.owner != null && draft.owner != account) draft.clear()
             owner = account
+            if (tab == TEAM_CLOUD_LOGIN) {
+                setResult(Activity.RESULT_OK)
+                finish()
+                return
+            }
             api.expiresAtMillis?.let {
                 main.postDelayed(expire, (it - System.currentTimeMillis() + 1).coerceAtLeast(1))
             }
@@ -249,6 +261,7 @@ class GalleryActivity : ComponentActivity() {
         if (next == "camera") { camera(); return }
         tab = next
         message = ""
+        loginFailure = null
         reload()
     }
 
@@ -259,6 +272,7 @@ class GalleryActivity : ComponentActivity() {
 
     private fun back() {
         if (busy) return
+        if (tab == TEAM_CLOUD_LOGIN) { finish(); return }
         message = ""
         if (tab == "me" && showSettings) { showSettings = false; reload(); return }
         if (tab != "gallery" && api.user == null) {
@@ -337,42 +351,52 @@ class GalleryActivity : ComponentActivity() {
     }
 
     private fun login() {
-        ui.heading(body, "登录相机账号", if (tab == "submit") "登录后继续为刚选的照片填写投稿信息。"
-            else "使用团队分配的普通账号，查看自己的投稿和审核结果。")
+        if (tab == TEAM_CLOUD_LOGIN) {
+            val header = ui.row().apply { addView(ui.button("返回相机") { back() }) }
+            ui.add(body, header, top = 0)
+        }
+        ui.heading(body, "登录相机账号", when (tab) {
+            TEAM_CLOUD_LOGIN -> "登录后返回相机，点选当前主体开始团队云分析。"
+            "submit" -> "登录后继续为刚选的照片填写投稿信息。"
+            else -> "登录后查看自己的投稿和审核结果。"
+        })
         if (message.isNotBlank()) notice(message)
         ui.add(body, ui.text("账号", 13, color = ui.muted))
-        val name = ui.field("账号", loginName)
+        val name = ui.field("账号", loginName).apply { imeOptions = EditorInfo.IME_ACTION_NEXT }
         ui.add(body, name, top = 4)
         ui.add(body, ui.text("密码", 13, color = ui.muted))
         val pass = ui.field("密码").apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions = EditorInfo.IME_ACTION_DONE
             isSaveEnabled = false
         }
         ui.add(body, pass, top = 4)
-        ui.add(body, ui.text("团队服务地址", 13, color = ui.muted))
-        val address = ui.field("团队服务地址", loginAddress ?: api.baseUrl).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_DONE
+        loginFailure?.let {
+            val color = if (ui.dark) 0xffffb4ab.toInt() else 0xffa62118.toInt()
+            val feedback = ui.text(it, 14, color = color)
+            feedback.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            ui.add(body, feedback, top = 4)
         }
-        ui.add(body, address, top = 4)
         name.onEdit { loginName = it }
-        address.onEdit { loginAddress = it }
         val submit = ui.button("登录", true) {
             if (busy) return@button
+            val endpointAtClick = api.baseUrl
+            if (endpointAtClick.isBlank()) { connectionSettings(); return@button }
             val username = name.text.toString().trim()
             val password = pass.text.toString()
             if (username.isEmpty()) { name.error = "请填写账号"; name.requestFocus(); return@button }
             if (password.isEmpty()) { pass.error = "请填写密码"; pass.requestFocus(); return@button }
-            if (!saveAddress(address)) return@button
             pass.setText("")
-            val endpointAtClick = api.baseUrl
+            loginFailure = null
             val client = api
             accountRequest.start(GalleryAccountRequest.Action.LOGIN) { client.login(username, password, endpointAtClick) }
             reload()
         }
         ui.add(body, submit)
-        address.setOnEditorActionListener { _, action, _ -> action == EditorInfo.IME_ACTION_DONE && submit.performClick() }
-        notice("游客可以直接拍照和浏览公开作品。管理员请在浏览器打开团队服务的 /admin/。")
+        pass.setOnEditorActionListener { _, action, _ -> action == EditorInfo.IME_ACTION_DONE && submit.performClick() }
+        notice("需要领取账号或重置密码，请联系项目管理员。")
+        if (api.baseUrl.isBlank()) notice("首次连接请填写团队提供的服务地址。")
+        ui.add(body, ui.button("连接设置") { connectionSettings() })
         if (tab == "me") settingsEntry()
     }
 
@@ -396,10 +420,11 @@ class GalleryActivity : ComponentActivity() {
                 else "已退出本机，远端会话撤销尚未确认。"
         } else if (err == null) {
             loginName = ""
-            loginAddress = null
+            loginFailure = null
             message = ""
         } else {
-            message = if (err is GalleryException && err.status == 401 && err.code != "AUTH_REQUIRED")
+            message = ""
+            loginFailure = if (err is GalleryException && err.status == 401 && err.code != "AUTH_REQUIRED")
                 "相机账号或密码有误，请重新输入。" else connectionError(err)
         }
         if (front) reload()
@@ -416,7 +441,7 @@ class GalleryActivity : ComponentActivity() {
     private fun themes(client: GalleryApi) {
         toolbar()
         ui.heading(body, "主题广场", "选一个主题，看看大家如何观察这个世界。")
-        if (api.user == null) ui.add(body, ui.button("设置广场地址") { guestAddress() })
+        if (api.user == null) ui.add(body, ui.button("设置广场地址") { connectionSettings() })
         load({ client.themes() }) { themes ->
             if (themes.isEmpty()) notice("还没有已发布的主题。")
             for (item in themes) {
@@ -441,22 +466,25 @@ class GalleryActivity : ComponentActivity() {
         }
     }
 
-    private fun guestAddress() {
-        val field = ui.field("团队服务地址", api.baseUrl).apply {
+    private fun connectionSettings(initialAddress: String = api.baseUrl) {
+        val field = ui.field("团队服务地址", initialAddress).apply {
+            id = android.R.id.edit
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSelectAllOnFocus(true)
         }
         val form = ui.column().apply {
             setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
-            ui.add(this, ui.text("填写团队提供的服务根地址，保存后即可浏览公开作品。", 14))
+            ui.add(this, ui.text("团队服务地址", 14))
             ui.add(this, field)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("广场服务地址").setView(form)
+        val dialog = AlertDialog.Builder(this).setTitle("连接设置").setView(form)
             .setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+        addressDialog = dialog
+        dialog.setOnDismissListener { addressDialog = null }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (saveAddress(field)) {
-                    loginAddress = null
+                    loginFailure = null
                     message = ""
                     dialog.dismiss()
                     reload()
@@ -674,7 +702,7 @@ class GalleryActivity : ComponentActivity() {
     }
 
     private fun settingsEntry() {
-        ui.add(body, ui.button("设置") {
+        ui.add(body, ui.button("外观设置") {
             if (!busy) { showSettings = true; reload() }
         })
     }
@@ -683,7 +711,7 @@ class GalleryActivity : ComponentActivity() {
         val header = ui.row()
         header.addView(ui.button("‹  我的") { back() })
         ui.add(body, header, top = 0)
-        ui.heading(body, "设置")
+        ui.heading(body, "外观设置")
         val section = ui.card().apply { setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(14)) }
         ui.add(section, ui.text("主题外观", 17, true), top = 0)
         val options = ui.row()
@@ -902,6 +930,7 @@ class GalleryActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        addressDialog?.dismiss()
         main.removeCallbacks(expire)
         requests.shutdown()
         photos.shutdownNow()
@@ -909,6 +938,11 @@ class GalleryActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TEAM_CLOUD_LOGIN = "team-cloud-login"
+
+        internal fun teamCloudLogin(context: Context) =
+            Intent(context, GalleryActivity::class.java).putExtra("tab", TEAM_CLOUD_LOGIN)
+
         // Reload private content from the service on every visit. Keep only navigation anchors here.
         private var lastVisit: Bundle? = null
     }

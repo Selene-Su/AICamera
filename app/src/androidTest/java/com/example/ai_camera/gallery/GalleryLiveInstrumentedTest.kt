@@ -54,11 +54,8 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
         val api = GalleryApi(instrumentation.targetContext)
         val oldAddress = api.baseUrl
         check(api.user?.username in listOf(null, arg("userA"), arg("userB"))) { "Use a disposable Android profile" }
+        if (stage == "cloud-access") check(api.user == null) { "Sign out before checking guest access" }
         api.setBaseUrl(arg("galleryAddress"))
-        val theme = arg("theme")
-        val closed = arg("closedTheme")
-        val warmTitle = arg("runName") + "-warm"
-        val coolTitle = arg("runName") + "-cool"
         fun a() = api.login(arg("userA"), arg("passA"))
         fun b() = api.login(arg("userB"), arg("passB"))
         if (stage == "prepare-expiry") {
@@ -68,6 +65,23 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
             return
         }
         try {
+            if (stage == "cloud-access") {
+                val team = api.baseUrl
+                expectFailure(401, "AUTH_REQUIRED") { api.checkCloudAccess(team) }
+                val allowed = a()
+                assertTrue(allowed.cloudEnabled)
+                assertEquals(allowed, api.checkCloudAccess(team))
+                api.logout()
+                val disabled = b()
+                assertFalse(disabled.cloudEnabled)
+                expectFailure(403, "CLOUD_DISABLED") { api.checkCloudAccess(team) }
+                assertEquals(disabled, api.user)
+                api.logout()
+                api.setBaseUrl(arg("standaloneAddress"))
+                assertFalse(team == api.baseUrl)
+                assertNull(api.checkCloudAccess(api.baseUrl))
+                return
+            }
             if (stage == "expired") {
                 assertEquals(arg("userA"), api.user?.username)
                 expectFailure(401, "AUTH_REQUIRED") { api.me() }
@@ -75,6 +89,10 @@ class GalleryLiveInstrumentedTest : InstrumentationTestCase() {
                 assertEquals(arg("userA"), a().username)
                 return
             }
+            val theme = arg("theme")
+            val closed = arg("closedTheme")
+            val warmTitle = arg("runName") + "-warm"
+            val coolTitle = arg("runName") + "-cool"
             a()
             assertEquals(arg("userA"), api.me().username)
             assertTrue(api.themes().any { it.id == theme && it.status == "open" })

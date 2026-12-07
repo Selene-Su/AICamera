@@ -4,14 +4,15 @@ import secrets
 from datetime import timedelta
 from threading import Lock
 
-from django.contrib.auth import authenticate
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import MobileSession
+from .models import Account, MobileSession
 
 
 def private(response):
@@ -81,6 +82,34 @@ def release_success(keys):
             cache.decr(remote)
 
 
+def issue_mobile_session(username, password):
+    candidate = Account.objects.filter(username=username).first()
+    if candidate is None:
+        make_password(password)  # Match Django's single hash for an unknown username.
+        return None
+    verified_hash = candidate.password
+    # Django can upgrade a legacy hash; leave that change in memory until the check below.
+    if not check_password(password, verified_hash, setter=candidate.set_password):
+        return None
+    with transaction.atomic():
+        # Serialize issuance with resets. Normally the slow password check is already done.
+        account = Account.objects.select_for_update().filter(
+            pk=candidate.pk, is_active=True, is_staff=False, is_superuser=False).first()
+        if account is None:
+            return None
+        if account.password != verified_hash:
+            # A reset or concurrent hash upgrade finished during verification.
+            if not check_password(password, account.password):
+                return None
+        elif candidate.password != verified_hash:
+            Account.objects.filter(pk=account.pk).update(password=candidate.password)
+        raw = secrets.token_urlsafe(32)
+        expires_at = timezone.now() + timedelta(days=7)
+        MobileSession.objects.create(account=account, token_digest=digest(raw), expires_at=expires_at)
+    return {"access_token": raw, "token_type": "Bearer", "expires_at": expires_at.isoformat(),
+            "user": user_info(account)}
+
+
 @csrf_exempt
 @require_POST
 def login(request):
@@ -106,15 +135,11 @@ def login(request):
     keys = reserve_attempt(request.META.get("REMOTE_ADDR", ""), username)
     if keys is None:
         return api_error("LOGIN_THROTTLED", "尝试次数过多，请稍后重试", 429)
-    account = authenticate(request, username=username, password=password)
-    if not account or account.is_staff or account.is_superuser:
+    result = issue_mobile_session(username, password)
+    if result is None:
         return invalid_credentials()
     release_success(keys)
-    raw = secrets.token_urlsafe(32)
-    expires_at = timezone.now() + timedelta(days=7)
-    MobileSession.objects.create(account=account, token_digest=digest(raw), expires_at=expires_at)
-    return private(JsonResponse({"access_token": raw, "token_type": "Bearer",
-                                 "expires_at": expires_at.isoformat(), "user": user_info(account)}))
+    return private(JsonResponse(result))
 
 
 @require_GET

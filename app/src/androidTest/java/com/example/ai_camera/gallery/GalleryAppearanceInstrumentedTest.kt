@@ -28,12 +28,12 @@ class GalleryAppearanceInstrumentedTest : InstrumentationTestCase() {
 
                 // My can restore a work detail or the submission list from an earlier visit.
                 repeat(2) {
-                    if (button("设置") == null && button("跟随系统") == null) {
+                    if (button("外观设置") == null && button("跟随系统") == null) {
                         activity.onBackPressedDispatcher.onBackPressed()
                     }
                 }
                 if (button("跟随系统") != null) activity.onBackPressedDispatcher.onBackPressed()
-                assertTrue("My must expose local settings before or after sign-in", button("设置")?.performClick() == true)
+                assertTrue("My must expose local settings before or after sign-in", button("外观设置")?.performClick() == true)
                 assertTrue(button("跟随系统")?.isSelected == true)
 
                 val initiallyDark = Appearance.isDark(activity)
@@ -47,7 +47,7 @@ class GalleryAppearanceInstrumentedTest : InstrumentationTestCase() {
                     }
                 }
                 activity.onBackPressedDispatcher.onBackPressed()
-                assertNotNull(button("设置"))
+                assertNotNull(button("外观设置"))
             }
         } finally {
             // putString(null) also restores a fresh installation's previously absent key.

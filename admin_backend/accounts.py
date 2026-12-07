@@ -1,8 +1,9 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
-from .models import Account, AdminAction
+from .models import Account, AdminAction, MobileSession
 
 
 class StateConflict(Exception):
@@ -29,6 +30,21 @@ def create_camera_account(actor, username, password):
             raise ValidationError("用户名已存在")
         raise
     return account
+
+
+@transaction.atomic
+def reset_camera_password(actor, account_id, password, confirmation):
+    require_staff(actor, "reset_camera_password")
+    account = Account.objects.select_for_update().get(pk=account_id, is_staff=False, is_superuser=False)
+    if password != confirmation:
+        raise ValidationError("两次输入的新密码不同。")
+    if len(password) > 4096:
+        raise ValidationError("密码过长，最多允许 4096 个字符。")
+    validate_password(password, user=account)
+    account.set_password(password)
+    account.save(update_fields=["password"])
+    MobileSession.objects.filter(account=account, revoked_at__isnull=True).update(revoked_at=timezone.now())
+    AdminAction.objects.create(actor=actor, target_account=account, action="reset_password")
 
 
 @transaction.atomic

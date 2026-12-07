@@ -4,7 +4,9 @@ from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
-from django.test import Client, TestCase
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from .models import Account, AdminAction, CloudRequest, Theme, Work
@@ -55,6 +57,10 @@ class StaffConsoleTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.student.refresh_from_db()
         self.assertTrue(self.student.cloud_enabled)
+        detail = reverse("console:account", args=[self.student.pk])
+        self.assertNotContains(self.client.get(detail), "确认重置密码")
+        self.assertEqual(self.client.post(reverse("console:account_password", args=[self.student.pk]),
+                                          {"new_password": "Unauthorised-421", "confirmation": "Unauthorised-421"}).status_code, 403)
 
     def test_operational_forms_and_stale_review(self):
         self.client.force_login(self.staff)
@@ -100,6 +106,49 @@ class StaffConsoleTests(TestCase):
         self.assertEqual(AdminAction.objects.filter(target_account=account).count(), 3)
         self.assertNotContains(self.client.get("/admin/users/?cloud=disabled"), "查看账号")
         self.assertContains(self.client.get(detail), "恢复团队云")
+
+    @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+    def test_account_operator_resets_password_and_only_target_phone_sessions(self):
+        cache.clear()
+        with patch("admin_backend.management.commands.createoperator.getpass", return_value="Operator-581216"):
+            call_command("createoperator", "account-operator", "accounts", verbosity=0)
+        operator = Account.objects.get(username="account-operator")
+        target = Account.objects.create_user("target", password="Original-14869")
+        other = Account.objects.create_user("other", password="Unchanged-32945")
+        password = {"new_password": "Replacement-46182", "confirmation": "Replacement-46182"}
+        detail = reverse("console:account", args=[target.pk])
+        action = reverse("console:account_password", args=[target.pk])
+        phone = Client()
+
+        def sign_in(username, value):
+            return phone.post("/v1/auth/login", {"username": username, "password": value},
+                              content_type="application/json")
+
+        def session_status(raw):
+            return phone.get("/v1/auth/me", HTTP_AUTHORIZATION="Bearer " + raw).status_code
+
+        old = [sign_in(target.username, "Original-14869").json()["access_token"] for _ in range(2)]
+        unaffected = sign_in(other.username, "Unchanged-32945").json()["access_token"]
+        web = Client(enforce_csrf_checks=True)
+        web.force_login(operator)
+        self.assertContains(web.get(detail), "确认重置密码")
+        self.assertEqual(web.get(action).status_code, 405)
+        self.assertEqual(web.post(action, password).status_code, 403)
+        csrf = {"csrfmiddlewaretoken": web.cookies["csrftoken"].value}
+        mismatch = web.post(action, csrf | password | {"confirmation": "Different-1415"})
+        self.assertContains(mismatch, "两次输入的新密码不同", status_code=400)
+        self.assertNotContains(mismatch, password["new_password"], status_code=400)
+        weak = web.post(action, csrf | {"new_password": "123", "confirmation": "123"})
+        self.assertEqual(weak.status_code, 400)
+        self.assertEqual(session_status(old[0]), 200)
+        self.assertEqual(web.post(reverse("console:account_password", args=[self.staff.pk]), csrf | password).status_code, 404)
+        self.assertRedirects(web.post(action, csrf | password), detail)
+        self.assertEqual([session_status(token) for token in old], [401, 401])
+        self.assertEqual(session_status(unaffected), 200)
+        self.assertEqual(sign_in(target.username, "Original-14869").status_code, 401)
+        self.assertEqual(sign_in(target.username, password["new_password"]).status_code, 200)
+        entry = AdminAction.objects.get(action="reset_password", actor=operator, target_account=target)
+        self.assertEqual((entry.before, entry.after, entry.reason), ("", "", ""))
 
     def test_beijing_daily_aggregation_and_drill_down(self):
         self.client.force_login(self.staff)

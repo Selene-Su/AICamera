@@ -6,6 +6,16 @@
     {% if account.cloud_enabled %}<button class="admin-button" name="enabled" value="no">停用团队云</button>{% else %}<button class="admin-button primary" name="enabled" value="yes">恢复团队云</button>{% endif %}
   </form>{% endif %}
 </section>
+{% if perms.admin_backend.reset_camera_password %}<section class="admin-panel">
+  <h2>重置登录密码</h2>
+  <p>重置后，{{ account.username }} 需要用新密码在所有手机上重新登录。</p>
+  <form class="form-panel" method="post" action="{% url 'console:account_password' account.pk %}">
+    {% csrf_token %}
+    <label class="field">新密码<input type="password" name="new_password" autocomplete="new-password" maxlength="4096" required></label>
+    <label class="field">确认新密码<input type="password" name="confirmation" autocomplete="new-password" maxlength="4096" required></label>
+    <button class="admin-button">确认重置密码</button>
+  </form>
+</section>{% endif %}
 {% if perms.admin_backend.view_cloudrequest %}<section class="admin-panel"><div class="admin-panel-head"><h2>近期调用</h2><a href="{% url 'console:requests' %}?account={{ account.username|urlencode }}">查询请求 →</a></div>
   {% include 'console/request_table.html' with rows=recent %}</section>{% endif %}
 {% if perms.admin_backend.view_adminaction %}<section class="admin-panel"><div class="admin-panel-head"><h2>账号操作记录</h2><a href="{% url 'console:audit' %}?account={{ account.username|urlencode }}">查看全部 →</a></div>

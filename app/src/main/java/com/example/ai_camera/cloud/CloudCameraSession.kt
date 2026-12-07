@@ -23,7 +23,8 @@ import kotlin.math.hypot
 /** Main-thread session. Each upload owns one immutable camera frame and one cancelable HTTP call. */
 internal class CloudCameraSession(context: Context, private val baseUrl: String,
     private val current: (DetectionFrame, Long) -> Boolean, private val refresh: () -> Unit,
-    private val publishLooks: (List<SelectedLook>) -> Unit) : AutoCloseable {
+    private val publishLooks: (List<SelectedLook>) -> Unit,
+    private val onTeamLoginRequired: (() -> Unit)? = null) : AutoCloseable {
     private enum class Stage {
         LOCKING, PLANNING, ALIGNING, ZOOM, APPLYING, EXPOSURE, FILTERING, READY,
         REFRAME, PLAN_ERROR, ZOOM_ERROR, FILTER_ERROR
@@ -31,6 +32,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
     @Volatile private var stage = Stage.LOCKING
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newCachedThreadPool()
+    var teamUserId: String? = null
     private val appContext = context.applicationContext
     private val joint = CloudBackendSettings.jointEnabled(context)
     private val samplePending = AtomicBoolean()
@@ -229,7 +231,7 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
 
     private fun <T> launch(image: Bitmap, ref: Reference, filterRequest: Boolean,
                            run: (CloudCameraApi) -> T, accept: (T) -> Unit) {
-        val api = CloudCameraApi(baseUrl, appContext)
+        val api = CloudCameraApi(baseUrl, appContext, teamUserId)
         call = api
         val stamp = revision
         val deadline = Runnable {
@@ -269,6 +271,10 @@ internal class CloudCameraSession(context: Context, private val baseUrl: String,
 
     private fun failRequest(filterRequest: Boolean, error: Throwable) {
         val status = (error as? CloudHttpException)?.status
+        if (status == 401 && teamUserId != null && baseUrl == TeamAccountStore.address(appContext) && onTeamLoginRequired != null) {
+            onTeamLoginRequired.invoke()
+            return
+        }
         val filterFailure = filterRequest && status != 409
         comparison = null
         stage = if (filterFailure) Stage.FILTER_ERROR else Stage.PLAN_ERROR

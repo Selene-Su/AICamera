@@ -26,10 +26,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.core.view.ViewCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.ai_camera.gallery.GalleryActivity
+import com.example.ai_camera.gallery.GalleryApi
+import com.example.ai_camera.gallery.GalleryException
 import com.example.ai_camera.gallery.GalleryNavigation
 import com.example.ai_camera.cloud.CloudBackendSettings
 import com.example.ai_camera.cloud.CloudCameraSession
+import com.example.ai_camera.cloud.TeamAccountStore
 import com.example.ai_camera.filter.render.CpuLutCaptureRenderer
 import com.example.ai_camera.filter.render.LutRepository
 import com.example.ai_camera.filter.render.CloudFilterTrials
@@ -70,6 +74,10 @@ import java.util.Locale
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Composition root: camera, detector and guidance can be developed independently. */
 class MainActivity : ComponentActivity() {
@@ -222,6 +230,12 @@ class MainActivity : ComponentActivity() {
 
     private var pendingReview: Intent? = null
     private var afterCaptureTab: String? = null
+    private var cloudAccessCheck: Job? = null
+    private var resumeTeamCloud = false
+    private val teamCloudLogin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        resumeTeamCloud = result.resultCode == RESULT_OK
+        resumeTeamCloudIfReady()
+    }
     private val reviewShot = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.data?.let(::showCapturedThumbnail)
     }
@@ -314,6 +328,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         restoredControls = savedInstanceState?.getBundle("camera_controls")
+        resumeTeamCloud = savedInstanceState?.getBoolean("resume_team_cloud") == true
         timerSeconds = savedInstanceState?.getInt("timer") ?: 0
         intervalShots = savedInstanceState?.getInt("burst") ?: 0
         photoRatio = savedInstanceState?.getString("aspect")
@@ -334,6 +349,7 @@ class MainActivity : ComponentActivity() {
                 !manualZoomActive
         }, { renderGuidance(currentGuidance) })
         bindCloudBackend()
+        cloudSession?.teamUserId = savedInstanceState?.getString("active_team_user")
         buildScreen()
         cameraUi.restoreCaptureMode(savedInstanceState?.getString("capture_mode"))
         cameraUi.updateMotionEnabled(motionEnabled)
@@ -371,14 +387,16 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (boundCloudUrl != CloudBackendSettings.url(this)) {
+            if (aiMode == AiMode.CLOUD) setAiMode(null)
             bindCloudBackend()
-            if (cloudSession == null && aiMode == AiMode.CLOUD) setAiMode(null)
             updateAiOptions()
         }
+        cloudSession?.teamUserId?.let { if (it != TeamAccountStore.current(this)?.user?.id) setAiMode(null) }
         if (!systemVideoOpen) camera?.resumeAfterSystemVideo()
         // Frames captured while the activity was paused cannot restore old guidance.
         resetDetection()
         acceptingVisuals = true
+        resumeTeamCloudIfReady()
         camera?.resumeAnalysis()
         camera?.restorePreviewFilter()
         levelGuide?.start()
@@ -413,6 +431,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        cloudAccessCheck?.cancel()
         cancelVideoWait?.invoke()
         acceptingVisuals = false
         saveDialog?.dismiss()
@@ -454,6 +473,8 @@ class MainActivity : ComponentActivity() {
         outState.putInt("beauty", photoLook.beauty)
         outState.putBoolean("ai", aiEnabled)
         outState.putString("ai_mode", aiMode?.name)
+        outState.putBoolean("resume_team_cloud", resumeTeamCloud)
+        outState.putString("active_team_user", cloudSession?.teamUserId)
         outState.putString("capture_mode", cameraUi.selectedCaptureMode)
         outState.putBoolean("camera_settings_open", cameraUi.settingsOpen)
         outState.putBoolean("paused", aiPaused)
@@ -513,7 +534,7 @@ class MainActivity : ComponentActivity() {
         cameraUi = CameraScreen(this, CameraScreen.Actions(
             toggleAi = { setAiMode(null) },
             startDeviceAi = { setAiMode(AiMode.DEVICE) },
-            startCloudAi = { if (cloudSession == null) configureCloud(true) else setAiMode(AiMode.CLOUD) },
+            startCloudAi = ::requestCloudMode,
             openRecent = ::openRecent,
             openAppearance = {
                 Appearance.choose(this) {
@@ -1183,6 +1204,7 @@ class MainActivity : ComponentActivity() {
         exposureLabel.text = String.format(Locale.US, "%+.1f EV", state.exposureIndex * state.exposureStepEv)
         cameraUi.updateExposure(state.exposureIndex * state.exposureStepEv)
         cameraUi.updateHardware(state)
+        if (!wasReady && state.ready) resumeTeamCloudIfReady()
         renderShutter()
         if (state.canRetrySave) handler.post(::offerSaveRecovery)
         if (state.ready && !state.analysisAvailable && analysisActive() && diagnosticMode == 5) {
@@ -1320,23 +1342,65 @@ class MainActivity : ComponentActivity() {
             aiMode == AiMode.CLOUD && acceptingVisuals && analysisActive() && !isDestroyed && frame.requestEpoch == detectionEpoch &&
                 frame.selectionId == selectionVersion && camera?.isCurrentSession(frame.cameraSessionId) == true &&
                 guidance.currentTrackId == track && !manualZoomActive && !zoomTransition.isBlocking && pendingTap == null
-        }, { renderGuidance(currentGuidance) }, ::setCloudLooks)
+        }, { renderGuidance(currentGuidance) }, ::setCloudLooks, ::openTeamCloudLogin)
     }
 
-    private fun configureCloud(startAfterSave: Boolean) {
-        CloudBackendSettings.show(this) {
-            val wasCloud = aiMode == AiMode.CLOUD
-            bindCloudBackend()
-            if (wasCloud && cloudSession == null) setAiMode(null)
-            else if (wasCloud) relockTarget()
-            else if (startAfterSave && cloudSession != null) setAiMode(AiMode.CLOUD)
-            updateAiOptions()
+    private fun requestCloudMode() {
+        if (cloudSession == null) {
+            AlertDialog.Builder(this).setTitle("连接云服务")
+                .setItems(arrayOf("团队后台（相机账号）", "独立 AI 服务")) { _, choice ->
+                    if (choice == 0) openTeamCloudLogin()
+                    else CloudBackendSettings.show(this) {
+                        bindCloudBackend()
+                        updateAiOptions()
+                        if (cloudSession != null) requestCloudMode()
+                    }
+                }.setNegativeButton("取消", null).show()
+            return
+        }
+        val address = boundCloudUrl
+        if (address != TeamAccountStore.address(this)) {
+            setAiMode(AiMode.CLOUD)
+            return
+        }
+        if (cloudAccessCheck?.isActive == true) return
+        val api = GalleryApi(this)
+        toast("正在连接团队服务…")
+        cloudAccessCheck = lifecycleScope.launch {
+            val access = withContext(Dispatchers.IO) { runCatching { api.checkCloudAccess(address) } }
+            if (!acceptingVisuals || boundCloudUrl != address || api.baseUrl != address || !cameraState.ready) return@launch
+            cloudAccessCheck = null
+            access.onSuccess { user ->
+                cloudSession?.teamUserId = user?.id
+                setAiMode(AiMode.CLOUD)
+            }.onFailure { error ->
+                if (error is GalleryException && error.status == 401) openTeamCloudLogin()
+                else toast((error as? GalleryException)?.message ?: CloudBackendSettings.failureMessage(error, address, "连接云服务"))
+            }
         }
     }
 
+    private fun openTeamCloudLogin() {
+        if (aiMode == AiMode.CLOUD) setAiMode(null)
+        teamCloudLogin.launch(GalleryActivity.teamCloudLogin(this))
+    }
+
+    private fun resumeTeamCloudIfReady() {
+        if (!resumeTeamCloud || !acceptingVisuals || !cameraState.ready) return
+        resumeTeamCloud = false
+        if (boundCloudUrl != TeamAccountStore.address(this)) return
+        val user = TeamAccountStore.current(this)?.user ?: return
+        if (user.cloudEnabled) {
+            cloudSession?.teamUserId = user.id
+            setAiMode(AiMode.CLOUD)
+        } else toast("团队云已停用，可继续使用本机拍照")
+    }
+
     private fun setAiMode(mode: AiMode?) {
+        cloudAccessCheck?.cancel()
         if (mode == aiMode || (mode != null && !cameraState.ready) ||
             (mode == AiMode.DEVICE && cameraState.isFrontFacing) || (mode == AiMode.CLOUD && cloudSession == null)) return
+        if (mode != AiMode.CLOUD) cloudSession?.teamUserId = null
         if (mode == AiMode.DEVICE) prepareDeviceAnalysis()
         aiMode = mode
         if (mode == null) camera?.resetLakeView()

@@ -57,7 +57,8 @@ internal class CloudHttpException(val status: Int, val reasonCode: String = "", 
     IOException("服务返回 HTTP $status")
 
 /** One bounded, cancelable request. Images and the provider credential never enter logs. */
-internal class CloudCameraApi(private val baseUrl: String, private val context: Context? = null) {
+internal class CloudCameraApi(private val baseUrl: String, private val context: Context? = null,
+                             private val teamUserId: String? = null) {
     @Volatile private var active: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -220,7 +221,10 @@ internal class CloudCameraApi(private val baseUrl: String, private val context: 
             connection.requestMethod = "POST"
             connection.instanceFollowRedirects = false
             connection.useCaches = false
-            val team = context?.let { TeamAccountStore.current(it) }?.takeIf { it.address == baseUrl }
+            val team = teamUserId?.let { userId ->
+                context?.let(TeamAccountStore::current)?.takeIf { it.address == baseUrl && it.user.id == userId }
+                    ?: throw CloudHttpException(401, "AUTH_REQUIRED")
+            }
             team?.let { connection.setRequestProperty("Authorization", "Bearer " + it.token) }
             connection.connectTimeout = 8_000
             connection.readTimeout = timeoutMs.toInt()

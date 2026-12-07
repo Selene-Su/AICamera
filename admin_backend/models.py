@@ -9,7 +9,7 @@ class Account(AbstractUser):
     cloud_version = models.PositiveIntegerField(default=1)
 
     class Meta:
-        permissions = [("set_cloud", "停启相机账号的团队云")]
+        permissions = [("set_cloud", "停启相机账号的团队云"), ("reset_camera_password", "重置相机账号密码")]
 
 
 class MobileSession(models.Model):

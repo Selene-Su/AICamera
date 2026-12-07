@@ -5,11 +5,12 @@ from zoneinfo import ZoneInfo
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_post_parameters
 
-from .accounts import StateConflict, create_camera_account, set_cloud
+from .accounts import StateConflict, create_camera_account, reset_camera_password, set_cloud
 from .console import WORK_STATES, THEME_STATES, page_for, screen, staff_page
 from .models import Account, AdminAction, CloudRequest, Theme, Work
 
@@ -27,6 +28,7 @@ ACTIONS = {
     "remove": "下架作品", "withdraw": "撤回投稿", "submit": "提交作品",
     "create_theme": "新建主题", "edit_theme": "编辑草稿", "publish_theme": "发布主题", "close_theme": "截止征集",
     "create_account": "开通用户", "disable_cloud": "停用团队云", "enable_cloud": "恢复团队云",
+    "reset_password": "重置相机账号密码",
 }
 STATES = {
     **THEME_STATES, **WORK_STATES, "featured": "精选", "enabled": "已启用",
@@ -169,12 +171,31 @@ def account_detail(request, account_id):
             messages.success(request, "团队云权限已保存。")
             return redirect("console:account", account_id=account.pk)
         account.refresh_from_db()
+    return account_page(request, account, error, status)
+
+
+def account_page(request, account, error="", status=200):
     context = {}
     if request.user.has_perm("admin_backend.view_cloudrequest"):
         context["recent"] = describe_requests(list(cloud_rows().filter(account=account)[:10]))
     if request.user.has_perm("admin_backend.view_adminaction"):
         context["actions"] = describe_actions(list(audit_rows().filter(target_account=account)[:10]))
     return screen(request, "users", "account", account=account, error=error, status=status, **context)
+
+
+@sensitive_post_parameters("new_password", "confirmation")
+@staff_page("view_account", ("POST",))
+def account_password(request, account_id):
+    try:
+        reset_camera_password(request.user, account_id, request.POST.get("new_password", ""),
+                              request.POST.get("confirmation", ""))
+    except Account.DoesNotExist:
+        raise Http404
+    except ValidationError as exc:
+        account = get_object_or_404(Account, pk=account_id, is_staff=False, is_superuser=False)
+        return account_page(request, account, " ".join(exc.messages), 400)
+    messages.success(request, "密码已重置，用户需要在手机上重新登录。")
+    return redirect("console:account", account_id=account_id)
 
 
 @staff_page("view_adminaction")

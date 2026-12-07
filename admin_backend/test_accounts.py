@@ -1,10 +1,11 @@
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from threading import Barrier
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
@@ -12,7 +13,8 @@ from django.db import close_old_connections, connections, DatabaseError
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from .accounts import StateConflict, create_camera_account, set_cloud
+from .accounts import StateConflict, create_camera_account, reset_camera_password, set_cloud
+from .auth import issue_mobile_session
 from .models import Account, AdminAction, MobileSession
 
 
@@ -103,8 +105,48 @@ class AccountsTests(TestCase):
         self.assertFalse(staff.has_perm("admin_backend.set_cloud"))
         self.assertFalse(staff.is_superuser)
 
+    def test_password_reset_and_revocations_rollback_together(self):
+        self.login()
+        with patch.object(AdminAction.objects, "create", side_effect=DatabaseError("unavailable")):
+            with self.assertRaises(DatabaseError):
+                reset_camera_password(self.staff, self.phone.pk, "Replacement-46182", "Replacement-46182")
+        self.phone.refresh_from_db()
+        self.assertTrue(self.phone.check_password("Phone-test-72839"))
+        self.assertIsNone(MobileSession.objects.get().revoked_at)
+
 
 class AccountConcurrencyTests(TransactionTestCase):
+    @override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.PBKDF2PasswordHasher",
+                                       "django.contrib.auth.hashers.MD5PasswordHasher"])
+    def test_reset_during_login_rejects_stale_password_even_on_hash_upgrade(self):
+        staff = Account.objects.create_superuser("ops")
+        phone = Account.objects.create(username="camera", password=make_password("Original-138", hasher="md5"))
+        verified, resume = Event(), Event()
+
+        def paused_hash_check(*args, **kwargs):
+            valid = check_password(*args, **kwargs)
+            verified.set()
+            if not resume.wait(timeout=15):
+                raise AssertionError("Login did not resume")
+            return valid
+
+        def login():
+            try:
+                return issue_mobile_session("camera", "Original-138")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(1) as pool, patch("admin_backend.auth.check_password", paused_hash_check):
+            attempt = pool.submit(login)
+            try:
+                self.assertTrue(verified.wait(timeout=15))
+                reset_camera_password(staff, phone.pk, "Replacement-46182", "Replacement-46182")
+            finally:
+                resume.set()
+            self.assertIsNone(attempt.result(timeout=15))
+        self.assertFalse(MobileSession.objects.exists())
+        self.assertIsNotNone(issue_mobile_session("camera", "Replacement-46182"))
+
     def test_concurrent_toggles_leave_one_matching_audit(self):
         staff = Account.objects.create_superuser("ops")
         phone = Account.objects.create_user("camera")

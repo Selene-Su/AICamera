@@ -22,18 +22,25 @@
 | 部分 | 首版选择与理由 |
 | --- | --- |
 | 管理模块 | 新增顶层 Python 包 `admin_backend/`，使用 Django 5.2 LTS 的受支持补丁版本。认证、密码哈希、权限、数据库迁移和后台表单可共用。首版以表单和列表为主，FastAPI 加独立前端会增加账号、后台页面和两端联调工作。 |
-| 管理页面 | Django Admin 提供登录、搜索、筛选、分页。自定义用户开通与停启表单、用户详情和统计首页。管理操作复用同源网页和 CSRF 校验，手机使用 JSON 接口。 |
+| 管理页面 | `/admin/` 使用项目自己的 Django 视图和模板，复用 Django 职员认证、权限组与 CSRF 校验。浏览器通过表单管理账号和审核作品，手机使用 JSON 接口。 |
 | 持久化 | Django ORM 加本机持久卷上的 SQLite。适合单机演示和短写事务。如果实测频繁出现写锁等待，或部署改为多台，再迁移到 PostgreSQL。 |
 | 运行方式 | 选用 Waitress 承载 Django，一个进程、多个请求线程、一个共享 AI Service。团队域名通过 HTTPS 网关转发至本机监听地址，由网关提供收集后的管理端静态文件。一个进程可以同时处理多个请求，也保证相机连续两步能找到同一份方案。 |
 
 Django 依赖和迁移归管理包维护。依赖方向为 `admin_backend → server`。个人云、原有开发命令和固定素材回放仍可独立加载 AI 服务。开发入口只给本机调试使用。团队对外的 AI 地址统一进入鉴权入口。[Django 支持周期](https://www.djangoproject.com/download/) · [Django Admin](https://docs.djangoproject.com/en/5.2/ref/contrib/admin/) · [SQLite 的并发约束](https://docs.djangoproject.com/en/5.2/ref/databases/#database-is-locked-errors) · [Waitress 线程配置](https://docs.pylonsproject.org/projects/waitress/en/stable/arguments.html)
 
-```text
-管理员浏览器 ── Cookie ──→ Django 管理页 ──────────→ SQLite（账号、状态、审计）
-Android 团队云 ─ Bearer → Django 手机接口 ────────→ SQLite（验证账号、登记请求）
-                               └─ 已放行 → 共享 AI Service → 模型供应商
-                                            └─ 调用结果 → 更新本次请求记录
-Android 端侧 / 个人云 ───→ 现有本机路径
+```mermaid
+flowchart LR
+    phone["Android 相机"] -->|普通拍照、端侧 AI| local["手机相册与端侧模型"]
+    phone -->|游客或相机账号| gallery["Django · 广场与投稿"]
+    phone -->|账号与密码| auth["Django · 手机会话"]
+    phone -->|相机账号令牌| cloud["Django · 团队云权限检查"]
+    staff["职员浏览器"] -->|网页会话| console["Django · 管理与审核"]
+    gallery --> db[("SQLite · 账号、作品、会话与记录")]
+    auth --> db
+    console --> db
+    cloud -->|登记与结算请求| db
+    cloud -->|放行| ai["进程内 server.Service"]
+    ai -->|调用模型| provider["视觉模型供应商"]
 ```
 
 广场和账号服务可单独启动。团队 AI 客户端按需初始化，未配置模型凭据时，推理接口返回 503。投稿、审核和浏览在此状态下仍然可用。
@@ -47,9 +54,9 @@ Android 端侧 / 个人云 ───→ 现有本机路径
 | 记录 | 关键字段 | 约束和查询 |
 | --- | --- | --- |
 | 账号 `Account` | `id`、唯一用户名、Django 密码哈希、`date_joined`、`is_staff`、`is_active`、`cloud_enabled`、状态版本 `cloud_version` | 禁止运营页面编辑职员权限或查看密码材料。后台用户数只统计相机账号。 |
-| 手机登录 `MobileSession` | `account_id`、唯一 `token_digest`、签发/到期/撤销时间 | 一个账号可有多个设备登录。服务端签发高熵随机令牌，只保存摘要。首版建议有效期 7 天，到期重新登录，退出只撤销本次凭证。 |
+| 手机登录 `MobileSession` | `account_id`、唯一 `token_digest`、签发/到期/撤销时间 | 一个账号可有多个设备登录。服务端只保存令牌摘要。凭证有效期 7 天，登出撤销本次凭证，职员重置密码会撤销目标账号的全部手机凭证。 |
 | 云端请求 `CloudRequest` | 服务端唯一 `attempt_id`、账号、到达时间、进入 AI 处理时间（可空）、路由、客户端会话/请求/版本、HTTP 状态、业务结果、原因码、耗时毫秒、模型次数、缓存命中 | 已识别账号的每次 AI 请求单独记一行。按“账号＋时间”和“时间”建索引，列表按时间倒序分页。入库字段使用白名单。 |
-| 操作审计 `AdminAction` | 操作者、目标账号、动作、变更前后值、原因、UTC 时间 | 开通、停用、恢复各产生一条真实变更记录。仅系统追加，管理页只读。记录通过外键保留归属，首版后台不提供硬删除入口。 |
+| 操作审计 `AdminAction` | 操作者、目标账号、动作、变更前后值、原因、UTC 时间 | 开通、重置密码、停用和恢复团队云均有操作记录。管理页只读，密码与令牌不写入审计。 |
 
 管理员通过表单提供初始密码，由 Django 校验并哈希。开通账号与审计、状态修改与审计，各自在一个短事务内提交。停启表单提交目标状态及页面读到的状态版本。数据库按版本执行条件更新并递增版本。相同目标重复提交返回当前状态且只记录一次变化。过期表单与最新状态冲突时提示刷新。两个管理员同时操作时，以事务提交后的实际状态和审计为准。模型调用期间释放数据库事务。
 

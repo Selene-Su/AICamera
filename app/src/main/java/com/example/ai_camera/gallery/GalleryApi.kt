@@ -122,6 +122,27 @@ internal class GalleryApi private constructor(private val context: Context, priv
         user
     }
 
+    /** Check the configured team before opening the camera's cloud mode, without sending a frame. */
+    fun checkCloudAccess(address: String): GalleryUser? {
+        require(address == baseUrl) { "团队服务地址已改变，请重新选择云端模式" }
+        val viewer = forCurrentUser()
+        try {
+            if (viewer.user == null) {
+                requestJson(address, "/v1/auth/me", null)
+                throw expired()
+            }
+            val user = viewer.me()
+            if (!user.cloudEnabled)
+                throw GalleryException(403, "CLOUD_DISABLED", "团队云已停用，可继续使用本机拍照")
+            return user
+        } catch (e: GalleryException) {
+            if (e.status != 404) throw e
+            // The standalone AI development server can share the USB address. It has no account endpoint.
+            CloudBackendSettings.checkHealth(address)
+            return null
+        }
+    }
+
     /** Local sign-out precedes remote revocation, including when offline. */
     fun logout() {
         val current = TeamAccountStore.signOut(context, pinnedToken) ?: return

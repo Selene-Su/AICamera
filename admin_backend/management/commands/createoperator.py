@@ -11,7 +11,7 @@ from admin_backend.models import Account
 
 
 ROLES = {
-    "accounts": ("view_account", "add_account", "set_cloud", "view_cloudrequest"),
+    "accounts": ("view_account", "add_account", "reset_camera_password", "set_cloud", "view_cloudrequest"),
     "themes": ("manage_themes",),
     "review": ("review_works",),
     "audit": ("view_adminaction",),

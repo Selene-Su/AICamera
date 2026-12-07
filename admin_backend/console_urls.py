@@ -11,6 +11,7 @@ urlpatterns = [
     path("users/", console_accounts.users, name="users"),
     path("users/new/", console_accounts.account_new, name="account_new"),
     path("users/<int:account_id>/", console_accounts.account_detail, name="account"),
+    path("users/<int:account_id>/password/", console_accounts.account_password, name="account_password"),
     path("requests/", console_accounts.requests, name="requests"),
     path("themes/", console.themes, name="themes"),
     path("themes/<int:theme_id>/", console.themes, name="theme"),

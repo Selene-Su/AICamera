@@ -63,7 +63,7 @@ internal object CloudBackendSettings {
 
     fun failureMessage(error: Throwable, address: String, operation: String): String = when (error) {
         is CloudHttpException -> when (error.status) {
-            401 -> "请到「我的」登录团队账号，再重试${operation}"
+            401 -> "服务需要登录，请检查团队账号和云服务地址"
             403 -> if (error.reasonCode == "CLOUD_DISABLED") "团队云已停用，可继续使用本机拍照"
                 else error.detail.ifBlank { "云服务拒绝访问，请检查账号权限" }
             404 -> "找不到云服务接口，请检查服务地址"
@@ -84,7 +84,7 @@ internal object CloudBackendSettings {
         else -> "云服务响应格式不匹配，请检查服务版本"
     }
 
-    private fun checkHealth(address: String) {
+    fun checkHealth(address: String) {
         val connection = URI("$address/health").toURL().openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
