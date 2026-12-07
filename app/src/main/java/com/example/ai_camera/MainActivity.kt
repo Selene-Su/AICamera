@@ -19,7 +19,6 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -27,7 +26,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.example.ai_camera.gallery.GalleryActivity
 import com.example.ai_camera.gallery.GalleryNavigation
 import com.example.ai_camera.cloud.CloudBackendSettings
@@ -594,19 +592,9 @@ class MainActivity : ComponentActivity() {
         exposure = cameraUi.exposure
         applyZoom = cameraUi.applyZoom
         shutter = cameraUi.shutter
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Appearance.navigationColor(context))
-            addView(cameraUi, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(GalleryNavigation(context, "camera", ::openTab), LinearLayout.LayoutParams(-1, -2))
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(shell) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
-        setContentView(shell)
-        ViewCompat.requestApplyInsets(shell)
+        cameraUi.attachNavigation(GalleryNavigation(this, "camera", ::openTab))
+        setContentView(cameraUi)
+        ViewCompat.requestApplyInsets(cameraUi)
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {

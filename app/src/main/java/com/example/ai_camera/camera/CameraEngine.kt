@@ -14,9 +14,7 @@ import android.os.Build
 import android.hardware.camera2.CaptureRequest
 import android.os.Bundle
 import android.os.SystemClock
-import android.util.Rational
 import android.util.Size
-import android.view.Surface
 import android.view.View
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraControl
@@ -42,7 +40,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import com.example.ai_camera.R
@@ -142,8 +142,7 @@ class CameraEngine(
     private var manualFocusRequest = 0L
     private var flashRequest = 0L
     private var requestOptionsId = 0L
-    private var boundAspect: Rational? = null
-    private var boundRotation = -1
+    private var boundViewport: ViewPort? = null
     private var rebindPending = false
     private val displayManager = this.context.getSystemService(DisplayManager::class.java)
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -154,8 +153,9 @@ class CameraEngine(
         }
     }
     private val layoutChanged = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> checkViewport() }
-    private fun viewportChanged() = viewportAspect()?.let { it != boundAspect ||
-        (previewView.display?.rotation ?: Surface.ROTATION_0) != boundRotation } == true
+    private fun viewportChanged() = previewView.viewPort?.let {
+        it.aspectRatio != boundViewport?.aspectRatio || it.rotation != boundViewport?.rotation
+    } == true
     private fun checkViewport() {
         if (!closed && provider != null && viewportChanged()) {
             previewView.removeCallbacks(rebindViewport)
@@ -166,6 +166,8 @@ class CameraEngine(
     private var analysisEnabled = true
     private val photoOnlyLenses = mutableSetOf<Boolean>()
     @Volatile private var generation = 0
+    private var firstFrameGeneration = -1
+    private val streamObserver = Observer<PreviewView.StreamState> { updateCameraReadiness() }
     @Volatile private var analysisSessionId = 0
     @Volatile private var sensorArray: android.graphics.Rect? = null
     @Volatile private var usesRatioControl = false
@@ -183,8 +185,18 @@ class CameraEngine(
     private fun metadataCallback(version: Int) = object : CameraCaptureSession.CaptureCallback() {
         private val lakeLens = interactiveLake.takeUnless { frontFacing }
         private var lastPhysical: String? = null
+        private var firstFrame = true
         override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
             if (version != generation || closed) return
+            if (firstFrame) {
+                firstFrame = false
+                mainExecutor.execute {
+                    if (version == generation && !closed) {
+                        firstFrameGeneration = version
+                        updateCameraReadiness()
+                    }
+                }
+            }
             val timestamp = result.get(CaptureResult.SENSOR_TIMESTAMP)
             val ratio = if (Build.VERSION.SDK_INT >= 30 && usesRatioControl)
                 result.get(CaptureResult.CONTROL_ZOOM_RATIO) else null
@@ -242,6 +254,7 @@ class CameraEngine(
         previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
         previewView.addOnLayoutChangeListener(layoutChanged)
+        previewView.previewStreamState.observe(lifecycleOwner, streamObserver)
         displayManager?.registerDisplayListener(displayListener, null)
         lifecycleOwner.lifecycle.addObserver(cameraLifecycle)
     }
@@ -429,9 +442,6 @@ class CameraEngine(
         }
     }
 
-    private fun viewportAspect(): Rational? = if (previewView.width > 0 && previewView.height > 0)
-        Rational(previewView.width, previewView.height) else null
-
     @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     private fun bind() {
         if (closed || reservedForSystemVideo) return
@@ -445,8 +455,9 @@ class CameraEngine(
             rebindPending = true
             return
         }
-        val viewportRatio = viewportAspect() ?: return
-        if (boundAspect != null && boundAspect != viewportRatio) photoOnlyLenses.remove(frontFacing)
+        // The measured finder defines one sensor crop for the JPEG, preview and analysis.
+        val viewport = previewView.viewPort ?: return
+        if (boundViewport != null && boundViewport?.aspectRatio != viewport.aspectRatio) photoOnlyLenses.remove(frontFacing)
         rebindPending = false
         val version = ++generation
         analysisSessionId++
@@ -454,7 +465,7 @@ class CameraEngine(
         digitalScale = 1f
         previewView.scaleX = 1f
         previewView.scaleY = 1f
-        boundAspect = viewportRatio
+        boundViewport = viewport
         hdrRequested = false
         activeHdrMeter = 0L
         aeLockRequested = false
@@ -468,8 +479,7 @@ class CameraEngine(
                 frontFacing = !frontFacing
                 selector = if (frontFacing) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             }
-            val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
-            boundRotation = rotation
+            val rotation = viewport.rotation
             val aspect = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
             val previewBuilder = Preview.Builder()
             Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(metadataCallback(version))
@@ -496,8 +506,6 @@ class CameraEngine(
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
                 .build() else null
             attachAnalyzer()
-            val viewport = ViewPort.Builder(viewportRatio, rotation)
-                .setScaleType(ViewPort.FILL_CENTER).build()
             val groupBuilder = UseCaseGroup.Builder()
                 .setViewPort(viewport)
                 .addUseCase(checkNotNull(preview))
@@ -575,22 +583,9 @@ class CameraEngine(
             }
             info.cameraState.observe(lifecycleOwner) { value ->
                 if (closed || version != generation || value == null) return@observe
+                updateCameraReadiness()
                 if (value.error != null) {
-                    publish(state.copy(ready = false, focusLocked = false))
                     onError("相机暂不可用（错误 ${value.error?.code}），请检查是否被其他应用占用")
-                } else if (value.type == androidx.camera.core.CameraState.Type.OPEN && !state.ready) {
-                    publish(state.copy(ready = true))
-                    val desired = settings
-                    if (desired.zoom != (info.zoomState.value?.zoomRatio ?: 1f)) setZoom(desired.zoom)
-                    if (desired.exposure != info.exposureState.exposureCompensationIndex) setExposureIndex(desired.exposure)
-                    if (state.flashSupported && desired.flash != PhotoFlash.OFF) setFlashMode(desired.flash)
-                    hdrRequested = state.hdrMode == PhotoHdr.ON
-                    activeHdrMeter = if (state.hdrMode == PhotoHdr.AUTO) ++hdrRevision else 0L
-                    macroRequested = state.macroSupported && desired.macro
-                    aeLockRequested = false
-                    applyRequestOptions()
-                } else if (value.type != androidx.camera.core.CameraState.Type.OPEN && state.ready) {
-                    publish(state.copy(ready = false, focusLocked = false))
                 }
             }
             applyPreviewFilter(previewRecipe)
@@ -603,6 +598,27 @@ class CameraEngine(
                 fail("相机打开失败", error)
             }
         }
+    }
+
+    private fun updateCameraReadiness() {
+        val info = camera?.cameraInfo ?: return
+        val device = info.cameraState.value ?: return
+        // OPEN may precede the first new preview by several frames when the aspect changes.
+        val ready = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+            device.type == androidx.camera.core.CameraState.Type.OPEN && device.error == null &&
+            firstFrameGeneration == generation && previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
+        if (ready == state.ready || closed) return
+        publish(state.copy(ready = ready, focusLocked = false))
+        if (!ready) return
+        val desired = settings
+        if (desired.zoom != (info.zoomState.value?.zoomRatio ?: 1f)) setZoom(desired.zoom)
+        if (desired.exposure != info.exposureState.exposureCompensationIndex) setExposureIndex(desired.exposure)
+        if (state.flashSupported && desired.flash != PhotoFlash.OFF) setFlashMode(desired.flash)
+        hdrRequested = state.hdrMode == PhotoHdr.ON
+        activeHdrMeter = if (state.hdrMode == PhotoHdr.AUTO) ++hdrRevision else 0L
+        macroRequested = state.macroSupported && desired.macro
+        aeLockRequested = false
+        applyRequestOptions()
     }
 
     private fun preparePreviewRenderer(): Boolean {
@@ -913,6 +929,12 @@ class CameraEngine(
             onSaved(PhotoSaveResult(null, error = IllegalStateException(reason)))
             return
         }
+        // A shutter event can arrive after layout but before the posted CameraX rebind.
+        if (viewportChanged()) {
+            checkViewport()
+            onSaved(PhotoSaveResult(null, error = IllegalStateException("正在切换画幅，请稍后拍摄")))
+            return
+        }
         val temporary = try {
             File.createTempFile("capture-", ".jpg", context.cacheDir)
         } catch (error: Exception) {
@@ -920,7 +942,7 @@ class CameraEngine(
             return
         }
         val motion = if (state.analysisAvailable) motionBuffer.capture() else null
-        val geometry = CaptureGeometry(zoom = state.zoomRatio, digitalScale = digitalScale, viewport = boundAspect?.toString(),
+        val geometry = CaptureGeometry(zoom = state.zoomRatio, digitalScale = digitalScale, viewport = boundViewport?.aspectRatio?.toString(),
             rotationDegrees = capture.resolutionInfo?.rotationDegrees, frontFacing = frontFacing)
         val shot = CapturedPhoto(temporary, recipe, watermark, photoLook, photoFormat, motion, geometry)
         val metadata = ImageCapture.Metadata().apply { isReversedHorizontal = frontFacing && mirrorSelfie }
@@ -1059,6 +1081,7 @@ class CameraEngine(
         if ((lifecycleOwner as? Activity)?.isChangingConfigurations != true) saveSlot.endSession()
         displayManager?.unregisterDisplayListener(displayListener)
         previewView.removeOnLayoutChangeListener(layoutChanged)
+        previewView.previewStreamState.removeObserver(streamObserver)
         previewView.removeCallbacks(rebindViewport)
         lifecycleOwner.lifecycle.removeObserver(cameraLifecycle)
         generation++

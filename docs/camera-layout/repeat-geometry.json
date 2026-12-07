@@ -1,0 +1,80 @@
+[
+  {
+    "screen": "camera-viewport/720x1600-night",
+    "ratio": "9:16",
+    "preview": [
+      720,
+      1280
+    ],
+    "jpegUpright": [
+      720,
+      1280
+    ],
+    "matches": 135,
+    "inliers": 87,
+    "coverage": 0.297,
+    "p95FeatureErrorPx": 1.7,
+    "limitPx": 14.4,
+    "predictedErrorPx": {
+      "topLeft": 1.36,
+      "topRight": 1.08,
+      "center": 0.79,
+      "bottomLeft": 0.73,
+      "bottomRight": 0.23
+    },
+    "onlyCoverageFailed": false,
+    "passed": true
+  },
+  {
+    "screen": "camera-viewport/720x1600-night",
+    "ratio": "1:1",
+    "preview": [
+      720,
+      720
+    ],
+    "jpegUpright": [
+      960,
+      960
+    ],
+    "matches": 141,
+    "inliers": 105,
+    "coverage": 0.421,
+    "p95FeatureErrorPx": 1.56,
+    "limitPx": 14.4,
+    "predictedErrorPx": {
+      "topLeft": 0.84,
+      "topRight": 1.03,
+      "center": 0.68,
+      "bottomLeft": 0.38,
+      "bottomRight": 0.52
+    },
+    "onlyCoverageFailed": false,
+    "passed": true
+  },
+  {
+    "screen": "camera-viewport/720x1600-night",
+    "ratio": "3:4",
+    "preview": [
+      720,
+      960
+    ],
+    "jpegUpright": [
+      960,
+      1280
+    ],
+    "matches": 146,
+    "inliers": 109,
+    "coverage": 0.39,
+    "p95FeatureErrorPx": 1.58,
+    "limitPx": 14.4,
+    "predictedErrorPx": {
+      "topLeft": 0.94,
+      "topRight": 1.11,
+      "center": 0.68,
+      "bottomLeft": 0.25,
+      "bottomRight": 0.46
+    },
+    "onlyCoverageFailed": false,
+    "passed": true
+  }
+]

@@ -2,8 +2,6 @@ package com.example.ai_camera.ui
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Shader
 import android.graphics.SweepGradient
 import androidx.core.graphics.PathParser
 import android.graphics.ColorFilter
@@ -263,7 +261,7 @@ internal object CameraSpectrum {
     val glass = Color.argb(183, 14, 19, 26)
 }
 
-class ShutterDrawable(private val dark: Boolean = true) : Drawable() {
+class ShutterDrawable : Drawable() {
     var assisted = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var video = false
@@ -274,44 +272,34 @@ class ShutterDrawable(private val dark: Boolean = true) : Drawable() {
         }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private var drawableAlpha = 255
-    private val ring = if (dark) CameraSpectrum.ring else intArrayOf(0xff286976.toInt(),
-        0xff395b94.toInt(), 0xff8a477a.toInt(), 0xff955144.toInt(), 0xff555557.toInt(), 0xff286976.toInt())
 
     override fun draw(canvas: Canvas) {
         val radius = min(bounds.width(), bounds.height()) / 2f
         if (radius <= 0f) return
-        paint.color = Color.WHITE
-        paint.alpha = drawableAlpha
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = radius * .094f
         val cx = bounds.exactCenterX()
         val cy = bounds.exactCenterY()
         val spectral = assisted && !stoppable && !video
-        // A fine counter-coloured rim keeps the button readable where it overlaps the live frame.
-        val ringWidth = paint.strokeWidth
-        val ringRadius = radius - ringWidth / 2f
-        paint.color = if (dark) Color.BLACK else Color.WHITE
-        paint.alpha = drawableAlpha * 3 / 4
-        canvas.drawCircle(cx, cy, ringRadius, paint)
-        paint.strokeWidth = ringWidth * .68f
-        paint.color = if (dark) Color.WHITE else Color.rgb(35, 35, 35)
+        // A dark backing keeps the outer edge and the gap around the face visible on bright scenes.
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(28, 29, 31)
         paint.alpha = drawableAlpha
-        if (spectral) paint.shader = SweepGradient(cx, cy, ring, null)
-        canvas.drawCircle(cx, cy, ringRadius, paint)
+        canvas.drawCircle(cx, cy, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = radius * .08f
+        paint.color = Color.WHITE
+        paint.alpha = drawableAlpha
+        if (spectral) paint.shader = SweepGradient(cx, cy, CameraSpectrum.ring, null)
+        canvas.drawCircle(cx, cy, radius * .91f, paint)
         paint.shader = null
         paint.style = Paint.Style.FILL
-        paint.color = if (dark) Color.WHITE else Color.rgb(45, 45, 45)
+        paint.color = if (video && !stoppable) Color.rgb(242, 74, 71) else Color.WHITE
         paint.alpha = drawableAlpha
         if (stoppable) {
             val half = radius * .40f
             canvas.drawRoundRect(bounds.exactCenterX() - half, bounds.exactCenterY() - half,
                 bounds.exactCenterX() + half, bounds.exactCenterY() + half, radius * .12f, radius * .12f, paint)
         } else {
-            if (video) { paint.color = Color.rgb(242, 74, 71); paint.alpha = drawableAlpha }
-            if (spectral) paint.shader = LinearGradient(cx - radius, cy - radius, cx + radius, cy + radius,
-                intArrayOf(0xfff1ffff.toInt(), 0xfff9f9fb.toInt(), 0xfffbefec.toInt()), null, Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, radius * .85f, paint)
-            paint.shader = null
+            canvas.drawCircle(cx, cy, radius * .79f, paint)
         }
     }
 

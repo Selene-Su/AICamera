@@ -26,6 +26,7 @@ import com.example.ai_camera.filter.recommendation.FilterRecommendation
 import com.example.ai_camera.guidance.GuidancePresentation
 import com.example.ai_camera.guidance.GuideSource
 import com.example.ai_camera.guidance.GuideVisualPhase
+import com.example.ai_camera.gallery.GalleryNavigation
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -37,6 +38,47 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
     private data class Size(val width: Int, val height: Int) {
         val landscape get() = width > height
         val name get() = "${if (landscape) "landscape" else "portrait"}_${width}x$height"
+    }
+
+    fun testFinderUsesLargestUndistortedFrameWithFloatingNavigation() {
+        instrumentation.runOnMainSync {
+            for (size in listOf(Size(360, 640), Size(360, 800), Size(800, 360))) {
+                val config = Configuration(instrumentation.targetContext.resources.configuration).apply {
+                    orientation = if (size.landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+                    screenWidthDp = size.width
+                    screenHeightDp = size.height
+                    densityDpi = 160
+                }
+                val context = ContextThemeWrapper(instrumentation.targetContext.createConfigurationContext(config), R.style.Theme_AI_Camera)
+                val screen = CameraScreen(context, CameraScreen.Actions({}, {}, {}, {}, {}, {}, {}))
+                val nav = GalleryNavigation(context, "camera") {}
+                screen.attachNavigation(nav)
+                try {
+                    screen.permissionHint.visibility = View.GONE
+                    screen.updateCameraAvailability(true, false, false)
+                    for ((label, portraitRatio) in listOf("9:16" to 9f / 16f, "3:4" to .75f, "1:1" to 1f)) {
+                        screen.updateRatio(label)
+                        layout(screen, size)
+                        val finder = rect(screen, screen.preview)
+                        val ratio = if (size.landscape) 1f / portraitRatio else portraitRatio
+                        assertEquals("${size.name} $label width", minOf(size.width.toFloat(), size.height * ratio), finder.width().toFloat(), 1f)
+                        assertEquals("${size.name} $label height", minOf(size.height.toFloat(), size.width / ratio), finder.height().toFloat(), 1f)
+                        assertEquals("AI geometry uses the optical frame", finder, rect(screen, screen.overlay))
+                        val navBounds = rect(screen, nav)
+                        assertTrue(Rect(0, 0, size.width, size.height).contains(navBounds))
+                        assertFalse("Shutter and navigation overlap", Rect.intersects(navBounds, rect(screen, screen.shutter)))
+                        assertTrue(descendants(screen).single { it.contentDescription == "打开调色盘" }.performClick())
+                        layout(screen, size)
+                        val panel = descendants(screen).single { it.contentDescription == "推荐与调色托盘" && shown(it) }
+                        val panelBounds = rect(screen, panel)
+                        assertEquals("Opening the palette must preserve framing", finder, rect(screen, screen.preview))
+                        assertFalse("Palette and navigation overlap", Rect.intersects(navBounds, panelBounds))
+                        assertFalse("Palette and shutter overlap", Rect.intersects(panelBounds, rect(screen, screen.shutter)))
+                        assertTrue(screen.closeTool())
+                    }
+                } finally { screen.closeFilterPreviews() }
+            }
+        }
     }
 
     fun testPortraitAndLandscapeFilterTrayPreservesViewfinderAndShutter() {
@@ -486,7 +528,6 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         data class Frame(val phase: String, val timeMs: Long, val tray: Rect, val row: Rect, val shutter: Rect)
         val frames = mutableListOf<Frame>()
         val firstDraw = java.util.concurrent.CountDownLatch(1)
-        var firstFrameRequested = false
         val start = SystemClock.uptimeMillis()
         var phase = "collapsed"
         lateinit var screen: CameraScreen
@@ -495,24 +536,16 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
             val xy = IntArray(2).also { view.getLocationInWindow(it) }
             return Rect(xy[0], xy[1], xy[0] + view.width, xy[1] + view.height)
         }
-        val observeDraw = android.view.ViewTreeObserver.OnPreDrawListener {
-            if (sheet.isShown && sheet.height > 0 && screen.shutter.height > 0) {
+        val observeDraw = android.view.ViewTreeObserver.OnDrawListener {
+            if (sheet.isShown && sheet.height > 0 && screen.shutter.isShown && screen.shutter.height > 0) {
                 val frame = Frame(phase, SystemClock.uptimeMillis() - start, windowRect(sheet),
                     windowRect(screen.shutter.parent as View), windowRect(screen.shutter))
                 val last = frames.lastOrNull()
                 if (last == null || last.phase != phase || last.tray != frame.tray || last.row != frame.row ||
                     last.shutter != frame.shutter) frames.add(frame)
-                if (!firstFrameRequested) {
-                    firstFrameRequested = true
-                    // The first pre-draw can precede frame submission by seconds on a cold renderer.
-                    if (android.os.Build.VERSION.SDK_INT >= 29 && screen.isHardwareAccelerated) {
-                        screen.viewTreeObserver.registerFrameCommitCallback { firstDraw.countDown() }
-                    } else {
-                        firstDraw.countDown()
-                    }
-                }
+                // The geometry and the latch come from the same window draw traversal.
+                firstDraw.countDown()
             }
-            true
         }
         fun transition(next: String, click: () -> Boolean) {
             instrumentation.runOnMainSync {
@@ -540,9 +573,19 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
             instrumentation.runOnMainSync {
                 activity.findViewById<ViewGroup>(android.R.id.content).addView(screen, -1, -1)
                 assertTrue(screen.isAttachedToWindow)
-                screen.viewTreeObserver.addOnPreDrawListener(observeDraw)
+                screen.viewTreeObserver.addOnDrawListener(observeDraw)
             }
             assertTrue("The foreground activity must draw the collapsed tray", firstDraw.await(8, java.util.concurrent.TimeUnit.SECONDS))
+            // Wait for a frame submitted after the collapsed geometry was drawn. Registering
+            // inside that same traversal can miss the commit on a cold hardware renderer.
+            if (android.os.Build.VERSION.SDK_INT >= 29 && screen.isHardwareAccelerated) {
+                val committed = java.util.concurrent.CountDownLatch(1)
+                instrumentation.runOnMainSync {
+                    screen.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+                    screen.invalidate()
+                }
+                assertTrue("Collapsed controls must be presented before tapping", committed.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
             transition("opening") {
                 val cards = descendants(sheet).filterIsInstance<FilterRecommendationTray>().single { shown(it) }
                 cards.getChildAt(1).performClick()
@@ -552,7 +595,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
             }
         } finally {
             instrumentation.runOnMainSync {
-                screen.viewTreeObserver.removeOnPreDrawListener(observeDraw)
+                screen.viewTreeObserver.removeOnDrawListener(observeDraw)
                 (screen.parent as? ViewGroup)?.removeView(screen)
                 screen.closeFilterPreviews()
             }
@@ -722,13 +765,12 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 screen.updateHardware(state)
                 screen.updateCameraAvailability(ready = true, front = false, busy = false)
                 layout(screen, dimensions)
-                val preview = rect(screen, screen.preview)
                 val shutter = rect(screen, screen.shutter)
                 control("闪光灯：关").performClick()
                 layout(screen, dimensions)
                 for (mode in listOf("关", "自动", "开", "常亮")) {
                     val choice = control("闪光灯：" + mode)
-                    assertTrue("Flash selection belongs in the toolbar above the finder", rect(screen, choice).bottom <= preview.top)
+                    assertTrue("Floating flash choices stay above the shutter", rect(screen, choice).bottom <= shutter.top)
                     assertEquals(mode == "关", choice.isSelected)
                 }
                 assertTrue("Finder controls stay available while choosing flash", buttonShown(control("开启 AI 构图模式")))
@@ -748,7 +790,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 control("HDR，自动").performClick()
                 layout(screen, dimensions)
                 assertTrue(buttonShown(screen.shutter))
-                assertTrue(rect(screen, control("HDR：开启")).bottom <= preview.top)
+                assertTrue(rect(screen, control("HDR：开启")).bottom <= shutter.top)
                 control("HDR：开启").performClick()
                 assertEquals(PhotoHdr.ON, state.hdrMode)
                 assertFalse(motion)
@@ -822,7 +864,9 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                 layout(screen, dimensions)
                 assertEquals(preview, rect(screen, screen.preview))
                 assertEquals(shutter, rect(screen, screen.shutter))
-                assertTrue(rect(screen, control("端侧模式")).intersect(rect(screen, screen.preview)))
+                val deviceMode = rect(screen, control("端侧模式"))
+                assertTrue("AI choices stay inside the window", Rect(0, 0, dimensions.width, dimensions.height).contains(deviceMode))
+                assertFalse("AI choices leave the shutter free", Rect.intersects(deviceMode, shutter))
                 assertFalse(Rect.intersects(rect(screen, control("端侧模式")), rect(screen, control("云端模式"))))
                 assertTrue(screen.navigateBack())
                 control("开启 AI 构图模式").performClick()
@@ -909,7 +953,7 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
         assertEquals(View.VISIBLE, screen.shutter.visibility)
         assertTrue("${size.name}: shutter has nonzero dimensions", shutter.width() > 0 && shutter.height() > 0)
         assertTrue("${size.name}: shutter remains inside screen", Rect(0, 0, size.width, size.height).contains(shutter))
-        assertFalse("${size.name}: preview overlaps shutter", Rect.intersects(preview, shutter))
+        assertTrue("${size.name}: shutter keeps its touch target", shutter.width() >= 48 && shutter.height() >= 48)
     }
     private fun layout(screen: CameraScreen, size: Size) {
         repeat(2) {
