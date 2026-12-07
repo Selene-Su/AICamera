@@ -85,6 +85,12 @@ class FilterController(private val clockMs: () -> Long = { System.nanoTime() / 1
             adjustedStrength = false, naturalStrength = null)
     }
 
+    /** Keep the displayed recipe stable while the user edits independently of the AI comparison. */
+    fun beginManualPalette() {
+        paletteOffer = null
+        state = state.copy(mode = FilterMode.MANUAL, userLocked = true, selectionSource = FilterSelectionSource.USER)
+    }
+
     /** Bind an already applied look for editing without treating navigation as a filter preference. */
     fun resumePalette(offer: FilterRecommendation): Boolean {
         if (offer !in state.alignedPaletteOffers || state.recipe.presetId != offer.presetId) return false

@@ -90,6 +90,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         val selectRecommendation: (FilterRecommendation) -> Boolean = { selectFilter(it.presetId); false },
         val resumeRecommendation: (FilterRecommendation) -> Boolean = { true },
         val openAppearance: () -> Unit = {},
+        val beginManualPalette: () -> Unit = {},
     )
 
     private enum class Tool { ZOOM, EXPOSURE, BEAUTY, FILMS, PALETTE }
@@ -233,6 +234,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         addView(cloudMode, size(-2, 44))
     }
     private val filterButton = iconButton(CameraIcon.FILTER, "滤镜") { toggle(Tool.FILMS) }
+    private val paletteButton = button("调色") { openManualPalette() }.apply {
+        contentDescription = "打开调色盘"
+        background = finderBackground(false)
+    }
     private val exposureButton = iconButton(CameraIcon.EXPOSURE, "调整曝光") { toggle(Tool.EXPOSURE) }
     private val beautyButton = iconButton(CameraIcon.PORTRAIT, "美颜，当前 0%") { toggle(Tool.BEAUTY) }
     private val beautyRuler = PhotoRuler(context).apply { max = 100; contentDescription = "美颜强度" }
@@ -343,6 +348,8 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private val paletteTray = RecommendationPaletteTray(context, liveFilms, palette,
         iconButton(CameraIcon.RESET_PALETTE, "恢复初始", actions.resetPalette), landscape,
         onExpand = { currentPaletteOffer()?.let(::openPalette) }, onCollapse = { closeTool() },
+        onTune = { currentPaletteOffer()?.let(::openPalette) ?: openManualPalette() },
+        onChooseFilter = { openTool(Tool.FILMS) },
         onHeight = ::positionTrayShutter, onStrength = { actions.filterIntensity(it / 100f) }
     ).apply { background = trayGlass }
 
@@ -401,6 +408,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         listOf(exposureButton, filterButton, beautyButton).forEach { it.background = finderBackground(false) }
         finderControls.addView(exposureButton, corner(Gravity.LEFT, 8))
         finderControls.addView(filterButton, corner(Gravity.RIGHT, 8))
+        finderControls.addView(paletteButton, place(58, 48, Gravity.BOTTOM or Gravity.RIGHT).apply {
+            rightMargin = dp(9); bottomMargin = dp(110)
+        })
         finderControls.addView(aiButton, corner(Gravity.RIGHT, 60))
         finderControls.addView(beautyButton, corner(Gravity.LEFT, 60))
         finderControls.addView(zoomRail, place(-2, 44, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = dp(8) })
@@ -595,6 +605,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         enabled(colorStyle, available)
         enabled(exposureButton, available && exposure.isEnabled)
         enabled(filterButton, available)
+        enabled(paletteButton, available)
         enabled(beautyButton, available)
         aiButton.visibility = if (guideLensAvailable) VISIBLE else GONE
         enabled(aiButton, available)
@@ -690,7 +701,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun renderAiEntry() {
         val assisted = (choosingAi || aiEnabled) && guideLensAvailable
-        shutterFace.assisted = assisted
+        shutterFace.assisted = assisted || trayVisible
         photoMode.select(captureMode, assisted)
         aiButton.setTextColor(if (assisted) ice else ink)
         aiButton.background = finderBackground(assisted)
@@ -838,7 +849,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             paletteOffers = offers
             palettePlan = planId
             if (newBatch) lastPaletteOffer = null
-            if (activeTool == Tool.PALETTE && (newBatch || openedOffer?.presetId != filterState.recipe.presetId)) {
+            if (activeTool == Tool.PALETTE && openedOffer != null && (newBatch || openedOffer?.presetId != filterState.recipe.presetId)) {
                 closeTool()
                 return
             }
@@ -851,7 +862,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 GuideVisualPhase.RECOVERING, GuideVisualPhase.ALIGN, GuideVisualPhase.HOLD_STILL, GuideVisualPhase.ALIGNED -> true
                 else -> false
             }
-        val editing = activeTool == Tool.PALETTE && validComparison && !busy && remainingSeconds == 0 &&
+        val editing = activeTool == Tool.PALETTE && (openedOffer == null || validComparison) && !busy && remainingSeconds == 0 &&
             quickPanel.visibility != VISIBLE && guideSession.visibility != VISIBLE
         displayLiveFilms(hasFilms, holdingFilms, planId, editing)
         val offerZoom = show && !aiPaused && canApply && p?.phase == GuideVisualPhase.ZOOM && !p.uncertain
@@ -925,6 +936,16 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         openTool(Tool.PALETTE)
     }
 
+    private fun openManualPalette() {
+        if (!ready || busy || remainingSeconds > 0) return
+        choosingAi = false
+        openedOffer = null
+        lastPaletteOffer = null
+        actions.beginManualPalette()
+        openTool(Tool.PALETTE)
+        renderAiEntry()
+    }
+
     private fun floatingFilmRow() = actionRow(48).apply { leftMargin = dp(62); rightMargin = dp(62) }
 
     private fun positionTrayShutter(trayHeight: Int, screenHeight: Int) {
@@ -941,6 +962,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private fun setTrayVisible(visible: Boolean) {
         if (trayVisible == visible) return
         trayVisible = visible
+        shutterFace.assisted = visible || (choosingAi || aiEnabled) && guideLensAvailable
         if (visible) {
             paletteTray.mountRail()
             liveFilms.background = null
@@ -996,7 +1018,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         // Keep a briefly unverified cloud plan's disabled cards at their existing coordinates.
         setTrayVisible(verifiedTray || holding && trayVisible)
         if (trayVisible) {
-            paletteTray.show(editing, currentPaletteOffer() != null)
+            paletteTray.show(editing, currentPaletteOffer() != null, selectable)
             if (!landscape) {
                 val chrome = if (editing) GONE else VISIBLE
                 photoMode.visibility = chrome
@@ -1078,9 +1100,10 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         else if (needsFilterFrames) filterTray.submitFrame(bitmap, timestampMs)
     }
     fun clearFilterFrames() {
-        if (activeTool == Tool.PALETTE) closeTool()
+        if (activeTool == Tool.PALETTE && openedOffer != null) closeTool()
         lastPaletteOffer = null
-        displayLiveFilms(false, false, null)
+        trayGlass.clearFrame()
+        displayLiveFilms(false, false, null, activeTool == Tool.PALETTE)
         filterTray.clearFrames()
         liveFilmCards.clearFrames()
     }
@@ -1220,7 +1243,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
 
     private fun openTool(tool: Tool) {
         closeQuickControls()
+        if (tool != Tool.PALETTE) openedOffer = null
         activeTool = tool
+        if (tool == Tool.PALETTE) modeAdjustment.visibility = GONE
         continueOnWheel = tool == Tool.ZOOM && fingerOnPresets
         comparison.progress = 56
         toolLayer.contentDescription = when (tool) {
@@ -1274,6 +1299,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
             Tool.FILMS -> {
                 val title = row().apply { setBackgroundColor(glass) }
                 title.addView(text("滤镜", 15f), weighted(48))
+                title.addView(button("调色") { openManualPalette() }.apply {
+                    contentDescription = "调整当前滤镜"
+                }, weighted(48))
                 title.addView(button("完成") { closeTool() }.apply {
                     contentDescription = "完成滤镜选择"
                 }, weighted(48))

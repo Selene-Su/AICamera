@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -31,6 +33,8 @@ internal class RecommendationPaletteTray(
     private val landscape: Boolean,
     private val onExpand: () -> Unit,
     private val onCollapse: () -> Unit,
+    onTune: () -> Unit,
+    onChooseFilter: () -> Unit,
     private val onHeight: (height: Int, screenHeight: Int) -> Unit,
     onStrength: (Int) -> Unit,
 ) : FrameLayout(context) {
@@ -40,6 +44,11 @@ internal class RecommendationPaletteTray(
     private val handle = FrameLayout(context)
     private val heading = label("推荐滤镜", 15).apply { setTypeface(typeface, Typeface.BOLD) }
     private val edited = label("已微调", 12)
+    private val tune = action("调色", "调整当前滤镜", onTune)
+    private val look = action("", "选择滤镜", onChooseFilter).apply {
+        ellipsize = TextUtils.TruncateAt.END
+        visibility = GONE
+    }
     private val readout = label("", 13)
     private val percent = label("", 12)
     private val strength = SeekBar(context).apply {
@@ -103,13 +112,15 @@ internal class RecommendationPaletteTray(
             true
         }
         recommendations.addView(heading, box(-2, 27, Gravity.TOP or Gravity.START).apply { marginStart = dp(21) })
-        recommendations.addView(edited, box(-2, 27, Gravity.TOP or Gravity.END).apply { marginEnd = dp(21) })
+        recommendations.addView(edited, box(-2, 27, Gravity.TOP or Gravity.END).apply { marginEnd = dp(78) })
         editor.addView(readout, box(-1, 36, Gravity.TOP).apply { leftMargin = dp(45); rightMargin = dp(45) })
         editor.addView(reset, box(48, 48, Gravity.TOP or Gravity.END).apply { marginEnd = dp(6) })
         editor.addView(pad, box(120, 120, Gravity.CENTER))
         editor.addView(strengthRow, box(250, 42, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         addView(recommendations, contentBox())
         addView(handle, box(96, 48, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        addView(tune, box(58, 48, Gravity.TOP or Gravity.END).apply { marginEnd = dp(10) })
+        addView(look, box(-2, 44, Gravity.TOP or Gravity.START).apply { marginStart = dp(10) })
     }
 
     private fun contentBox() = LayoutParams(-1, -1).apply { topMargin = dp(if (landscape) 20 else 25) }
@@ -122,11 +133,13 @@ internal class RecommendationPaletteTray(
         })
     }
 
-    fun show(open: Boolean, reopen: Boolean) {
+    fun show(open: Boolean, reopen: Boolean, selectable: Boolean) {
         val wasVisible = visibility == VISIBLE
         val changed = expanded != open
         expanded = open
         canReopen = reopen
+        tune.visibility = if (!open && selectable) VISIBLE else GONE
+        look.visibility = if (open) VISIBLE else GONE
         handle.isEnabled = open || reopen
         handle.isFocusable = handle.isEnabled
         handle.contentDescription = when {
@@ -193,6 +206,7 @@ internal class RecommendationPaletteTray(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (expanded) {
+            look.maxWidth = ((MeasureSpec.getSize(widthMeasureSpec) - dp(96)) / 2 - dp(12)).coerceAtLeast(1)
             val contentHeight = MeasureSpec.getSize(heightMeasureSpec) - bottomInset - contentBox().topMargin
             val space = contentHeight - dp(84)
             val side = minOf(dp(if (landscape || availableHeight < dp(690)) 118 else 144), space, MeasureSpec.getSize(widthMeasureSpec) - dp(24)).coerceAtLeast(1)
@@ -209,6 +223,9 @@ internal class RecommendationPaletteTray(
             return if (number > 0) "+$number" else number.toString()
         }
         val value = (recipe.intensity * 100).roundToInt()
+        val name = context.getString(recipe.presetId.titleResource())
+        look.text = "$name ▾"
+        look.contentDescription = "选择滤镜，当前$name"
         readout.text = "明暗 ${signed(1f - recipe.paletteY * 2f)}    彩度 ${signed(recipe.paletteX * 2f - 1f)}    浓度 $value"
         percent.text = "$value%"
         if (strength.progress != value) strength.progress = value
@@ -220,6 +237,13 @@ internal class RecommendationPaletteTray(
     private fun label(value: String, size: Int) = TextView(context).apply {
         text = value; textSize = size.toFloat(); gravity = Gravity.CENTER
         setTextColor(controlColors.ink); includeFontPadding = false; maxLines = 1
+    }
+    private fun action(text: String, description: String, onClick: () -> Unit) = label(text, 13).apply {
+        contentDescription = description
+        isFocusable = true
+        setPadding(dp(8), 0, dp(8), 0)
+        background = RippleDrawable(ColorStateList.valueOf(controlColors.ripple), null, null)
+        setOnClickListener { onClick() }
     }
     private fun dp(value: Int) = if (value < 0) value else (value * resources.displayMetrics.density).roundToInt()
     private fun box(width: Int, height: Int, gravity: Int) = LayoutParams(dp(width), dp(height), gravity)

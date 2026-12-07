@@ -288,7 +288,8 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                     setPalette = { x, y -> controller.setPalette(x, y); refresh() },
                     resetPalette = { controller.resetPalette(); refresh() },
                     selectRecommendation = { offer -> controller.beginPalette(offer).also { refresh() } },
-                    resumeRecommendation = controller::resumePalette))
+                    resumeRecommendation = controller::resumePalette,
+                    beginManualPalette = { controller.beginManualPalette(); refresh() }))
             }
             try {
                 step {
@@ -305,11 +306,31 @@ class CameraScreenLayoutInstrumentedTest : InstrumentationTestCase() {
                     screen.shutter.alpha = 1f
                     refresh()
                     assertFalse(sheetVisible())
+                    assertTrue(control("打开调色盘").performClick())
+                    layout(screen, size)
+                    assertTrue(padVisible() && screen.wantsFilterSamples)
+                    screen.submitFilterFrame(sample, SystemClock.uptimeMillis())
+                    dragPad(.5f, .5f, .73f, .28f)
+                    chooseStrength(48f)
+                    val manualOriginal = controller.freezeForCapture()
+                    assertTrue(manualOriginal.hasPaletteAdjustment)
+                    assertEquals(.48f, manualOriginal.intensity, .01f)
+                    screen.clearFilterFrames()
+                    assertTrue(padVisible())
+                    assertEquals(manualOriginal, controller.freezeForCapture())
+                    assertTrue(control("恢复初始").performClick())
+                    assertTrue(controller.freezeForCapture().isNoOp)
+                    assertTrue(control("收起调色").performClick())
+                    assertFalse(padVisible())
                     descendants(screen).first { it.contentDescription?.startsWith("滤镜：") == true }.performClick()
                     layout(screen, size)
                     val manual = descendants(screen).filterIsInstance<FilterRecommendationTray>().single { it.parent is CameraFilmReel }
                     assertTrue(manual.getChildAt(1).performClick())
-                    assertFalse("Ordinary catalog choices cannot open AI tuning", sheetVisible())
+                    assertFalse("The catalog remains open for comparing manual choices", sheetVisible())
+                    val selectedRecipe = controller.freezeForCapture()
+                    assertTrue(control("调整当前滤镜").performClick())
+                    assertTrue(padVisible())
+                    assertEquals(selectedRecipe, controller.freezeForCapture())
                     screen.closeTool()
                     controller.selectPreset(FilterPresetId.NATURAL)
                     controller.setMode(com.example.ai_camera.filter.FilterMode.AUTO)

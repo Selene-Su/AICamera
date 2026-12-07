@@ -526,6 +526,7 @@ class MainActivity : ComponentActivity() {
             selectFilter = { selectFilter(it) },
             selectRecommendation = { selectFilter(it.presetId, it) },
             resumeRecommendation = filters::resumePalette,
+            beginManualPalette = { filters.beginManualPalette(); renderFilter() },
             presetZoom = { ratio -> changeZoom(ratio) },
             applyGuidedZoom = { ratio -> changeZoom(ratio, guided = true) },
             capture = ::pressShutter,

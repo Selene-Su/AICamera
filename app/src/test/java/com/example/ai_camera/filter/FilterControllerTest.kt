@@ -11,6 +11,27 @@ class FilterControllerTest {
         FilterRecommendation(FilterPresetId.NATURAL, .4f, .9f, "NATURAL_BASELINE", createdAtMs = now),
     )
 
+    @Test fun manualPaletteKeepsItsRecipeWhenTheRecommendationChanges() {
+        val controller = FilterController { now }
+        val warm = recommendations(FilterPresetId.WARM_LIGHT).first().copy(strength = .43f)
+        controller.publishAlignedLooks(listOf(warm))
+        assertTrue(controller.beginPalette(warm))
+        controller.setPalette(.62f, .44f)
+        val recommendedEdit = controller.freezeForCapture()
+        controller.beginManualPalette()
+        assertEquals(recommendedEdit, controller.freezeForCapture())
+        controller.setPalette(.78f, .32f)
+        controller.setIntensity(.51f)
+        val ownEdit = controller.freezeForCapture()
+        assertEquals(recommendedEdit, controller.currentState().paletteEdits[warm]?.recipe)
+        controller.clearAlignedLooks()
+        controller.submitRecommendations(recommendations(FilterPresetId.CLEAR))
+        assertEquals(ownEdit, controller.freezeForCapture())
+        assertFalse(controller.resumePalette(warm))
+        controller.resetPalette()
+        assertEquals(LookCatalog.recipe(FilterPresetId.WARM_LIGHT, .43f), controller.freezeForCapture())
+    }
+
     @Test fun enteringAnOfferUsesItsExactStrengthAndReopeningPreservesManualEdits() {
         val controller = FilterController { now }
         controller.selectPreset(FilterPresetId.CLEAR)

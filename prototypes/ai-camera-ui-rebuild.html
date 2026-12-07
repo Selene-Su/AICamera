@@ -136,6 +136,61 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
 }
 @container (max-height:225px){.finder-capture{padding:0}.finder-control{width:30px;height:30px}.finder-shutter{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){.finder-live{transition:none}}
+.finder-side{position:absolute;right:9px;bottom:8px;display:grid;justify-items:center;gap:3px}
+.finder-side button{position:static;min-width:42px;height:38px;display:grid;place-items:center;padding:0 4px;border:0;border-radius:50%;background:#182023c9;color:#fff}
+.finder-side .grade-shortcut{height:36px;padding:5px 0;background:none}
+.grade-shortcut span{padding:3px 8px;border:1px solid #ffffff91;border-radius:99px;background:#182023d9;font-size:12px;font-weight:650}
+.finder-side svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7}
+.native-finder [hidden]{display:none!important}
+.native-finder{--tray-height:clamp(134px,18cqh,154px);--glass-tint:rgba(29,30,31,.78);--glass-highlight:rgba(255,255,255,.14);--card-tint:rgba(250,250,250,.12)}
+:root[data-theme="light"] .native-finder{--glass-tint:rgba(252,251,247,.79);--glass-highlight:rgba(255,255,255,.5);--card-tint:rgba(255,255,255,.45)}
+.native-finder[data-tray="editor"]{--tray-height:clamp(230px,34cqh,286px)}
+.native-finder[data-tray="editor"] .finder-shutter{background:var(--assisted-ring);padding:3px}
+@container (aspect-ratio < 1/1){.native-finder[data-tray="editor"] .finder-capture>:not(.finder-shutter){visibility:hidden}}
+.native-finder[data-tray] .finder-modes,.native-finder[data-tray] .finder-side{visibility:hidden}
+.native-finder[data-tray] .finder-capture{position:absolute;z-index:2;inset:auto 0 calc(var(--tray-height) + clamp(8px,1.7cqh,17px));height:auto;grid-area:auto;padding:0 3%;transition:bottom .32s cubic-bezier(.22,.78,.18,1)}
+.grade-tray{position:absolute;z-index:3;bottom:0;inset-inline:0;height:var(--tray-height);display:flex;flex-direction:column;isolation:isolate;overflow:clip;border:1px solid var(--finder-line);border-bottom:0;border-radius:30px 30px 0 0;color:var(--finder-ink);background:var(--finder-base);box-shadow:inset 0 1px var(--glass-highlight),0 -4px 18px #0002;transition:height .32s cubic-bezier(.22,.78,.18,1)}
+.grade-glass{position:absolute;inset:-16px;z-index:-2;width:calc(100% + 32px);height:calc(100% + 32px);object-fit:cover;object-position:50% 85%;pointer-events:none}
+.grade-tray::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(130deg,var(--glass-highlight),transparent 65%),var(--glass-tint);pointer-events:none}
+.grade-tray button{color:inherit}
+.grade-tray .grade-handle{display:grid;place-items:center;min-height:23px;width:100%;padding:0;border:0;background:transparent;touch-action:none;cursor:grab}
+.grade-handle::before{content:"";width:34px;height:4px;border-radius:4px;background:currentColor;opacity:.52}
+.grade-tray-header{display:flex;align-items:center;gap:8px;padding:0 14px 3px;min-height:32px}
+.grade-tray-header strong{margin-right:auto;font-size:15px}
+.grade-pick-label{display:flex;align-items:center;position:relative;margin-right:auto;min-width:0}
+.grade-pick-label select{appearance:none;min-height:37px;max-width:100%;padding:0 16px 0 0;color:inherit;background:transparent;border:0;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.grade-pick-label select option{background:var(--finder-base);color:var(--finder-ink)}
+.grade-pick-label span{position:absolute;right:1px;font-size:12px;pointer-events:none}
+.grade-tray-header button,.grade-reset{min-width:37px;min-height:34px;padding:0 9px;background:var(--card-tint);border:1px solid var(--finder-line);border-radius:20px;font-size:12px}
+.grade-close,.grade-reset{display:inline-grid;place-items:center}
+.grade-close svg,.grade-reset svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.grade-cards{display:flex;align-items:start;gap:7px;padding:4px 14px 8px;overflow-x:auto;scrollbar-width:thin}
+.grade-card{display:grid;justify-items:center;flex:0 0 auto;gap:3px;padding:4px 6px;border:1px solid transparent;color:inherit;background:var(--card-tint);border-radius:10px;font-size:11px}
+.grade-card[aria-pressed="true"]{border-color:var(--finder-ink)}
+.grade-card img{width:47px;height:29px;object-fit:cover;border-radius:5px}
+.grade-editor{min-height:0;flex:1;display:grid;grid-template: minmax(0,1fr) 32px / 1fr;justify-items:center;align-items:center;padding:0 14px 8px}
+.grade-readout{font-size:11px;font-variant-numeric:tabular-nums;color:inherit;white-space:nowrap}
+.grade-tray[data-editor] .grade-tray-header{gap:5px}
+.grade-tray[data-editor] .grade-tray-header strong{font-size:13px}
+.grade-reset{border:0;padding:0;background:transparent}
+.grade-tray .grade-pad{position:relative;width:min(144px,calc(var(--tray-height) - 104px));aspect-ratio:1;touch-action:none;cursor:crosshair;border:1px solid #ffebca77;border-radius:15px;box-shadow:0 3px 10px #0003;background-color:#846e60;background-image:radial-gradient(circle,#fff0d6be .9px,transparent 1.4px),linear-gradient(0deg,#101115dc,transparent),linear-gradient(100deg,#a99e90,var(--swatch,#dba97d));background-size:10px 10px,100% 100%,100% 100%}
+.grade-marker{position:absolute;left:var(--px,50%);top:var(--py,50%);width:16px;height:16px;border-radius:50%;background:#fffaf3;box-shadow:0 1px 4px #0007;transform:translate(-50%,-50%);pointer-events:none}
+.grade-slider{width:min(250px,92%);display:flex;align-items:center;gap:9px;font-size:12px;font-variant-numeric:tabular-nums}
+.grade-slider input{width:0;flex:1;min-height:30px;accent-color:var(--finder-ink)}
+.grade-slider output{min-width:3.2em;text-align:right}
+@container (min-aspect-ratio:1/1){
+  .native-finder[data-tray]{--capture-width:clamp(108px,20cqw,208px);--tray-height:clamp(108px,36cqh,142px)}
+  .native-finder[data-tray="editor"]{--tray-height:clamp(138px,52cqh,210px)}
+  .native-finder[data-tray] .finder-capture{position:static;grid-area:2/2;height:100%;padding:2px 0 8px}
+  .native-finder[data-tray] .finder-modes{visibility:visible}
+  .grade-tray{right:var(--capture-width)}
+  .grade-tray .grade-handle{min-height:20px}
+  .grade-editor{grid-template:1fr / 1fr 1fr;gap:12px}
+  .grade-tray .grade-pad{justify-self:end;width:clamp(66px,calc(var(--tray-height) - 70px),118px)}
+  .grade-slider{justify-self:start}
+}
+@container (max-height:280px){.finder-side{gap:1px}.finder-side button{height:32px}}
+@media(prefers-reduced-motion:reduce){.grade-tray,.native-finder[data-tray] .finder-capture{transition:none}}
 .mobile-field{display:grid;gap:7px;margin:14px 0}
 .mobile-field label{font-size:10px;color:var(--muted)}
 .mobile-field input,.mobile-field select{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:13px;padding:12px 13px;font-size:12px}
@@ -357,7 +412,11 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
                 <img id="finderLive" class="finder-live" alt="江岸黄昏取景样片">
                 <div id="finderGrid" class="finder-grid" hidden></div>
                 <span class="finder-status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5" stroke-width="2"/></svg><span id="finderStatus">样片预览</span></span>
-                <button type="button" id="finderAi" class="finder-ai" aria-label="AI 构图参考" aria-pressed="false" data-picker="ai" aria-expanded="false" aria-controls="finderPanel">AI</button>
+                <div class="finder-side">
+                  <button type="button" id="finderGrade" class="grade-shortcut" aria-controls="gradeTray" aria-expanded="false"><span>调色</span></button>
+                  <button type="button" id="finderAi" class="finder-ai" aria-label="AI 构图参考" aria-pressed="false" data-picker="ai" aria-expanded="false" aria-controls="finderPanel">AI</button>
+                  <button type="button" id="finderFilters" aria-label="滤镜" aria-controls="gradeTray" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.2"/><circle cx="7.7" cy="15" r="4.2"/><circle cx="16.3" cy="15" r="4.2"/></svg></button>
+                </div>
               </div>
               <div class="finder-modes" role="group" aria-label="拍摄模式与倍率">
                 <button type="button" class="finder-mode" data-shoot-mode="专业" aria-pressed="false">专业</button>
@@ -373,6 +432,23 @@ html:has(.mode-switch [data-workspace="app"].active):has(.camera-viewport){overs
                 <button type="button" class="finder-control finder-shutter" id="shutter" aria-label="拍摄样片"><span></span></button>
                 <button type="button" class="finder-control finder-switch" disabled aria-label="静态样片不支持切换镜头" title="静态样片不支持切换镜头"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8a8 8 0 0 1 13-2l2 2m0-4v4h-4M19 16a8 8 0 0 1-13 2l-2-2m0 4v-4h4"/></svg></button>
               </div>
+              <section id="gradeTray" class="grade-tray" aria-label="滤镜与调色" hidden>
+                <img id="gradeGlass" class="grade-glass" alt="">
+                <button type="button" id="gradeHandle" class="grade-handle" aria-label="展开调色" aria-controls="gradeEditor" aria-expanded="false"></button>
+                <div class="grade-tray-header">
+                  <strong id="gradeTitle">滤镜</strong>
+                  <label id="gradePickerLabel" class="grade-pick-label" hidden><select id="gradePickLook" aria-label="切换调色滤镜"></select><span aria-hidden="true">▾</span></label>
+                  <output id="gradeReadout" class="grade-readout" hidden></output>
+                  <button type="button" id="gradeReset" class="grade-reset" aria-label="恢复初始调色" title="恢复初始调色" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.3 7.1M4 4v6h6"/></svg></button>
+                  <button type="button" id="gradeManual" aria-controls="gradeEditor">调色</button>
+                  <button type="button" id="gradeClose" class="grade-close" aria-label="关闭滤镜面板" title="关闭滤镜面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </div>
+                <div id="gradeCards" class="grade-cards" role="group" aria-label="选择滤镜"></div>
+                <div id="gradeEditor" class="grade-editor" hidden>
+                  <div id="gradePad" class="grade-pad" role="group" tabindex="0" aria-label="调色盘，左右调彩度，上下调明暗"><i class="grade-marker" aria-hidden="true"></i></div>
+                  <label class="grade-slider">浓度<input id="gradeStrength" type="range" min="0" max="100" value="0"><output id="gradePercent" for="gradeStrength">0%</output></label>
+                </div>
+              </section>
               <section id="finderPanel" class="finder-panel" aria-labelledby="finderPanelTitle" hidden>
                 <div class="finder-panel-head"><strong id="finderPanelTitle"></strong><button type="button" id="finderPanelClose" class="finder-popover-close" aria-label="收起拍摄工具"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
                 <div id="finderOptions" class="finder-options"></div>
@@ -641,6 +717,7 @@ function showAppPage(page){
     $("#page-settings [data-back]").dataset.back=settingsReturn;
   }
   closeFinderPanel();
+  if(page!=="camera") dismissGrade();
   currentPage=page;
   $("#appScroll").classList.toggle("camera-viewport",page==="camera");
   $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));
@@ -676,6 +753,178 @@ const cameraDemo = {mode:"拍照",zoom:"1",flash:"关",hdr:"关",color:"生动",
 const pickerTitles = {flash:"闪光灯",hdr:"HDR",color:"拍摄色彩",zoom:"取景倍率",mode:"拍摄模式",tools:"拍摄工具",ai:"AI 构图参考"};
 const pickerValues = {flash:["关","自动","开"],hdr:["关","自动","开"],color:["生动","经典"],zoom:["1","1.5","2","3"],mode:["专业","录像","拍照","人像","文档"]};
 let picker = null, opener = null;
+const looks = {
+  natural:{name:"原色",initial:0,saturation:1,brightness:1,contrast:1,warmth:0,swatch:"#c0c0bf"},
+  warm:{name:"暖调柔和",initial:70,saturation:.97,brightness:1.02,contrast:.94,warmth:.24,swatch:"#dba97d"},
+  clear:{name:"自然清透",initial:70,saturation:1.08,brightness:1.04,contrast:1.08,warmth:0,swatch:"#b5c8ba"},
+  film:{name:"柔和胶片",initial:80,saturation:.78,brightness:1.02,contrast:.81,warmth:.05,swatch:"#ccb198"}
+};
+const recommendedStrengths = {warm:75,clear:60,film:70};
+const grade = {look:"natural",source:"manual",rail:"manual",view:null,returnTo:null};
+const edits = new Map();
+const gradeTray = $("#gradeTray"), gradePad = $("#gradePad"), gradeHandle = $("#gradeHandle");
+$("#gradeGlass").src=liveImage.src;
+for(const [id,preset] of Object.entries(looks)) $("#gradePickLook").add(new Option(preset.name,id));
+function initialGrade(look,source){
+  const strength=source==="sample" ? recommendedStrengths[look] : looks[look].initial;
+  return {x:50,y:50,strength,resetStrength:strength,manualStrength:false};
+}
+function recipe(look=grade.look,source=grade.source){
+  const key=source+"-"+look;
+  if(!edits.has(key)) edits.set(key,initialGrade(look,source));
+  return edits.get(key);
+}
+function photoFilter(look=grade.look,source=grade.source){
+  const style=cameraDemo.color==="经典" ? "saturate(.8) contrast(.96)" : "";
+  const value=recipe(look,source), preset=looks[look], strength=value.strength/100;
+  if(!strength) return style||"none";
+  const mix=n=>1+(n-1)*strength;
+  const tone=Math.pow(2,(50-value.y)/85);
+  return [style,"sepia("+preset.warmth*strength+")","saturate("+mix(preset.saturation*value.x/50)+")",
+    "brightness("+mix(preset.brightness*tone)+")","contrast("+mix(preset.contrast)+")"].filter(Boolean).join(" ");
+}
+function renderGrade(){
+  const value=recipe(), preset=looks[grade.look];
+  const effect=photoFilter();
+  liveImage.style.filter=effect;
+  $("#gradeGlass").style.filter=(effect==="none"?"":effect+" ")+"blur(16px)";
+  if(!grade.view) return;
+  const editing=grade.view==="editor";
+  gradeTray.toggleAttribute("data-editor",editing);
+  gradeHandle.setAttribute("aria-expanded",String(editing));
+  gradeHandle.setAttribute("aria-label",editing?"收起调色":"展开调色");
+  $("#gradeTitle").textContent=editing ? preset.name : (grade.rail==="sample"?"样片推荐滤镜":"滤镜");
+  $("#gradeTitle").hidden=editing;
+  $("#gradePickerLabel").hidden=!editing;
+  $("#gradePickLook").value=grade.look;
+  $("#gradeEditor").hidden=!editing;
+  $("#gradeReadout").hidden=!editing;
+  $("#gradeReset").hidden=!editing;
+  $("#gradeCards").hidden=editing;
+  $("#gradeManual").hidden=editing;
+  const signed=n=>n>0?"+"+n:String(n);
+  const values="明暗 "+signed((50-value.y)*2)+"　彩度 "+signed((value.x-50)*2);
+  $("#gradeReadout").textContent=values;
+  gradePad.setAttribute("aria-label",preset.name+"调色盘，"+values+"；左右调整彩度，上下调整明暗");
+  gradePad.style.setProperty("--px",value.x+"%");
+  gradePad.style.setProperty("--py",value.y+"%");
+  gradePad.style.setProperty("--swatch",preset.swatch);
+  $("#gradeStrength").value=value.strength;
+  $("#gradePercent").value=value.strength+"%";
+  for(const button of $("#gradeCards").children){
+    const id=button.dataset.gradeLook;
+    button.setAttribute("aria-pressed",String(id===grade.look && grade.source===grade.rail));
+    button.firstElementChild.style.filter=photoFilter(id,grade.rail);
+  }
+}
+function showGrade(view,rail=grade.rail,trigger=null){
+  closeFinderPanel();
+  if(trigger) grade.returnTo=trigger;
+  grade.rail=rail;
+  grade.view=view;
+  gradeTray.hidden=false;
+  finder.dataset.tray=view;
+  const cards=$("#gradeCards");
+  if(cards.dataset.rail!==rail){
+    cards.replaceChildren();
+    cards.dataset.rail=rail;
+    for(const id of Object.keys(rail==="sample"?recommendedStrengths:looks)){
+      const button=document.createElement("button"), image=document.createElement("img");
+      button.type="button"; button.className="grade-card"; button.dataset.gradeLook=id;
+      image.src=liveImage.src; image.alt=""; image.draggable=false;
+      button.append(image,document.createTextNode(looks[id].name)); cards.append(button);
+    }
+  }
+  $("#finderGrade").setAttribute("aria-expanded",String(view==="editor"));
+  $("#finderFilters").setAttribute("aria-expanded",String(rail==="manual"));
+  renderGrade();
+  (view==="editor"?gradePad:cards.firstElementChild)?.focus({preventScroll:true});
+}
+function dismissGrade(restore=false){
+  if(!grade.view) return;
+  grade.view=null;
+  gradeTray.hidden=true;
+  delete finder.dataset.tray;
+  $("#finderGrade").setAttribute("aria-expanded","false");
+  $("#finderFilters").setAttribute("aria-expanded","false");
+  if(restore) grade.returnTo?.focus({preventScroll:true});
+}
+function toggleGradeView(){
+  if(grade.view==="editor") showGrade("rail"); else editCurrentGrade();
+}
+function beginManualGrade(trigger=null){
+  if(grade.source==="sample"){
+    edits.set("manual-"+grade.look,{...recipe()});
+    grade.source="manual";
+  }
+  showGrade("editor","manual",trigger);
+}
+function editCurrentGrade(){
+  if(grade.rail==="sample" && grade.source==="sample") showGrade("editor","sample");
+  else beginManualGrade();
+}
+$("#finderGrade").addEventListener("click",()=>beginManualGrade($("#finderGrade")));
+$("#finderFilters").addEventListener("click",()=>showGrade("rail","manual",$("#finderFilters")));
+$("#gradeManual").addEventListener("click",editCurrentGrade);
+$("#gradePickLook").addEventListener("change",event=>{
+  grade.look=event.currentTarget.value;
+  grade.source="manual";
+  showGrade("editor","manual");
+});
+$("#gradeClose").addEventListener("click",()=>dismissGrade(true));
+$("#gradeCards").addEventListener("click",event=>{
+  const card=event.target.closest("[data-grade-look]");
+  if(!card) return;
+  grade.look=card.dataset.gradeLook; grade.source=grade.rail;
+  if(grade.rail==="sample") showGrade("editor"); else renderGrade();
+});
+$("#gradeReset").addEventListener("click",()=>{
+  const value=recipe();
+  Object.assign(value,{x:50,y:50,strength:value.resetStrength,manualStrength:false});
+  renderGrade();
+});
+$("#gradeStrength").addEventListener("input",event=>{
+  Object.assign(recipe(),{strength:Number(event.currentTarget.value),manualStrength:true});
+  renderGrade();
+});
+function moveGrade(x,y){
+  const limit=n=>Math.max(0,Math.min(100,Math.round(n)));
+  const value=recipe(), nextX=limit(x), nextY=limit(y);
+  if(nextX===value.x&&nextY===value.y) return;
+  value.x=nextX; value.y=nextY;
+  if(grade.look==="natural" && !value.manualStrength) value.strength=100;
+  renderGrade();
+}
+function gradePoint(event){
+  const rect=gradePad.getBoundingClientRect();
+  moveGrade(100*(event.clientX-rect.left)/rect.width,100*(event.clientY-rect.top)/rect.height);
+}
+gradePad.addEventListener("pointerdown",event=>{
+  if(!event.isPrimary || event.button!==0) return;
+  gradePad.setPointerCapture(event.pointerId);
+  gradePad.focus({preventScroll:true}); gradePoint(event);
+});
+gradePad.addEventListener("pointermove",e=>{if(gradePad.hasPointerCapture(e.pointerId)) gradePoint(e)});
+gradePad.addEventListener("pointerup",e=>{if(gradePad.hasPointerCapture(e.pointerId)){gradePoint(e);gradePad.releasePointerCapture(e.pointerId)}});
+gradePad.addEventListener("keydown",event=>{
+  const step={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[event.key];
+  if(!step) return;
+  event.preventDefault(); moveGrade(recipe().x+step[0],recipe().y+step[1]);
+});
+let handleY=null, swiped=false;
+gradeHandle.addEventListener("pointerdown",e=>{
+  if(!e.isPrimary || e.button!==0) return;
+  handleY=e.clientY; swiped=false; gradeHandle.setPointerCapture(e.pointerId);
+});
+gradeHandle.addEventListener("pointerup",e=>{
+  if(handleY==null) return;
+  const delta=e.clientY-handleY; handleY=null;
+  if(Math.abs(delta)<16) return;
+  swiped=true;
+  if((delta>0 && grade.view==="editor") || (delta<0 && grade.view==="rail")) toggleGradeView();
+});
+gradeHandle.addEventListener("pointercancel",()=>{handleY=null;swiped=false});
+gradeHandle.addEventListener("click",e=>{if(!swiped||e.detail===0) toggleGradeView();swiped=false});
 function renderFinder(){
   const s = cameraDemo;
   for(const [key,selector] of [["flash","#finderFlash"],["hdr","#finderHdr"]]){
@@ -693,7 +942,7 @@ function renderFinder(){
   $("#finderColor strong").textContent=s.color;
   $("#finderColor").setAttribute("aria-label","拍摄色彩："+s.color);
   $("#finderColor").setAttribute("aria-pressed",String(s.color!=="生动"));
-  liveImage.style.filter=s.color==="经典"?"saturate(.8) contrast(.96)":"none";
+  renderGrade();
   liveImage.style.setProperty("--finder-zoom",s.zoom);
   $("#finderZoom").textContent=s.zoom+"×";
   $("#finderZoom").setAttribute("aria-label","取景倍率："+s.zoom+"×");
@@ -716,6 +965,7 @@ function closeFinderPanel(restore=false){
 }
 function openFinderPanel(name,trigger){
   if(picker===name){closeFinderPanel(true);return}
+  dismissGrade();
   closeFinderPanel();
   picker=name; opener=trigger; trigger.setAttribute("aria-expanded","true");
   $("#finderPanelTitle").textContent=pickerTitles[name];
@@ -732,6 +982,9 @@ function openFinderPanel(name,trigger){
   } else if(name==="ai"){
     add("关闭",()=>{cameraDemo.ai=false;renderFinder();closeFinderPanel(true)},!cameraDemo.ai);
     add("显示三分构图参考",()=>{cameraDemo.ai=true;renderFinder();closeFinderPanel(true)},cameraDemo.ai);
+    add("查看样片推荐滤镜",()=>{
+      cameraDemo.ai=true; renderFinder(); showGrade("rail","sample",$("#finderAi"));
+    }).id="demoRecommended";
   } else {
     pickerValues[name].forEach(value=>add(value+(name==="zoom"?"×":""),()=>{
       cameraDemo[name]=value;renderFinder();closeFinderPanel(true);
@@ -750,13 +1003,17 @@ finder.addEventListener("click",event=>{
   const trigger=event.target.closest("[data-picker]");
   if(trigger){openFinderPanel(trigger.dataset.picker,trigger);return}
   const mode=event.target.closest("[data-shoot-mode]");
-  if(mode){cameraDemo.mode=mode.dataset.shootMode;closeFinderPanel();renderFinder()}
+  if(mode){cameraDemo.mode=mode.dataset.shootMode;closeFinderPanel();dismissGrade();renderFinder()}
 });
 document.addEventListener("pointerdown",event=>{
   if(picker && !panel.contains(event.target) && !event.target.closest("[data-picker]")) closeFinderPanel();
 });
 document.addEventListener("keydown",event=>{
   if(event.key==="Escape" && picker){event.preventDefault();closeFinderPanel(true)}
+  else if(event.key==="Escape" && grade.view){
+    event.preventDefault();
+    if(grade.view==="editor") showGrade("rail"); else dismissGrade(true);
+  }
 });
 $("#finderPanelClose").addEventListener("click",()=>closeFinderPanel(true));
 $("#finderMotion").addEventListener("click",()=>{
