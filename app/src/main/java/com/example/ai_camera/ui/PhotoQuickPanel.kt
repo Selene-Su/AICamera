@@ -2,7 +2,9 @@ package com.example.ai_camera.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.SpannableString
@@ -48,6 +50,11 @@ internal class PhotoQuickPanel(
         setOnClickListener { close() }
     }
     private val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
+    private val glass = PaletteGlassDrawable(context, floatingSheet = true)
+    private val framePosition = IntArray(2)
+    private val sheetPosition = IntArray(2)
+    @Volatile var wantsFrame = false
+        private set
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isClickable = true }
     private var state = CameraState()
     private var ratio = "3:4"
@@ -73,12 +80,26 @@ internal class PhotoQuickPanel(
         path.add(Page.QUICK)
         if (settings) path.add(Page.SETTINGS)
         visibility = VISIBLE
+        scroll.scrollTo(0, 0)
     }
 
     fun dismiss() {
         visibility = GONE
+        wantsFrame = false
+        glass.clearFrame()
         content.removeAllViews()
     }
+
+    fun updateBackdrop(bitmap: Bitmap, frame: View) {
+        if (!wantsFrame || scroll.width == 0 || frame.width == 0 || frame.height == 0) return
+        frame.getLocationInWindow(framePosition)
+        scroll.getLocationInWindow(sheetPosition)
+        glass.updateFrame(bitmap, frame.width, frame.height,
+            framePosition[0] - sheetPosition[0], framePosition[1] - sheetPosition[1])
+    }
+
+    fun clearBackdrop() = glass.clearFrame()
+    fun setBackdropFilter(filter: ColorFilter?) { glass.colorFilter = filter }
 
     fun back(): Boolean {
         if (visibility != VISIBLE) return false
@@ -126,12 +147,10 @@ internal class PhotoQuickPanel(
             setMargins(margin, dp(if (fullPage) 0 else 24), margin, bottom)
         }
         content.removeAllViews()
-        val radius = dp(30).toFloat()
-        content.background = if (inSettings) shape(controlColors.surface, 0) else GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (controlColors.dark) intArrayOf(0xec383838.toInt(), 0xf5272727.toInt(), 0xf9222222.toInt())
-            else intArrayOf(0xf7ffffff.toInt(), 0xf1f9f9f9.toInt(), 0xf5ededed.toInt())
-        ).apply { cornerRadius = radius; setStroke(dp(1), controlColors.line) }
+        wantsFrame = !inSettings
+        if (inSettings) glass.clearFrame()
+        scroll.background = if (inSettings) null else glass
+        scroll.clipToOutline = !inSettings
         val horizontal = if (page == Page.QUICK) (width * .032f).roundToInt() else dp(20)
         val topPad = if (page == Page.QUICK) minOf(width * .067f, height * .032f).roundToInt() else dp(8)
         val bottomPad = if (page == Page.QUICK) minOf(width * .06f, height * .032f).roundToInt() else dp(16)
@@ -178,7 +197,7 @@ internal class PhotoQuickPanel(
             val tint = if (selected) gold else controlColors.ink
             val faceSize = minOf((width * .167f).roundToInt(), (height * .081f).roundToInt()).coerceIn(dp(42), dp(76))
             val face = FrameLayout(context).apply {
-                background = shape(controlColors.inset, 60)
+                background = shape(if (controlColors.dark) 0x652d3034 else 0x88ffffff.toInt(), 60)
                 if (icon == null) addView(label(mark, if (name == "照片像素") 14 else 16, tint))
                 else {
                     addView(ImageView(context).apply {

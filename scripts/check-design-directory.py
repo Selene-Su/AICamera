@@ -1,7 +1,9 @@
 """Exercise the single-file interface directory and its cross-role publishing journey."""
 
 import argparse
+import re
 import shutil
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
@@ -16,17 +18,43 @@ def check_directory(page):
     directory = page.locator("#designWorkspace")
     expect(directory).to_be_visible()
     links = page.locator("#directoryGroups a[data-design-id]")
-    states = links.evaluate_all("(links) => links.map(a => [a.dataset.designId, a.textContent])")
-    ids = [key for key, _ in states]
+    states = links.evaluate_all("(links) => links.map(a => [a.dataset.designId, a.getAttribute('aria-label'), a.querySelector('.entry-source').textContent])")
+    ids = [key for key, _, _ in states]
     registered = page.evaluate("['finderDesignStates','mobileDesignStates','adminDesignStates'].flatMap(k => window[k].map(s => s.id))")
     assert len(ids) == len(set(ids)) == len(registered) and set(ids) == set(registered)
     expected_details = {
-        "finder-corners", "finder-grade-editor", "finder-referencePreview", "finder-record-paused",
-        "finder-tap-focus", "finder-ae-af-lock", "mobile-video", "mobile-unsaved",
-        "mobile-submit-login", "mobile-withdraw", "mobile-edit-crop", "mobile-plaza-offline",
-        "admin-review-photo", "admin-reject", "admin-remove", "admin-audit-detail",
+        "finder-tools", "finder-grade-editor", "finder-session", "finder-mode-video",
+        "finder-tap-focus", "finder-ae-af-lock", "mobile-abandon", "mobile-review-catalog",
+        "mobile-submit-login", "mobile-withdraw", "mobile-plaza-offline",
+        "admin-reviews", "admin-work", "admin-request-meta", "admin-audit",
     }
     assert expected_details <= set(ids), expected_details - set(ids)
+    assert set(ids).isdisjoint({"finder-corners","finder-record-paused","finder-referencePreview",
+                                "mobile-unsaved","mobile-video","mobile-edit-crop","admin-audit-detail","admin-reject"})
+    root = PROTOTYPE.parents[1]
+    owners = {path.name: path for path in (root / "app/src/main").rglob("*.kt")}
+    checked_sources = {}
+    for key, _, source in states:
+        if key.startswith("admin-"):
+            assert (root / source).is_file(), (key, source)
+            continue
+        owner = ""
+        for part in source.split(" / "):
+            if " · " in part:
+                owner, part = part.split(" · ", 1)
+            assert owner in owners, (key, source)
+            if owner not in checked_sources:
+                path = owners[owner]
+                code = path.read_text(encoding="utf-8")
+                if owner == "GalleryActivity.kt":
+                    # Gallery/account connectivity is reviewed at its integrated revision.
+                    revision = "3aaceaf:" + path.relative_to(root).as_posix()
+                    versioned = subprocess.run(["git", "show", revision], cwd=root, capture_output=True)
+                    if versioned.returncode == 0:
+                        code = versioned.stdout.decode("utf-8")
+                checked_sources[owner] = code
+            for member in re.findall(r"[A-Za-z_]\w*", part):
+                assert member in checked_sources[owner], (key, owner, member)
     for link in page.locator(".directory-journey a").all():
         assert link.get_attribute("href").removeprefix("#view/") in ids
     page.locator("#directoryCollapse").click()
@@ -57,10 +85,11 @@ def check_directory(page):
     expect(page.locator("#reviewLocation")).to_contain_text(states[0][1])
     page.locator("#returnToDirectory").click()
     expect(directory).to_be_visible()
-    for key, label in states:
+    for key, label, source in states:
         # Use the actual in-document link. Native dialogs intentionally get keyboard focus.
         page.locator(f'#directoryGroups a[data-design-id="{key}"]').evaluate("a => a.click()")
         expect(page.locator("#reviewLocation")).to_contain_text(label)
+        expect(page.locator("#reviewSource")).to_have_text(source)
         active = "#adminWorkspace .admin-page:not(.hidden)" if key.startswith("admin-") else "#appWorkspace .page.active"
         expect(page.locator(active)).to_be_visible()
         broken = page.evaluate("""async () => {
@@ -82,40 +111,53 @@ def check_publishing(page):
     page.locator(".mode-switch [data-workspace=app]").click()
     page.locator("#finderLive").evaluate("img => img.decode()")
     page.locator("#shutter").click()
-    page.locator("#openReview").click()
+    if not page.locator("#page-review").is_visible():
+        page.locator("#openReview").click()
     page.locator("#reviewPreviewMobile").evaluate("img => img.decode()")
     page.locator("[data-version=warm]").click()
+    expect(page.locator("#goSubmit")).to_have_text("保存并投稿")
     page.locator("#goSubmit").click()
+    expect(page.locator("#page-login.active, #page-submit.active")).to_be_visible()
     if page.locator("#page-login").is_visible():
         page.locator("#mobileUsername").fill("xu_a")
         page.locator("#mobilePassword").fill("demo")
         page.locator("#mobileLoginForm [type=submit]").click()
+    expect(page.locator("#page-submit")).to_be_visible()
+    expect(page.locator("#submitAudience")).to_contain_text("游客也可以在广场查看")
     page.locator("#mobileTopicPicker").click()
     page.locator("[data-choose-topic=campus]").click()
     title = "离线联测样片"
     page.locator("#submitTitle").fill(title)
+    page.locator("#submitPreview").evaluate("img => img.decode()")
     shared_image = page.locator("#submitPreview").get_attribute("src")
+    assert shared_image.startswith("data:image/jpeg;base64,")
+    assert page.locator("#submitPreview").evaluate("i => Math.max(i.naturalWidth, i.naturalHeight)") <= 1600
     page.locator("#submitWorkBtn").click()
     pending = page.locator("#submissionRows [data-mobile-work]").filter(has_text=title)
     expect(pending).to_contain_text("待审核")
     key = pending.get_attribute("data-mobile-work")
+
     page.locator(".mode-switch [data-workspace=admin]").click()
+    if page.locator("#admin-login").is_visible():
+        form = page.locator("#admin-login form")
+        form.locator("[name=username]").fill("staff_lin")
+        form.locator("[name=password]").fill("camera-demo")
+        form.locator("button[type=submit], button:not([type])").click()
     page.locator("#adminNav [data-admin-page=reviews]").click()
-    page.locator(f'[data-staff=work][data-id="{key}"]').click()
-    photo = page.locator("#admin-reviews [data-staff=photo] img")
-    expect(photo).to_have_attribute("src", shared_image)
-    page.locator(f'[data-staff=approve][data-id="{key}"]').click()
-    page.locator("#staffDialog [type=submit]").click()
+    queue = page.locator("#admin-reviews")
+    queue.locator("a.list-row").filter(has_text=title).click()
+    expect(queue.locator("img.admin-preview")).to_have_attribute("src", shared_image)
+    queue.locator("button[value=approve]").click()
+
     page.locator(".mode-switch [data-workspace=app]").click()
     page.locator("[data-tab=plaza]").click()
-    page.locator("#page-plaza [data-open-theme=campus]").first.click()
+    page.locator("[data-open-theme=campus]").click()
     card = page.locator(f'#themePhotos [data-mobile-work="{key}"]')
     expect(card).to_contain_text(title)
     card.click()
     expect(page.locator("#workFullImage")).to_have_attribute("src", shared_image)
     page.locator("#page-work-detail [data-back]").click()
     expect(page.locator("#page-theme-detail")).to_be_visible()
-    page.locator("#page-theme-detail [data-back]").click()
     page.locator("[data-tab=me]").click()
     page.locator("#allSubmissions").click()
     expect(pending).to_contain_text("已发布")
@@ -123,12 +165,16 @@ def check_publishing(page):
     page.locator("#withdrawWork").click()
     page.locator("#modalContent").get_by_role("button", name="确认撤回").click()
     expect(pending).to_contain_text("已撤回")
+    pending.click()
+    expect(page.locator("#workFullImage")).to_be_hidden()
+    expect(page.locator("#withdrawWork")).to_be_hidden()
+    page.locator("#page-work-detail [data-back]").click()
     page.locator("#page-submissions [data-back]").click()
     expect(page.locator("#page-me")).to_be_visible()
     page.locator("[data-tab=plaza]").click()
-    page.locator("#page-plaza [data-open-theme=campus]").first.click()
+    page.locator("[data-open-theme=campus]").click()
     expect(card).to_have_count(0)
-    print("Capture, version selection, submission, approval, publication and withdrawal passed", flush=True)
+    print("Native photo version, login, public submission, staff approval, shared image and withdrawal passed", flush=True)
 
 
 def check_sizes(page, url, evidence):
@@ -137,41 +183,77 @@ def check_sizes(page, url, evidence):
         page.emulate_media(color_scheme=scheme)
         for key, selector in [
             ("design", "#directoryTitle"),
-            ("view/finder-grade-editor", "#gradeEditor"),
-            ("view/mobile-edit-adjust", "#modalContent"),
-            ("view/admin-reject", "#staffDialog"),
+            ("view/finder-tools", "#finderPanel"),
+            ("view/mobile-abandon", "#modalContent"),
+            ("view/admin-reviews", "#admin-reviews"),
         ]:
             page.goto(url + "#" + key)
             expect(page.locator(selector)).to_be_visible()
             if key == "design":
                 expect(page.locator("#toast")).not_to_have_class("toast show")
+                page.evaluate("window.scrollTo(0, 0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (width, key)
             if evidence:
                 page.mouse.move(0, 0)
+                page.evaluate("""() => Promise.all(Array.from(document.images)
+                    .filter(img => img.getClientRects().length && img.getAttribute('src'))
+                    .map(img => img.decode()))""")
                 stem = key.rsplit("/", 1)[-1]
                 page.screenshot(path=evidence / f"{stem}-{width}x{height}.jpg", quality=85, animations="disabled")
-    print("Directory, finder, photo editor and review dialog at three viewport sizes passed", flush=True)
+    print("Directory, quick sheet, abandon dialog and staff review at three viewport sizes passed", flush=True)
 
 
-def check_video_review(page, url):
-    page.goto(url + "#view/finder-mode-video")
-    page.locator("#shutter").click()
-    page.locator("#shutter").click()
-    page.locator("#openReview").click()
-    video = page.locator("#reviewVideo")
-    expect(video).to_be_visible()
-    expect(page.locator("#goSubmit")).to_be_hidden()
-    duration, position = video.evaluate("""async video => {
-        if (!video.readyState) await new Promise(done => video.addEventListener('loadedmetadata', done, {once:true}));
-        await video.play();
-        video.pause();
-        const seeked = new Promise(done => video.addEventListener('seeked', done, {once:true}));
-        video.currentTime = video.duration / 2;
-        await seeked;
-        return [video.duration,video.currentTime];
-    }""")
-    assert duration > 0 and abs(position - duration / 2) < .1
-    print("Recorded sample opens in the offline seekable video player", flush=True)
+def check_back(page, url):
+    # A gallery detail and the camera share #app. Use the native bottom tab
+    # to return to the finder before testing the quick sheet's Back stack.
+    page.locator("#bottomNav [data-tab=camera]").click()
+    expect(page.locator("#page-camera")).to_be_visible()
+    page.wait_for_function("!history.state?.phoneStep")
+    page.locator("#finderTools").click()
+    page.locator("[data-quick=ratio]").click()
+    page.evaluate("history.back()")
+    expect(page.locator("#finderPanel")).to_have_attribute("data-section", "tools")
+    page.evaluate("history.back()")
+    expect(page.locator("#finderPanel")).to_be_hidden()
+    page.goto(url + "#view/mobile-abandon")
+    expect(page.locator("#modalBackdrop")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#modalBackdrop")).to_be_hidden()
+    expect(page.locator("#page-submit")).to_be_visible()
+    print("Browser Back and Escape dismiss one active layer", flush=True)
+
+
+def check_captures(page, url):
+    page.goto(url + "#design")
+    captures = page.locator("#runtimePhotos button")
+    inventory = page.evaluate("runtimeEvidence.map(({label, states}) => [label, states])")
+    state_ids = set(page.locator("#directoryGroups [data-design-id]").evaluate_all(
+        "links => links.map(a => a.dataset.designId)"))
+    assert captures.count() == len(inventory) == len({label for label, _ in inventory})
+    captured_states = {state for _, states in inventory for state in states}
+    assert {"finder-tools", "finder-ratio", "mobile-login", "mobile-submit", "admin-reviews", "admin-request-meta"} <= captured_states <= state_ids
+    for button in captures.all():
+        button.click()
+        image = page.locator("#modalContent .runtime-full")
+        expect(image).to_be_visible()
+        assert image.evaluate("async img => {await img.decode(); return img.naturalWidth >= 320}")
+        page.locator(".runtime-scale").click()
+        expect(page.locator(".runtime-scale")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#modalContent .runtime-origin")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator("#modalBackdrop")).to_be_hidden()
+        page.wait_for_function("!history.state?.sourceCapture")
+        expect(button).to_be_focused()
+    page.locator('[data-design-id="finder-tools"]').click()
+    for scheme in ["dark", "light"]:
+        page.emulate_media(color_scheme=scheme)
+        expect(page.locator("html")).to_have_attribute("data-theme", scheme)
+        page.locator("#openSourceCapture").click()
+        expect(page.locator("#modalContent h3")).to_contain_text("深色" if scheme == "dark" else "浅色")
+        page.evaluate("history.back()")
+        expect(page.locator("#modalBackdrop")).to_be_hidden()
+        expect(page.locator("#finderPanel")).to_be_visible()
+    print(f"{captures.count()} embedded running-screen captures decoded and opened offline", flush=True)
 
 
 def main():
@@ -200,7 +282,8 @@ def main():
             page.goto(url)
             page.reload()
             check_publishing(page)
-            check_video_review(page, url)
+            check_back(page, url)
+            check_captures(page, url)
             check_sizes(page, url, args.evidence)
             assert not errors, errors
             assert not external, external

@@ -269,7 +269,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private var displayedFilmState: FilterUiState? = null
     private var trayVisible = false
     @Volatile private var wantsTraySample = false
-    val wantsFilterSamples get() = needsFilterFrames || liveFilmsSelectable || wantsTraySample
+    val wantsFilterSamples get() = needsFilterFrames || liveFilmsSelectable || wantsTraySample || quickPanel.wantsFrame
     private var paletteOffers = emptyList<FilterRecommendation>()
     private var palettePlan: String? = null
     private var openedOffer: FilterRecommendation? = null
@@ -1097,7 +1097,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     fun updateFilter(state: FilterUiState, analysisAvailable: Boolean) {
         this.analysisAvailable = analysisAvailable
         if (state.recipe != filterState.recipe) {
-            trayGlass.colorFilter = if (state.recipe.isNoOp) null else SrgbMatrixFilter.colorFilter(state.recipe)
+            val filter = if (state.recipe.isNoOp) null else SrgbMatrixFilter.colorFilter(state.recipe)
+            trayGlass.colorFilter = filter
+            quickPanel.setBackdropFilter(filter)
         }
         filterState = state
         filterTray.update(state, analysisAvailable, showAll = activeTool == Tool.FILMS)
@@ -1120,6 +1122,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     fun submitFilterFrame(bitmap: Bitmap, timestampMs: Long) {
+        quickPanel.updateBackdrop(bitmap, frame)
         if (wantsTraySample && frame.width > 0 && frame.height > 0) {
             trayGlass.updateFrame(bitmap, frame.width, frame.height)
         }
@@ -1129,12 +1132,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     fun clearFilterFrames() {
         if (activeTool == Tool.PALETTE && openedOffer != null) closeTool()
         lastPaletteOffer = null
+        quickPanel.clearBackdrop()
         trayGlass.clearFrame()
         displayLiveFilms(false, false, null, activeTool == Tool.PALETTE)
         filterTray.clearFrames()
         liveFilmCards.clearFrames()
     }
-    fun closeFilterPreviews() { trayGlass.clearFrame(); filterTray.close(); liveFilmCards.close() }
+    fun closeFilterPreviews() { quickPanel.clearBackdrop(); trayGlass.clearFrame(); filterTray.close(); liveFilmCards.close() }
 
     fun updateExposure(value: Float) {
         exposureButton.setImageDrawable(iconDrawable(CameraIcon.EXPOSURE, if (abs(value) > .01f) gold else ink))

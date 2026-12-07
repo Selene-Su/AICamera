@@ -32,7 +32,19 @@ Pixel 相机将 16:9 称为宽幅裁切，4:3 称为完整图像。这里沿用�
 
 ## HTML 原型
 
-在[整合原型](../../prototypes/ai-camera-ui-rebuild.html)中也可切换三个比例，打开 AI 推荐、调色后拍摄并回看样片。原型使用本地静态照片。
+[单文件界面对照](../../prototypes/ai-camera-ui-rebuild.html)按拍摄任务、成片与广场、运营后台组织入口。目录中每个页面或操作状态列出 Kotlin 实现或 Django 模板。顶部可打开实际运行截图并按原始尺寸查看。交互部分使用离线图片和样例账号。在模拟手机里可以切换画幅、调色、拍摄并回看样片，或继续投稿并在后台查看同一张分享图。
+
+### 快捷设置的毛玻璃与返回
+
+点取景器上方的展开键会打开八格快捷设置。画幅、照片像素、倒计时和定时连拍各有自己的选择页。点外侧取景区域会收起面板。返回键从选择页回到快捷设置，再返回取景。完整设置保留独立页面。
+
+本次专用模拟器的后摄报告一个照片像素选项，默认值为 1.2M，HTML 采用相同样例。Android 会查询当前镜头支持的尺寸。用这台模拟器点取景空白收起快捷设置后，相册图片列表保持一致，重新展开也正常。
+
+原生面板显示时，从 CameraX 已有的缩略帧取样，将画面按实际取景位置缩小、模糊、叠加浅色或深色底，再裁到面板的圆角边界。长屏和方形画幅之外沿用相机底色。这个边界很重要，把图像扩展到框外会让人误判成片范围。[浅色实屏](quick-settings-light.webp) · [深色实屏](quick-settings-dark.webp) · [画幅选择实屏](quick-settings-ratio.webp)
+
+![专用 Android 模拟器上的浅色快捷设置、深色快捷设置与画幅选择](quick-settings-compare.jpg)
+
+HTML 使用浏览器的背景模糊处理本地样片。弹层中的返回、点外收起和键盘操作都可以离线复测。运行 `python scripts/check-design-directory.py` 可检查逐项导航、来源关联、截图解码和跨角色投稿。运行 `python scripts/check-camera-prototype.py` 可检查不同窗口下的取景、弹层和成片像素。[毛玻璃边界的 Android 仪器用例](../../app/src/androidTest/java/com/example/ai_camera/ui/PaletteGlassInstrumentedTest.kt)
 
 | 同一 360×640 浅色窗口 | 修复前 | 修复后 |
 | --- | --- | --- |

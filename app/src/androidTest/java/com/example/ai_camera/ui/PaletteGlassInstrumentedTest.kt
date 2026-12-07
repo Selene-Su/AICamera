@@ -9,6 +9,37 @@ import kotlin.math.abs
 
 @Suppress("DEPRECATION")
 class PaletteGlassInstrumentedTest : InstrumentationTestCase() {
+    fun testFloatingSheetReflectsOnlyThePartInsideTheOpticalFrame() {
+        val sheet = PaletteGlassDrawable(instrumentation.targetContext, floatingSheet = true)
+        sheet.setBounds(0, 0, 120, 120)
+        val frame = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        val result = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
+        fun draw() {
+            result.eraseColor(0xff151618.toInt())
+            sheet.draw(Canvas(result))
+        }
+        try {
+            // The panel starts 100 pixels down the finder. Its bottom half is outside the shot.
+            frame.eraseColor(Color.RED)
+            sheet.updateFrame(frame, 160, 160, -20, -100)
+            draw()
+            val inside = result.getPixel(60, 30)
+            val outside = result.getPixel(60, 90)
+            frame.eraseColor(Color.BLUE)
+            sheet.updateFrame(frame, 160, 160, -20, -100)
+            draw()
+            assertTrue("The scene must tint the sheet", Color.red(inside) > Color.red(result.getPixel(60, 30)) + 35)
+            assertEquals("Glass may not extend the photograph into a margin", outside, result.getPixel(60, 90))
+            sheet.clearFrame()
+            draw()
+            assertTrue(abs(Color.red(result.getPixel(60, 30)) - Color.blue(result.getPixel(60, 30))) < 12)
+        } finally {
+            sheet.clearFrame()
+            frame.recycle()
+            result.recycle()
+        }
+    }
+
     fun testGlassFollowsTheLowerCameraFrameAndDropsItWhenCleared() {
         val glass = PaletteGlassDrawable(instrumentation.targetContext)
         glass.setBounds(0, 0, 128, 48)
