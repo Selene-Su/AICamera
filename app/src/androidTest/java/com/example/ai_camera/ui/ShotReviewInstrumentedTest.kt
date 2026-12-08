@@ -480,6 +480,121 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
         }
     }
 
+    fun testManualPalettePreservesOriginalAndReopensSavedCopy() {
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("imported-review-", ".png", context.cacheDir)
+        val original = Uri.fromFile(source)
+        val pixels = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)
+        val copies = mutableListOf<Uri>()
+        var activity: ShotReviewActivity? = null
+        lateinit var model: ShotReviewModel
+        fun launch(copy: Uri? = null): ShotReviewActivity {
+            val intent = Intent(context, ShotReviewActivity::class.java).setData(original)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("format", "PNG")
+            if (copy != null) {
+                intent.putExtra("captured", copy.toString())
+                intent.putExtra("stored_record", checkNotNull(ShotRecords(context).read(copy)).toString())
+            }
+            val review = instrumentation.startActivitySync(intent) as ShotReviewActivity
+            activity = review
+            instrumentation.runOnMainSync { model = ViewModelProvider(review)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            return review
+        }
+        fun click(review: ShotReviewActivity, text: String) = instrumentation.runOnMainSync {
+            val button = all(review.window.decorView).filterIsInstance<Button>().single { it.isShown && it.text == text }
+            assertTrue(button.isEnabled)
+            button.performClick()
+        }
+        fun previewPixel(): Int {
+            var pixel = 0
+            instrumentation.runOnMainSync { pixel = checkNotNull(model.image).getPixel(48, 32) }
+            return pixel
+        }
+        try {
+            pixels.eraseColor(Color.rgb(104, 120, 138))
+            source.outputStream().use { assertTrue(pixels.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            val untouched = source.readBytes()
+            val review = launch()
+            val before = previewPixel()
+            instrumentation.runOnMainSync { model.prepareAlbum(Uri.fromFile(File(source.parentFile, "missing-${source.name}"))) }
+            waitUi { !model.saving && model.message.contains("无法读取") }
+            assertEquals(original, model.selectedUri)
+            click(review, "手动调色")
+            instrumentation.runOnMainSync { model.adjustPalette(.9f, .12f, .8f) }
+            waitUi { model.ready && model.palette.active }
+            val first = previewPixel()
+            assertTrue("Palette must visibly change the selected image", first != before)
+            click(review, "重置")
+            waitUi { model.ready && !model.palette.active }
+            assertEquals(before, previewPixel())
+            instrumentation.runOnMainSync { model.adjustPalette(.9f, .12f, .8f) }
+            waitUi { model.ready && model.palette.active }
+            click(review, "完成")
+            assertFalse(model.editingPalette)
+            click(review, "手动调色")
+            instrumentation.runOnMainSync {
+                model.adjustPalette(.1f, .85f, .55f)
+                review.onBackPressedDispatcher.onBackPressed()
+            }
+            waitUi { model.ready && !model.editingPalette }
+            assertEquals(first, previewPixel())
+            click(review, "保存副本")
+            waitUi { !model.saving && model.lastCopy != null }
+            val copy = checkNotNull(model.lastCopy).also { copies += it }
+            assertEquals(copy, model.selectedUri)
+            assertTrue(original != copy)
+            val record = checkNotNull(ShotRecords(context).read(copy))
+            assertEquals(original.toString(), record.getString("original_uri"))
+            assertTrue(record.has("review_palette"))
+            context.contentResolver.openInputStream(copy)!!.use { stream ->
+                val bitmap = checkNotNull(BitmapFactory.decodeStream(stream))
+                try {
+                    assertEquals(120, bitmap.width); assertEquals(80, bitmap.height)
+                    assertColorNear(first, bitmap.getPixel(48, 32))
+                } finally { bitmap.recycle() }
+            }
+            assertTrue(untouched.contentEquals(source.readBytes()))
+            instrumentation.runOnMainSync { review.finish() }
+            instrumentation.waitForIdleSync()
+            val reopened = launch(copy)
+            assertEquals(copy, model.selectedUri)
+            assertColorNear(first, previewPixel())
+            click(reopened, "手动调色")
+            assertFalse(model.palette.active)
+            instrumentation.runOnMainSync { model.adjustPalette(.2f, .8f, .55f) }
+            waitUi { model.ready && model.palette.active }
+            val next = previewPixel()
+            assertTrue(next != first)
+            click(reopened, "保存副本")
+            waitUi { !model.saving && model.lastCopy != null }
+            val second = checkNotNull(model.lastCopy).also { copies += it }
+            assertTrue(copy != second)
+            context.contentResolver.openInputStream(second)!!.use {
+                val bitmap = checkNotNull(BitmapFactory.decodeStream(it))
+                try { assertColorNear(next, bitmap.getPixel(48, 32)) } finally { bitmap.recycle() }
+            }
+            assertTrue(untouched.contentEquals(source.readBytes()))
+            val monitor = instrumentation.addMonitor(ShotReviewActivity::class.java.name, null, false)
+            try {
+                instrumentation.runOnMainSync { model.prepareAlbum(original) }
+                val album = instrumentation.waitForMonitorWithTimeout(monitor, 15_000L) as? ShotReviewActivity
+                assertNotNull("Opening an album image should replace the review", album)
+                activity = checkNotNull(album)
+                instrumentation.runOnMainSync { model = ViewModelProvider(album)[ShotReviewModel::class.java] }
+                waitUi { model.ready }
+                assertEquals(original, model.selectedUri)
+                assertEquals("Browsing another image must preserve the newest camera thumbnail", second, model.lastCopy)
+            } finally { instrumentation.removeMonitor(monitor) }
+        } finally {
+            instrumentation.runOnMainSync { activity?.finish() }
+            pixels.recycle()
+            deleteOutputs(copies)
+            source.delete()
+        }
+    }
+
+
     private fun deleteOutputs(uris: List<Uri>) {
         val context = instrumentation.targetContext
         val records = ShotRecords(context)

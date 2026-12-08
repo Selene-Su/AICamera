@@ -272,4 +272,3 @@ internal class GalleryApi private constructor(private val context: Context, priv
         } finally { connection.disconnect() }
     }
 }
-

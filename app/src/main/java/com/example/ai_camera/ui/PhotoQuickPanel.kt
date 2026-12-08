@@ -2,7 +2,9 @@ package com.example.ai_camera.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.SpannableString
@@ -48,6 +50,11 @@ internal class PhotoQuickPanel(
         setOnClickListener { close() }
     }
     private val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false }
+    private val glass = PaletteGlassDrawable(context, floatingSheet = true)
+    private val framePosition = IntArray(2)
+    private val sheetPosition = IntArray(2)
+    @Volatile var wantsFrame = false
+        private set
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isClickable = true }
     private var state = CameraState()
     private var ratio = "3:4"
@@ -73,12 +80,26 @@ internal class PhotoQuickPanel(
         path.add(Page.QUICK)
         if (settings) path.add(Page.SETTINGS)
         visibility = VISIBLE
+        scroll.scrollTo(0, 0)
     }
 
     fun dismiss() {
         visibility = GONE
+        wantsFrame = false
+        glass.clearFrame()
         content.removeAllViews()
     }
+
+    fun updateBackdrop(bitmap: Bitmap, frame: View) {
+        if (!wantsFrame || scroll.width == 0 || frame.width == 0 || frame.height == 0) return
+        frame.getLocationInWindow(framePosition)
+        scroll.getLocationInWindow(sheetPosition)
+        glass.updateFrame(bitmap, frame.width, frame.height,
+            framePosition[0] - sheetPosition[0], framePosition[1] - sheetPosition[1])
+    }
+
+    fun clearBackdrop() = glass.clearFrame()
+    fun setBackdropFilter(filter: ColorFilter?) { glass.colorFilter = filter }
 
     fun back(): Boolean {
         if (visibility != VISIBLE) return false
@@ -126,12 +147,10 @@ internal class PhotoQuickPanel(
             setMargins(margin, dp(if (fullPage) 0 else 24), margin, bottom)
         }
         content.removeAllViews()
-        val radius = dp(30).toFloat()
-        content.background = if (inSettings) shape(controlColors.surface, 0) else GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (controlColors.dark) intArrayOf(0xec383838.toInt(), 0xf5272727.toInt(), 0xf9222222.toInt())
-            else intArrayOf(0xf7ffffff.toInt(), 0xf1f9f9f9.toInt(), 0xf5ededed.toInt())
-        ).apply { cornerRadius = radius; setStroke(dp(1), controlColors.line) }
+        wantsFrame = !inSettings
+        if (inSettings) glass.clearFrame()
+        scroll.background = if (inSettings) null else glass
+        scroll.clipToOutline = !inSettings
         val horizontal = if (page == Page.QUICK) (width * .032f).roundToInt() else dp(20)
         val topPad = if (page == Page.QUICK) minOf(width * .067f, height * .032f).roundToInt() else dp(8)
         val bottomPad = if (page == Page.QUICK) minOf(width * .06f, height * .032f).roundToInt() else dp(16)
@@ -142,10 +161,10 @@ internal class PhotoQuickPanel(
             Page.QUICK -> quickGrid()
             Page.SIZE -> options(state.photoSizes, state.photoSize, ::megapixels, actions.setPhotoSize)
             Page.RATIO -> {
-                options(ratios, ratio, { it }, actions.setPhotoRatio)
+                options(photoRatios, ratio, ::ratioLabel, actions.setPhotoRatio)
                 note("改变画幅后，会重新确认当前构图。")
             }
-            Page.DEFAULT_RATIO -> options(ratios, prefs.getString("defaultRatio", "3:4"), { it }) {
+            Page.DEFAULT_RATIO -> options(photoRatios, prefs.getString("defaultRatio", "3:4"), ::ratioLabel) {
                 prefs.edit().putString("defaultRatio", it).apply()
             }
             Page.TIMER -> options(listOf(0, 3, 5, 10), timer, { if (it == 0) "关" else "${it}秒" }, actions.setTimerSeconds)
@@ -178,7 +197,7 @@ internal class PhotoQuickPanel(
             val tint = if (selected) gold else controlColors.ink
             val faceSize = minOf((width * .167f).roundToInt(), (height * .081f).roundToInt()).coerceIn(dp(42), dp(76))
             val face = FrameLayout(context).apply {
-                background = shape(controlColors.inset, 60)
+                background = shape(if (controlColors.dark) 0x652d3034 else 0x88ffffff.toInt(), 60)
                 if (icon == null) addView(label(mark, if (name == "照片像素") 14 else 16, tint))
                 else {
                     addView(ImageView(context).apply {
@@ -213,7 +232,7 @@ internal class PhotoQuickPanel(
         val hdrName = when (state.hdrMode) { PhotoHdr.ON -> "开启"; PhotoHdr.OFF -> "关闭"; PhotoHdr.AUTO -> "自动" }
         tile("HDR", hdrName, selected = state.hdrMode != PhotoHdr.OFF, available = state.hdrSupported, mark = hdrText, click = openHdr)
         tile("照片像素", state.photoSize?.let(::megapixels) ?: "自动", available = state.photoSizes.isNotEmpty()) { show(Page.SIZE) }
-        tile("画幅", ratio) { show(Page.RATIO) }
+        tile("画幅", ratioLabel(ratio)) { show(Page.RATIO) }
         tile("倒计时", if (timer == 0) "关" else "${timer}s", if (timer == 0) CameraIcon.TIMER else null,
             selected = timer != 0, crossed = timer == 0) { show(Page.TIMER) }
         tile("定时连拍", if (burst == 0) "关" else "${burst}张", if (burst == 0) CameraIcon.BURST else null,
@@ -240,7 +259,7 @@ internal class PhotoQuickPanel(
         content.addView(tabs)
         when (toolsTab) {
             0 -> {
-                item("画幅", ratio) { show(Page.RATIO) }
+                item("画幅", ratioLabel(ratio)) { show(Page.RATIO) }
                 item("倒计时", if (timer == 0) "关" else "${timer} 秒") { show(Page.TIMER) }
                 item("定时连拍", if (burst == 0) "关" else "${burst} 张") { show(Page.BURST) }
                 if (state.hdrSupported) item("HDR", when (state.hdrMode) { PhotoHdr.AUTO -> "自动"; PhotoHdr.OFF -> "关"; PhotoHdr.ON -> "开" }, openHdr)
@@ -259,18 +278,19 @@ internal class PhotoQuickPanel(
     private fun settings() {
         item("外观", Appearance.mode(context).label + " ›") { actions.openAppearance() }
         item("当前模式工具", "拍照 ›") { show(Page.TOOLS) }
-        item("默认照片画幅", prefs.getString("defaultRatio", "3:4") ?: "3:4") { show(Page.DEFAULT_RATIO) }
+        item("默认照片画幅", ratioLabel(prefs.getString("defaultRatio", "3:4") ?: "3:4")) { show(Page.DEFAULT_RATIO) }
         item("九宫格", onOff(grid), toggleGrid)
         item("前置照片镜像", onOff(state.mirrorSelfie)) { actions.setMirrorSelfie(!state.mirrorSelfie) }
         item("照片水印", onOff(state.watermarkEnabled)) { actions.setWatermark(!state.watermarkEnabled) }
     }
 
     private fun <T> options(values: List<T>, active: T?, title: (T) -> String, choose: (T) -> Unit) {
+        val returnToFinder = path.last() == Page.RATIO
         values.forEach { value ->
             val selected = value == active
             val entry = label(title(value), 15, if (selected) gold else controlColors.ink).apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                interactive { choose(value); back() }
+                interactive { choose(value); if (returnToFinder) close() else back() }
                 isSelected = selected
             }
             val line = FrameLayout(context)
@@ -315,5 +335,6 @@ internal class PhotoQuickPanel(
     private fun dp(n: Int) = if (n < 0) n else (n * resources.displayMetrics.density).roundToInt()
     private fun cell(w: Int, h: Int) = LinearLayout.LayoutParams(dp(w), dp(h))
     private fun weight(h: Int) = LinearLayout.LayoutParams(0, dp(h), 1f)
-    private companion object { val ratios = listOf("3:4", "1:1", "9:16") }
+    private fun ratioLabel(value: String) = photoRatioLabel(value,
+        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
 }

@@ -1,0 +1,29 @@
+[
+  {
+    "ratio": "9:16",
+    "finderPx": "0 0 1280 720",
+    "savedWidth": 1280,
+    "savedHeight": 720,
+    "exifRotation": 180,
+    "viewport": "16\/9",
+    "shutterZoom": 1
+  },
+  {
+    "ratio": "1:1",
+    "finderPx": "280 0 1000 720",
+    "savedWidth": 960,
+    "savedHeight": 960,
+    "exifRotation": 180,
+    "viewport": "1\/1",
+    "shutterZoom": 1
+  },
+  {
+    "ratio": "3:4",
+    "finderPx": "160 0 1120 720",
+    "savedWidth": 1280,
+    "savedHeight": 960,
+    "exifRotation": 180,
+    "viewport": "4\/3",
+    "shutterZoom": 1
+  }
+]

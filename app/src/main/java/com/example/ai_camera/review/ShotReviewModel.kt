@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import com.example.ai_camera.camera.ShotRecords
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -40,7 +44,19 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     private lateinit var format: PhotoFormat
     private var watermark = false
     private var dead = false
-    private var revision = 0
+    @Volatile private var revision = 0
+    internal data class Palette(val x: Float = .5f, val y: Float = .5f, val strength: Float = 1f) {
+        val recipe get() = LookCatalog.recipe(FilterPresetId.NATURAL, strength, x, y)
+        val active get() = !recipe.isNoOp
+        fun save() = floatArrayOf(x, y, strength)
+    }
+    internal var palette = Palette()
+        private set
+    private var paletteAtEntry: Palette? = null
+    val editingPalette get() = paletteAtEntry != null
+    private val previewLoad = Runnable { loadPreview(revision) }
+    private var paletteBase: Bitmap? = null // accessed only by the serial worker
+    private var paletteBaseKey: Triple<String, Uri?, Boolean>? = null
     var changed: (() -> Unit)? = null
     private val sdkLooks = mutableMapOf<String, CameraBLook>()
     private val liveRecipes = linkedMapOf<String, FilterRecipe>()
@@ -50,14 +66,16 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         private set
     private val originalKey = FilterPresetId.NATURAL.name
     private val styledCaptureKey = "captured_photo"
+    private var capturedTitle = "拍摄成片"
     var captureKey = originalKey
         private set
     private lateinit var versionIndex: ReviewVersions
     private var versions = emptyList<ReviewVersions.Version>()
     private val savedVersions = mutableMapOf<String, ReviewVersions.Version>()
-    val selectedUri: Uri? get() = storedUri(selected)
+    val selectedUri: Uri? get() = if (palette.active) versions.firstOrNull { it.recipeKey == paletteKey() }?.uri else storedUri(selected)
     val selectedIsStored: Boolean get() = selectedUri != null
     private var submitUri: Uri? = null
+    private var pendingAlbum: Intent? = null
     var selected = FilterPresetId.NATURAL.name
         private set
     var candidates = emptyList<String>()
@@ -81,6 +99,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         captured = Uri.parse(intent.getStringExtra("captured") ?: original.toString())
         val record = intent.getStringExtra("stored_record")?.let(::JSONObject)
         catalogOnly = record != null
+        if (record?.has("review_palette") == true) capturedTitle = "手动调色副本"
         look = PhotoLook(record?.getBoolean("classic") ?: intent.getBooleanExtra("classic", false),
             record?.getInt("beauty") ?: intent.getIntExtra("beauty", 0))
         watermark = record?.getBoolean("watermark") ?: intent.getBooleanExtra("watermark", false)
@@ -123,6 +142,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         val capturedRecipe = frozen?.nativeRecipe()
         captureKey = when {
             captured == original -> originalKey
+            record?.has("review_palette") == true -> styledCaptureKey
             capturedRecipe != null && !capturedRecipe.isNoOp -> addRecipe(capturedRecipe)
             frozen != null || capturePreset == originalKey -> styledCaptureKey
             offered != null && intent.hasExtra("capture_strength") &&
@@ -143,7 +163,10 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         selected = restoredSelection(restored)
             ?: recommended?.takeIf { frozen == null && !intent.hasExtra("capture_strength") &&
                 capturePreset == originalKey && !intent.getBooleanExtra("capture_filter_locked", false) } ?: captureKey
-        lastCopy = restored?.getString("last_copy")?.let(Uri::parse)
+        fun readPalette(key: String) = restored?.getFloatArray(key)?.takeIf { it.size == 3 }?.let { Palette(it[0], it[1], it[2]) }
+        palette = readPalette("review_palette") ?: Palette()
+        paletteAtEntry = readPalette("palette_at_entry")
+        lastCopy = (restored?.getString("last_copy") ?: intent.getStringExtra("last_copy"))?.let(Uri::parse)
         submitUri = restored?.getString("submit_uri")?.let(Uri::parse)
         reason = intent.getStringExtra("reason")?.takeIf { it.isNotBlank() }
             ?: b?.optString("reason").orEmpty()
@@ -185,7 +208,9 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     }
     fun storeState(out: Bundle) {
         out.putString("selected", selected)
-        out.putString("selected_uri", selectedUri?.toString())
+        out.putString("selected_uri", storedUri(selected)?.toString())
+        out.putFloatArray("review_palette", palette.save())
+        paletteAtEntry?.let { out.putFloatArray("palette_at_entry", it.save()) }
         out.putString("last_copy", lastCopy?.toString())
         out.putString("submit_uri", submitUri?.toString())
     }
@@ -240,7 +265,7 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     fun title(id: String): String {
         savedVersions[id]?.let { return it.title }
         if (id == originalKey) return "原图"
-        if (id == styledCaptureKey) return "拍摄成片"
+        if (id == styledCaptureKey) return capturedTitle
         sdkLooks[id]?.let { return store.cameraB.name(it) ?: id }
         liveRecipes[id]?.takeIf { it.hasPaletteAdjustment }?.let { recipe ->
             return getApplication<Application>().getString(recipe.presetId.titleResource()) + " · 手动调色"
@@ -254,29 +279,84 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         return getApplication<Application>().getString(preset.titleResource())
     }
 
+    fun beginPalette() {
+        if (saving || !ready || editingPalette) return
+        paletteAtEntry = palette
+        message = ""
+        changed?.invoke()
+    }
+
+    fun adjustPalette(x: Float, y: Float, strength: Float) {
+        if (!editingPalette || saving || !x.isFinite() || !y.isFinite() || !strength.isFinite()) return
+        val next = Palette(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), strength.coerceIn(0f, 1f))
+        if (palette == next) return
+        palette = next
+        requestPreview(keepImage = true)
+    }
+
+    fun resetPalette() {
+        val entry = paletteAtEntry ?: return
+        adjustPalette(entry.x, entry.y, entry.strength)
+    }
+
+    fun closePalette(cancel: Boolean) {
+        if (saving || !editingPalette) return
+        val initial = checkNotNull(paletteAtEntry)
+        paletteAtEntry = null
+        if (cancel && palette != initial) {
+            palette = initial
+            requestPreview(keepImage = true)
+        } else changed?.invoke()
+    }
+
+    private fun paletteKey(): String = JSONArray().put("review-palette-v1")
+        .put(storedUri(selected)?.toString() ?: versionKey(selected)).put(palette.recipe.toShotRecipe()).toString()
+
     fun select(id: String) {
-        if (id !in candidates || saving || id == selected && ready) return
+        if (id !in candidates || saving || id == selected && ready && !palette.active) return
+        palette = Palette()
+        paletteAtEntry = null
         selected = id
         requestPreview()
     }
     private fun recipe(id: String) = liveRecipes[id] ?: FilterCatalog.recipe(FilterPresetId.fromLegacy(id))
 
-    private fun variant(id: String, max: Int, file: Uri?): Bitmap {
+    private fun variant(id: String, max: Int, file: Uri?, srgb: Boolean = false): Bitmap {
         val context = getApplication<Application>()
-        if (file != null) return checkNotNull(loadShotThumbnail(context, file, max))
+        if (file != null) return checkNotNull(loadShotThumbnail(context, file, max, srgb))
         val neutral = checkNotNull(loadShotThumbnail(context, original, max, srgb = true))
         return store.renderReview(neutral, recipe(id), look, watermark, sdkLooks[id])
     }
-    private fun requestPreview() {
-        val token = ++revision
-        val id = selected
-        val file = selectedUri
+    private fun requestPreview(keepImage: Boolean = false) {
+        revision++
+        main.removeCallbacks(previewLoad)
         ready = false
-        image = null
-        message = "正在载入成片"
+        if (!keepImage) image = null
+        message = if (keepImage) "" else "正在载入成片"
         changed?.invoke()
+        if (keepImage) main.postDelayed(previewLoad, 36L) else previewLoad.run()
+    }
+
+    private fun loadPreview(token: Int) {
+        val id = selected
+        val file = storedUri(id)
+        val adjustment = palette.takeIf { it.active }?.recipe
         worker.execute {
-            val output = runCatching { variant(id, 1024, file) }.getOrNull()
+            if (token != revision) return@execute
+            val output = runCatching {
+                // Full-resolution copies are rendered in sRGB. Preserve the source gamut for unedited review.
+                val srgb = adjustment != null
+                val key = Triple(id, file, srgb)
+                if (paletteBaseKey != key || paletteBase == null) {
+                    paletteBase?.recycle()
+                    paletteBase = null
+                    paletteBase = variant(id, 1024, file, srgb)
+                    paletteBaseKey = key
+                }
+                val base = checkNotNull(paletteBase)
+                val copy = checkNotNull(base.copy(Bitmap.Config.ARGB_8888, true))
+                if (adjustment == null) copy else store.renderReview(copy, adjustment, PhotoLook(), false)
+            }.getOrNull()
             main.post {
                 if (dead || token != revision) { output?.recycle(); return@post }
                 image = output
@@ -290,18 +370,23 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
     fun save(submit: Boolean = false) {
         if (saving || !ready || !submit && selectedIsStored) return
         val id = selected
         val existing = selectedUri
-        val name = title(id)
-        val fingerprint = if (existing == null) versionKey(id) else ""
+        val adjustment = palette.takeIf { it.active }?.recipe
+        val displayedFile = storedUri(id).takeIf { adjustment != null }
+        val selectedRecipe = recipe(id)
+        val selectedSdkLook = sdkLooks[id]
+        val name = title(id) + if (adjustment != null) " · 手动调色" else ""
+        val fingerprint = if (adjustment != null) paletteKey() else if (existing == null) versionKey(id) else ""
         saving = true
         message = if (existing == null) "正在保存滤镜副本" else "正在读取所选成片"
         changed?.invoke()
         worker.execute {
             val output = existing ?: runCatching {
-                store.saveReviewCopy(original, recipe(id), watermark, look, format, sdkLooks[id])
+                store.saveReviewCopy(original, selectedRecipe, watermark, look, format, selectedSdkLook, adjustment, displayedFile)
             }.getOrNull()
             val version = if (output != null && existing == null) {
                 ReviewVersions.Version(output, name, fingerprint).also(versionIndex::remember)
@@ -317,6 +402,12 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
                     versions = versions + version
                     updateCandidates(candidates + id)
                 }
+                if (output != null && adjustment != null) {
+                    // The saved candidate is now the exact file that will be used for submission and reopening.
+                    candidates.firstOrNull { storedUri(it) == output }?.let { selected = it }
+                    palette = Palette()
+                    paletteAtEntry = null
+                }
                 if (readable) submitUri = output
                 message = when {
                     output == null -> "副本保存失败，请重新选择或重试"
@@ -329,6 +420,46 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun prepareAlbum(uri: Uri) {
+        if (saving) return
+        val context = getApplication<Application>()
+        saving = true
+        message = "正在打开所选照片"
+        changed?.invoke()
+        worker.execute {
+            val next = runCatching {
+                checkNotNull(loadShotThumbnail(context, uri, 80)).recycle()
+                val records = ShotRecords(context)
+                val mediaUri = if (Build.VERSION.SDK_INT >= 29 && DocumentsContract.isDocumentUri(context, uri))
+                    runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull() else null
+                val record = records.read(uri) ?: mediaUri?.let(records::read)
+                val root = record?.optString("original_uri")?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                val canReadRoot = root != null && runCatching {
+                    context.contentResolver.openInputStream(root)?.use { it.read() >= 0 } == true
+                }.getOrDefault(false)
+                Intent(context, ShotReviewActivity::class.java).apply {
+                    data = if (canReadRoot) root else uri
+                    // Replacing the review activity must preserve the most recent save for the camera thumbnail.
+                    putExtra("last_copy", lastCopy?.toString())
+                    if (canReadRoot) {
+                        putExtra("captured", (mediaUri ?: uri).toString())
+                        putExtra("stored_record", record.toString())
+                    }
+                }
+            }.getOrNull()
+            main.post {
+                if (!dead) {
+                    saving = false
+                    pendingAlbum = next
+                    message = if (next == null) "所选照片无法读取，请从相册重新选择" else ""
+                    changed?.invoke()
+                }
+            }
+        }
+    }
+
+    internal fun takeAlbum(): Intent? = pendingAlbum.also { pendingAlbum = null }
+
     fun takeSubmission(): Uri? = submitUri.also { submitUri = null }
 
     fun sourceUnavailable() {
@@ -338,7 +469,9 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         dead = true
         changed = null
-        worker.execute { renderer.close() }
+        main.removeCallbacks(previewLoad)
+        revision++
+        worker.execute { paletteBase?.recycle(); renderer.close() }
         worker.shutdown()
     }
 }

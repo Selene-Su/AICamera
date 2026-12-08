@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -17,8 +18,8 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import kotlin.math.roundToInt
 
-/** Frosted material made from the lower part of the existing camera thumbnail stream. */
-internal class PaletteGlassDrawable(context: Context) : Drawable() {
+/** Frosted camera material. A floating sheet samples only the preview underneath it. */
+internal class PaletteGlassDrawable(context: Context, private val floatingSheet: Boolean = false) : Drawable() {
     private val density = context.resources.displayMetrics.density
     private val dark = Appearance.isDark(context)
     private val samplePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -37,10 +38,11 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
     private var scratch = IntArray(0)
     private var viewWidth = 0
     private var viewHeight = 0
+    private val viewport = Rect()
     private var opacity = 255
 
     /** Copies pixels synchronously. CameraX and the thumbnail dispatcher retain ownership of [frame]. */
-    fun updateFrame(frame: Bitmap, viewportWidth: Int, viewportHeight: Int) {
+    fun updateFrame(frame: Bitmap, viewportWidth: Int, viewportHeight: Int, left: Int = 0, top: Int = 0) {
         if (viewportWidth <= 0 || viewportHeight <= 0 || frame.isRecycled) return
         val scale = 48f / maxOf(viewportWidth, viewportHeight)
         val w = (viewportWidth * scale).roundToInt().coerceAtLeast(1)
@@ -72,6 +74,7 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
         grid.setPixels(pixels, 0, w, 0, 0, w, h)
         viewWidth = viewportWidth
         viewHeight = viewportHeight
+        viewport.set(left, top, left + viewportWidth, top + viewportHeight)
         alignSample()
         invalidateSelf()
     }
@@ -90,9 +93,14 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
         val area = RectF(bounds)
         val radius = minOf(32f * density, area.width() / 2f, area.height() / 2f)
         outline.reset()
-        outline.addRoundRect(area, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f), Path.Direction.CW)
-        val stops = if (dark) intArrayOf(0xb3262626.toInt(), 0xbd191919.toInt(), 0xc61a1a1a.toInt())
-            else intArrayOf(0xc4ffffff.toInt(), 0xd0fbfbfb.toInt(), 0xd6f4f4f4.toInt())
+        if (floatingSheet) outline.addRoundRect(area, radius, radius, Path.Direction.CW)
+        else outline.addRoundRect(area, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f), Path.Direction.CW)
+        val stops = when {
+            floatingSheet && dark -> intArrayOf(0xa4212528.toInt(), 0xb31c1f22.toInt())
+            floatingSheet -> intArrayOf(0xb8ffffff.toInt(), 0xaef2f3f3.toInt())
+            dark -> intArrayOf(0xb3262626.toInt(), 0xbd191919.toInt(), 0xc61a1a1a.toInt())
+            else -> intArrayOf(0xc4ffffff.toInt(), 0xd0fbfbfb.toInt(), 0xd6f4f4f4.toInt())
+        }
         tintPaint.shader = LinearGradient(area.left, area.top, area.right, area.bottom, stops, null, Shader.TileMode.CLAMP)
         alignSample()
     }
@@ -102,7 +110,8 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
         if (bounds.isEmpty) return
         // Extend the preview's lower colours into the controls, including any letterboxed margin.
         textureMatrix.setScale(viewWidth.toFloat() / grid.width, viewHeight.toFloat() / grid.height)
-        textureMatrix.postTranslate(bounds.exactCenterX() - viewWidth / 2f, bounds.bottom - viewHeight.toFloat())
+        if (floatingSheet) textureMatrix.postTranslate(viewport.left.toFloat(), viewport.top.toFloat())
+        else textureMatrix.postTranslate(bounds.exactCenterX() - viewWidth / 2f, bounds.bottom - viewHeight.toFloat())
         samplePaint.shader?.setLocalMatrix(textureMatrix)
     }
 
@@ -110,7 +119,14 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
         if (bounds.isEmpty) return
         samplePaint.color = if (sample != null) Color.WHITE else if (dark) 0xff353438.toInt() else 0xffefefef.toInt()
         samplePaint.alpha = opacity
-        canvas.drawPath(outline, samplePaint)
+        if (floatingSheet) {
+            if (sample != null) {
+                val save = canvas.save()
+                canvas.clipRect(viewport)
+                canvas.drawPath(outline, samplePaint)
+                canvas.restoreToCount(save)
+            }
+        } else canvas.drawPath(outline, samplePaint)
         canvas.drawPath(outline, tintPaint)
         canvas.drawPath(outline, edgePaint)
     }
@@ -125,6 +141,10 @@ internal class PaletteGlassDrawable(context: Context) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) {
         samplePaint.colorFilter = colorFilter
         invalidateSelf()
+    }
+
+    override fun getOutline(outline: Outline) {
+        if (floatingSheet) outline.setRoundRect(bounds, 32f * density) else super.getOutline(outline)
     }
 
     @Deprecated("Deprecated in Android")

@@ -146,4 +146,3 @@ internal fun teamHttpError(connection: HttpURLConnection, status: Int): TeamHttp
     return TeamHttpError(json?.optString("reason_code", fallback) ?: fallback,
         (json?.opt("error") as? String).orEmpty().take(240))
 }
-

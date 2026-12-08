@@ -591,6 +591,9 @@ class MainActivity : ComponentActivity() {
                     photoRatio = value
                     relockTarget()
                     cameraUi.updateRatio(value)
+                    // Layout and CameraX rebinding are asynchronous. Close the shutter gate
+                    // immediately, including the frame before the new PreviewView is measured.
+                    renderShutter()
                 }
             },
             togglePose = {
@@ -760,7 +763,11 @@ class MainActivity : ComponentActivity() {
         pendingTap = null
         val box = guidance.selectedBox ?: return
         if (cameraState.focusLocked) camera?.unlockFocus()
-        camera?.focus(tap.x * preview.width, tap.y * preview.height)
+        // SubjectTap lives in the final, cropped finder. CameraX metering takes
+        // local PreviewView coordinates, before its parent applies the View matrix.
+        val localX = preview.pivotX + (tap.x * preview.width - preview.pivotX) / preview.scaleX
+        val localY = preview.pivotY + (tap.y * preview.height - preview.pivotY) / preview.scaleY
+        camera?.focus(localX, localY)
         selectedAtMs = SystemClock.uptimeMillis()
         selectionVersion++
         latestPose = null
@@ -1577,7 +1584,8 @@ class MainActivity : ComponentActivity() {
         cameraUi.updateZoom(currentZoom(), min, max, zoom.isEnabled)
     }
 
-    private fun canShoot() = cameraState.ready && !cameraState.capturing && !cameraState.canRetrySave && !sequence.active
+    private fun finderReady() = cameraState.ready && cameraUi.matchesSelectedRatio && camera?.hasCurrentViewport == true
+    private fun canShoot() = finderReady() && !cameraState.capturing && !cameraState.canRetrySave && !sequence.active
 
     private fun pressShutter() {
         if (sequence.cancellable) {
@@ -1633,16 +1641,17 @@ class MainActivity : ComponentActivity() {
     private fun renderShutter() {
         val state = cameraState
         val busy = state.capturing || state.canRetrySave || sequence.active
-        cameraUi.updateCameraAvailability(state.ready, state.isFrontFacing, busy)
+        val ready = finderReady()
+        cameraUi.updateCameraAvailability(ready, state.isFrontFacing, busy)
         cameraUi.updateCountdown(sequence.remainingSeconds)
         cameraUi.updateBurstProgress(if (sequence.burst) sequence.saved else null)
-        shutter.isEnabled = state.ready && (!busy || sequence.cancellable)
+        shutter.isEnabled = ready && (!busy || sequence.cancellable)
         shutter.alpha = if (shutter.isEnabled) 1f else .5f
     }
 
     private fun capturePhoto(done: (Boolean) -> Unit) {
         val engine = camera
-        if (engine == null || !cameraState.ready || cameraState.capturing || !acceptingVisuals) {
+        if (engine == null || !finderReady() || cameraState.capturing || !acceptingVisuals) {
             done(false)
             return
         }

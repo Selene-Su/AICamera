@@ -1,5 +1,6 @@
 package com.example.ai_camera
 
+import com.example.ai_camera.ui.ColorPalettePad
 import com.example.ai_camera.ui.Appearance
 import android.app.Activity
 import android.content.Intent
@@ -16,6 +17,8 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Toast
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -44,6 +47,18 @@ class ShotReviewActivity : ComponentActivity() {
         else if (it.data?.getBooleanExtra("source_unavailable", false) == true) model.sourceUnavailable()
     }
     private lateinit var resume: Button
+    private lateinit var album: Button
+    private lateinit var edit: Button
+    private lateinit var paletteEditor: LinearLayout
+    private lateinit var pad: ColorPalettePad
+    private lateinit var strength: SeekBar
+    private lateinit var readout: TextView
+    private val pickImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            model.prepareAlbum(uri)
+        }
+    }
     private lateinit var header: Button
     private lateinit var cards: LinearLayout
     private lateinit var trayScroll: HorizontalScrollView
@@ -80,8 +95,13 @@ class ShotReviewActivity : ComponentActivity() {
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         val heading = FrameLayout(this)
         heading.addView(label("成片回看", 17), FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
-        heading.addView(button("‹", "返回拍摄") { leave() }.apply { textSize = 26f },
+        heading.addView(button("‹", "返回拍摄") { backFromReview() }.apply { textSize = 26f },
             FrameLayout.LayoutParams(dp(48), -1, Gravity.START))
+        album = button("相册", "相册") {
+            try { pickImage.launch(arrayOf("image/*")) }
+            catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this, "设备上没有可用的图片选择器", Toast.LENGTH_SHORT).show() }
+        }
+        heading.addView(album, FrameLayout.LayoutParams(-2, -1, Gravity.END))
         content.addView(heading, LinearLayout.LayoutParams(-1, dp(48)))
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val body = LinearLayout(this).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
@@ -103,7 +123,13 @@ class ShotReviewActivity : ComponentActivity() {
         }
         controls.addView(tray, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         header = button("AI 滤镜推荐") { collapsed = !collapsed; refresh() }
-        tray.addView(header, LinearLayout.LayoutParams(-1, dp(42)))
+        val trayHeader = LinearLayout(this)
+        trayHeader.addView(header, LinearLayout.LayoutParams(0, -1, 1f))
+        edit = button("手动调色") {
+            if (model.editingPalette) model.closePalette(cancel = false) else model.beginPalette()
+        }
+        trayHeader.addView(edit, LinearLayout.LayoutParams(-2, -1))
+        tray.addView(trayHeader, LinearLayout.LayoutParams(-1, dp(42)))
         reason = label(model.reason, 12).apply {
             setTextColor(widgets.muted)
             setPadding(dp(4), 0, dp(4), dp(4))
@@ -112,6 +138,27 @@ class ShotReviewActivity : ComponentActivity() {
         cards = LinearLayout(this).apply { gravity = Gravity.CENTER }
         trayScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(cards) }
         tray.addView(trayScroll)
+        paletteEditor = vertical()
+        pad = ColorPalettePad(this) { x, y -> model.adjustPalette(x, y, model.palette.strength) }
+        paletteEditor.addView(pad, LinearLayout.LayoutParams(dp(118), dp(106)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        readout = label("", 12).apply { setTextColor(widgets.muted) }
+        paletteEditor.addView(readout)
+        val strengthRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        strength = SeekBar(this).apply {
+            max = 100
+            contentDescription = "滤镜浓度"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    if (fromUser) model.adjustPalette(model.palette.x, model.palette.y, value / 100f)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
+        }
+        strengthRow.addView(strength, LinearLayout.LayoutParams(0, dp(44), 1f))
+        strengthRow.addView(button("重置") { model.resetPalette() })
+        paletteEditor.addView(strengthRow)
+        tray.addView(paletteEditor)
         status = label("", 12).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setTextColor(widgets.muted)
@@ -133,7 +180,7 @@ class ShotReviewActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(-1, -2))
         model.changed = ::refresh
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = leave()
+            override fun handleOnBackPressed() = backFromReview()
         })
         refresh()
     }
@@ -149,6 +196,16 @@ class ShotReviewActivity : ComponentActivity() {
         }
     }
 
+    private fun backFromReview() {
+        if (model.editingPalette) model.closePalette(cancel = true) else leave()
+    }
+
+    private fun launchPendingAlbum() {
+        val next = model.takeAlbum() ?: return
+        startActivity(next.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT))
+        finish()
+    }
+
     private fun leave() {
         if (model.saving) return
         model.lastCopy?.let { setResult(Activity.RESULT_OK, Intent().setData(it)) }
@@ -162,7 +219,10 @@ class ShotReviewActivity : ComponentActivity() {
     override fun onPostResume() {
         super.onPostResume()
         if (!isFinishing && widgets.dark != Appearance.isDark(this)) { recreate(); return }
-        if (::model.isInitialized) model.takeSubmission()?.let { openGallery("submit", it) }
+        if (::model.isInitialized) {
+            launchPendingAlbum()
+            model.takeSubmission()?.let { openGallery("submit", it) }
+        }
     }
 
     private fun rebuildCards() {
@@ -194,12 +254,27 @@ class ShotReviewActivity : ComponentActivity() {
         if (cardViews.keys.toList() != model.candidates) rebuildCards()
         reason.text = model.reason
         preview.setImageBitmap(model.image)
-        preview.contentDescription = if (model.selected == model.captureKey) "当前成片" else "选中版本 · " + model.title(model.selected)
+        preview.contentDescription = if (model.palette.active) "手动调色预览" else if (model.selected == model.captureKey) "当前成片" else "选中版本 · " + model.title(model.selected)
         val heading = if (model.catalogOnly) "滤镜" else "AI 滤镜推荐"
         header.contentDescription = heading
-        header.text = if (collapsed) "$heading  ⌃" else "$heading  ⌄"
-        trayScroll.visibility = if (collapsed) View.GONE else View.VISIBLE
-        reason.visibility = if (collapsed || reason.text.isEmpty()) View.GONE else View.VISIBLE
+        val editing = model.editingPalette
+        edit.text = if (editing) "完成" else "手动调色"
+        edit.contentDescription = edit.text
+        edit.isEnabled = !model.saving && (editing || model.ready)
+        album.isEnabled = !model.saving && !editing
+        header.isEnabled = !editing && !model.saving
+        header.text = if (editing) "手动调色" else if (collapsed) "$heading  ⌃" else "$heading  ⌄"
+        trayScroll.visibility = if (collapsed || editing) View.GONE else View.VISIBLE
+        reason.visibility = if (editing || collapsed || reason.text.isEmpty()) View.GONE else View.VISIBLE
+        paletteEditor.visibility = if (editing) View.VISIBLE else View.GONE
+        if (editing) {
+            val current = model.palette
+            pad.showPosition(current.x, current.y)
+            pad.isEnabled = !model.saving
+            strength.isEnabled = !model.saving
+            strength.progress = (current.strength * 100).roundToInt()
+            readout.text = "明暗 ${((.5f - current.y) * 200).roundToInt()}　彩度 ${((current.x - .5f) * 200).roundToInt()}　浓度 ${strength.progress}%"
+        }
         for ((id, views) in cardViews) {
             val chosen = model.selected == id
             views.first.isSelected = chosen
@@ -214,9 +289,10 @@ class ShotReviewActivity : ComponentActivity() {
         submit.isEnabled = !model.saving && model.ready
         submit.text = if (model.selectedIsStored) "投稿到主题" else "保存并投稿"
         resume.isEnabled = !model.saving
-        status.text = model.message
-        status.visibility = if (model.message.isBlank()) View.GONE else View.VISIBLE
+        status.text = model.message.ifBlank { if (model.palette.active && !editing) "手动调色 · " + model.title(model.selected) else "" }
+        status.visibility = if (status.text.isBlank()) View.GONE else View.VISIBLE
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            launchPendingAlbum()
             model.takeSubmission()?.let { openGallery("submit", it) }
         }
     }

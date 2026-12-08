@@ -63,11 +63,21 @@ def measure(source, destination, size, native_size, minimum):
                 passed=bool(len(source) >= minimum and coverage >= .20 and distance_ok))
 
 
-def compare(preview_path, jpeg_path):
-    with Image.open(preview_path) as image:
-        preview = np.asarray(image.convert("L"))
-    with Image.open(jpeg_path) as image:
-        jpeg = np.asarray(ImageOps.exif_transpose(image).convert("L"))
+def upright_pixels(path):
+    with Image.open(path) as image:
+        return np.asarray(ImageOps.exif_transpose(image).convert("L"))
+
+
+def centered_crop(full, width, height):
+    """Expected field of view of the selected aspect within the same full 4:3 shot."""
+    source_height, source_width = full.shape
+    crop_width = min(source_width, round(source_height * width / height))
+    crop_height = min(source_height, round(source_width * height / width))
+    x, y = (source_width - crop_width) // 2, (source_height - crop_height) // 2
+    return full[y:y + crop_height, x:x + crop_width]
+
+
+def compare(preview, jpeg):
     height, width = preview.shape
     saved_height, saved_width = jpeg.shape
     result = {"preview": [width, height], "jpegUpright": [saved_width, saved_height]}
@@ -118,10 +128,18 @@ def main():
         labels = [row["ratio"] for row in rows]
         if sorted(labels) != ["1:1", "3:4", "9:16"]:
             raise ValueError(f"Incomplete capture set: {manifest}: {labels}")
+        full = upright_pixels(manifest.with_name("3-4-original.jpg"))
         for label in labels:
             stem = label.replace(":", "-")
-            result = compare(manifest.with_name(stem + "-preview.png"), manifest.with_name(stem + "-original.jpg"))
-            checks.append(dict(screen=manifest.parent.relative_to(args.directory).as_posix(), ratio=label, **result))
+            screen = manifest.parent.relative_to(args.directory).as_posix()
+            saved = upright_pixels(manifest.with_name(stem + "-original.jpg"))
+            result = compare(upright_pixels(manifest.with_name(stem + "-preview.png")), saved)
+            checks.append(dict(screen=screen, ratio=label, comparison="preview-to-photo", **result))
+            if label != "3:4":
+                height, width = saved.shape
+                crop = centered_crop(full, width, height)
+                result = compare(crop, saved)
+                checks.append(dict(screen=screen, ratio=label, comparison="center-of-full-photo", **result))
     print(json.dumps(checks, indent=2))
     def verified(row):
         if row["passed"] or not row.get("onlyCoverageFailed"):

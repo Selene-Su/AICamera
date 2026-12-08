@@ -5,7 +5,7 @@ import base64
 import io
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -28,9 +28,10 @@ def check_frame(page, ratio):
     aspect = long / short if landscape else short / long
     width = min(area["width"], area["height"] * aspect)
     height = width / aspect
+    center_x = min(area["width"], area["height"] * 16/9)/2 if landscape else area["width"]/2
+    center_y = area["height"]/2 if landscape else min(area["height"], area["width"] * 16/9)/2
     expected = {"width": width, "height": height,
-                "x": area["x"] + (0 if landscape else (area["width"] - width) / 2),
-                "y": area["y"] + ((area["height"] - height) / 2 if landscape else 0)}
+                "x": area["x"] + center_x - width/2, "y": area["y"] + center_y - height/2}
     assert all(abs(frame[key] - val) < 1 for key, val in expected.items()), (frame, expected)
     return frame, aspect
 
@@ -69,11 +70,22 @@ def compare_capture(page, frame, aspect):
         errors.append(max(abs(a-b) for a, b in zip(seen, saved)))
     # Shadows from nearby floating controls can affect individual scene pixels.
     assert sum(errors) / len(errors) < 4 and sorted(errors)[len(errors)*9//10] < 10, errors
+    return jpeg
+
+
+def check_same_sensor(full, cropped):
+    # A narrower format cannot add scene content outside the full sensor image.
+    assert cropped.width <= full.width and cropped.height <= full.height
+    x = (full.width-cropped.width)//2
+    y = (full.height-cropped.height)//2
+    reference = full.crop((x, y, x+cropped.width, y+cropped.height))
+    diff = ImageChops.difference(cropped.resize((64, 64)), reference.resize((64, 64)))
+    assert max(ImageStat.Stat(diff).mean) < 3.0
 
 
 def check_hit_targets(page):
-    for selector in ("#finderTools", "#finderGrade", "#finderAi", "#finderFilters", "#shutter",
-                     "#openReview", "#finderZoom", ".nav-item"):
+    for selector in ("#finderTools", "#finderRatio", "#finderGrade", "#finderAi", "#finderFilters", "#finderExposure",
+                     "#finderBeauty", "#shutter", "#openReview", "[data-zoom-preset]", ".nav-item"):
         for button in page.locator(selector).all():
             button.click(trial=True)
 
@@ -83,14 +95,54 @@ def screenshot(page, directory, name):
         page.locator(".native-finder").screenshot(path=directory/name, quality=85, animations="disabled")
 
 
+def check_quick_panel(page, directory, scheme):
+    page.locator("#finderTools").click()
+    panel = page.locator("#finderPanel")
+    tiles = panel.locator("[data-quick]")
+    assert tiles.evaluate_all("tiles => tiles.map(t=>t.dataset.quick)") == [
+        "hdr", "size", "ratio", "timer", "burst", "watermark", "macro", "cameraSettings"]
+    effect = panel.evaluate("""sheet => {
+      const style = getComputedStyle(sheet);
+      return [style.backdropFilter || style.webkitBackdropFilter, style.backgroundImage];
+    }""")
+    assert "blur(" in effect[0] and "rgba(" in effect[1], effect
+    expect(page.locator("#shutter")).to_be_hidden()
+    screenshot(page, directory, f"prototype-quick-{scheme}.jpg")
+    panel.locator("[data-quick=size]").click()
+    expect(panel).to_have_attribute("data-section", "size")
+    panel.get_by_role("button", name="1.2M", exact=True).click()
+    expect(panel).to_have_attribute("data-section", "tools")
+    panel.locator("[data-quick=ratio]").press("Enter")
+    expect(panel).to_have_attribute("data-section", "ratio")
+    page.keyboard.press("Escape")
+    expect(panel.locator("[data-quick=ratio]")).to_be_focused()
+    # A tap in the exposed finder dismisses the sheet; the same gesture must
+    # never reach the focus ring or shutter behind it.
+    point = page.locator(".native-finder").evaluate("""finder => {
+      const box = finder.getBoundingClientRect();
+      for (let y=box.top+8; y<box.bottom; y+=12) {
+        for (let x=box.left+6; x<box.right; x+=12) {
+          if (document.elementFromPoint(x,y)?.closest('.finder-frame')) return {x,y};
+        }
+      }
+    }""")
+    assert point
+    previous = page.locator(".finder-thumb").get_attribute("src")
+    page.mouse.click(point["x"], point["y"])
+    expect(panel).to_be_hidden()
+    expect(page.locator("#finderFocusRing")).to_be_hidden()
+    assert page.locator(".finder-thumb").get_attribute("src") == previous
+
+
 def check_size(browser, width, height, scheme, directory):
     page = browser.new_page(viewport={"width": width, "height": height}, color_scheme=scheme,
                             reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type in ("error", "warning") else None)
-    page.goto(PROTOTYPE.as_uri())
-    assert page.url == PROTOTYPE.as_uri() and page.title() == "AI Camera · UI Prototype"
+    camera_entry = PROTOTYPE.as_uri() + "#app"
+    page.goto(camera_entry)
+    assert page.url == camera_entry and page.title() == "AI Camera · 已实现界面对照"
     expect(page.locator("html")).to_have_attribute("data-theme", scheme)
     expect(page.locator("#page-camera")).to_be_visible()
     page.locator("#finderLive").evaluate("img => img.decode()")
@@ -98,9 +150,19 @@ def check_size(browser, width, height, scheme, directory):
     expect(page.locator("#shutter span")).to_have_css("background-color", "rgb(255, 255, 255)")
     expect(page.locator("#shutter")).to_have_css("border-top-color", "rgb(28, 29, 31)")
     expect(page.locator("#shutter span")).to_have_css("border-top-color", "rgb(28, 29, 31)")
+    full = None
     for ratio in ("3:4", "1:1", "9:16"):
-        page.locator("#finderTools").click()
-        page.get_by_role("button", name=ratio, exact=True).click()
+        if ratio == "1:1":
+            page.locator("#finderTools").click()
+            page.locator("[data-quick=ratio]").click()
+        else:
+            page.locator("#finderRatio").click()
+            expect(page.locator("#finderPanel")).to_have_attribute("data-context", "ratio-bar")
+        area = rect(page, ".native-finder")
+        label = ":".join(reversed(ratio.split(":"))) if area["width"] >= area["height"] else ratio
+        page.locator("#finderPanel").get_by_role("button", name=label, exact=True).click()
+        expect(page.locator("#finderPanel")).to_be_hidden()
+        expect(page.locator("#finderRatio")).to_have_text(label)
         frame, aspect = check_frame(page, ratio)
         check_hit_targets(page)
         expect(page.locator("#toast")).not_to_have_class("toast show")
@@ -110,15 +172,19 @@ def check_size(browser, width, height, scheme, directory):
             screenshot(page, directory, "prototype-20x9-dark.jpg")
         if (width, height, ratio) == (640, 360, "1:1"):
             screenshot(page, directory, "prototype-landscape-square.jpg")
+        shot = compare_capture(page, frame, aspect)
+        if full is None:
+            full = shot
+        else:
+            check_same_sensor(full, shot)
         if (width, height, ratio) == (640, 360, "9:16"):
-            page.locator("#finderZoom").click()
-            page.get_by_role("button", name="2×", exact=True).click()
-        compare_capture(page, frame, aspect)
+            page.locator("[data-zoom-preset='2']").click()
+            compare_capture(page, frame, aspect)
     page.reload()
     expect(page.locator(".native-finder")).to_have_attribute("data-ratio", "9:16")
-    page.locator("#finderAi").click()
-    page.locator("#demoRecommended").click()
-    expect(page.locator("#gradeTitle")).to_have_text("样片推荐滤镜")
+    check_quick_panel(page, directory if (width, height) in [(360, 640), (360, 800)] else None, scheme)
+    page.goto(PROTOTYPE.as_uri() + "#view/finder-ai-films")
+    expect(page.locator("#gradeTitle")).to_have_text("推荐滤镜")
     page.locator("[data-grade-look=warm]").click()
     expect(page.locator("#gradePad")).to_be_visible()
     assert "conic-gradient" in page.locator("#shutter").evaluate("b => getComputedStyle(b).backgroundImage")
@@ -134,11 +200,14 @@ def check_size(browser, width, height, scheme, directory):
     previous_photo = page.locator(".finder-thumb").get_attribute("src")
     page.locator("#shutter").click()
     assert page.locator(".finder-thumb").get_attribute("src") != previous_photo
-    expect(page.locator("#gradeEditor")).to_be_visible()
-    page.locator("#gradeClose").click()
+    # MainActivity.notifySaved opens ShotReviewActivity for an analyzed single shot.
+    expect(page.locator("#page-review")).to_be_visible()
+    page.goto(PROTOTYPE.as_uri() + "#view/finder-mode-photo")
     page.locator("#finderGrade").click()
     expect(page.locator("#gradeEditor")).to_be_visible()
-    page.locator("#gradeClose").click()
+    page.locator("#shutter").click()
+    expect(page.locator("#page-camera")).to_be_visible()
+    expect(page.locator("#gradeTray")).to_be_hidden()
     page.locator("#openReview").click()
     expect(page.locator("#page-review")).to_be_visible()
     expect(page.locator("#reviewPreviewMobile")).to_have_css("object-fit", "contain")

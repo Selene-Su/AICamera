@@ -115,7 +115,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private var dismissingPickerGesture = false
     private var toolbarPicker: ToolbarPicker? = null
     private var motionEnabled = false
-    private enum class ToolbarPicker { FLASH, HDR }
+    private enum class ToolbarPicker { FLASH, HDR, RATIO }
     private var photoRatio = "3:4"
     private var timerSeconds = 0
     private var burstCount = 0
@@ -221,6 +221,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private val flash = iconButton(CameraIcon.FLASH_OFF, "闪光灯：关") { openToolbarPicker(ToolbarPicker.FLASH) }
     private val motion = iconButton(CameraIcon.MOTION_OFF, "动态照片：关") { setMotion(!motionEnabled) }
     private val more = iconButton(CameraIcon.CHEVRON_DOWN, "展开快捷设置") { toggleQuickTools() }
+    private val ratioButton = button(photoRatioLabel(photoRatio, landscape)) { openToolbarPicker(ToolbarPicker.RATIO) }.apply {
+        contentDescription = "照片画幅：$text，点按切换"
+    }
     private val hdr = button("HDR") { openToolbarPicker(ToolbarPicker.HDR) }
     private val colorStyle = button("COLOR\n生动") { actions.setClassicStyle(!classic) }.apply { textSize = 12f; includeFontPadding = false }
     private val aiButton = button("AI") { toggleAiEntry() }.apply {
@@ -269,7 +272,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     private var displayedFilmState: FilterUiState? = null
     private var trayVisible = false
     @Volatile private var wantsTraySample = false
-    val wantsFilterSamples get() = needsFilterFrames || liveFilmsSelectable || wantsTraySample
+    val wantsFilterSamples get() = needsFilterFrames || liveFilmsSelectable || wantsTraySample || quickPanel.wantsFrame
     private var paletteOffers = emptyList<FilterRecommendation>()
     private var palettePlan: String? = null
     private var openedOffer: FilterRecommendation? = null
@@ -473,10 +476,23 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         } ?: 0
         (workArea.layoutParams as LayoutParams).bottomMargin = navSpace
         val controlWidth = (width - if (landscape) landscapeDockWidth else 0).coerceAtLeast(0)
-        toolbar.layoutParams.width = minOf((controlWidth - dp(12)).coerceAtLeast(0), dp(304))
+        toolbar.layoutParams.width = minOf((controlWidth - dp(12)).coerceAtLeast(0), dp(336))
         if (!landscape) photoMode.layoutParams.width = minOf((width - dp(32)).coerceAtLeast(0), dp(300))
         paletteTray.fit((height - navSpace).coerceAtLeast(0), 0)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // Leave the long-screen control strip outside the widest photo. Every other
+        // aspect keeps this same optical center while PreviewFrame fits its true crop.
+        if (landscape) {
+            val wide = minOf(width, (height * 16f / 9f).roundToInt())
+            frame.offsetLeftAndRight((wide - frame.width) / 2)
+        } else {
+            val tall = minOf(height, (width * 16f / 9f).roundToInt())
+            frame.offsetTopAndBottom((tall - frame.height) / 2)
+        }
     }
 
     private fun setupDock() {
@@ -627,6 +643,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         enabled(flip, available && hardware.lensSwitchSupported)
         enabled(motion, available && hardware.analysisAvailable)
         enabled(more, available)
+        enabled(ratioButton, available)
         enabled(colorStyle, available)
         enabled(exposureButton, available && exposure.isEnabled)
         enabled(filterButton, available)
@@ -645,9 +662,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         updateGuide(canApplyZoom)
     }
 
+    val matchesSelectedRatio get() = frame.matchesSelectedRatio
+
     fun updateRatio(value: String) {
-        if (value !in ratios) return
+        if (value !in photoRatios) return
         photoRatio = value
+        ratioButton.text = photoRatioLabel(value, landscape)
+        ratioButton.contentDescription = "照片画幅：${ratioButton.text}，点按切换"
         frame.portraitRatio = when (value) { "1:1" -> 1f; "9:16" -> 9f / 16f; else -> 3f / 4f }
         refreshQuickPanel()
     }
@@ -1097,7 +1118,9 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     fun updateFilter(state: FilterUiState, analysisAvailable: Boolean) {
         this.analysisAvailable = analysisAvailable
         if (state.recipe != filterState.recipe) {
-            trayGlass.colorFilter = if (state.recipe.isNoOp) null else SrgbMatrixFilter.colorFilter(state.recipe)
+            val filter = if (state.recipe.isNoOp) null else SrgbMatrixFilter.colorFilter(state.recipe)
+            trayGlass.colorFilter = filter
+            quickPanel.setBackdropFilter(filter)
         }
         filterState = state
         filterTray.update(state, analysisAvailable, showAll = activeTool == Tool.FILMS)
@@ -1120,6 +1143,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     }
 
     fun submitFilterFrame(bitmap: Bitmap, timestampMs: Long) {
+        quickPanel.updateBackdrop(bitmap, frame)
         if (wantsTraySample && frame.width > 0 && frame.height > 0) {
             trayGlass.updateFrame(bitmap, frame.width, frame.height)
         }
@@ -1129,12 +1153,13 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
     fun clearFilterFrames() {
         if (activeTool == Tool.PALETTE && openedOffer != null) closeTool()
         lastPaletteOffer = null
+        quickPanel.clearBackdrop()
         trayGlass.clearFrame()
         displayLiveFilms(false, false, null, activeTool == Tool.PALETTE)
         filterTray.clearFrames()
         liveFilmCards.clearFrames()
     }
-    fun closeFilterPreviews() { trayGlass.clearFrame(); filterTray.close(); liveFilmCards.close() }
+    fun closeFilterPreviews() { quickPanel.clearBackdrop(); trayGlass.clearFrame(); filterTray.close(); liveFilmCards.close() }
 
     fun updateExposure(value: Float) {
         exposureButton.setImageDrawable(iconDrawable(CameraIcon.EXPOSURE, if (abs(value) > .01f) gold else ink))
@@ -1399,6 +1424,7 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         toolbar.contentDescription = when (toolbarPicker) {
             ToolbarPicker.FLASH -> "闪光灯模式"
             ToolbarPicker.HDR -> "HDR模式"
+            ToolbarPicker.RATIO -> "选择照片画幅"
             null -> "相机工具栏"
         }
         when (toolbarPicker) {
@@ -1426,10 +1452,21 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
                 }
                 toolbar.addView(control, weighted(48))
             }
+            ToolbarPicker.RATIO -> photoRatios.forEach { ratio ->
+                val selected = ratio == photoRatio
+                val label = photoRatioLabel(ratio, landscape)
+                val control = button(label, if (selected) gold else ink) {
+                    closeQuickControls()
+                    actions.setPhotoRatio(ratio)
+                    ratioButton.requestFocus()
+                }.apply { isSelected = selected; contentDescription = "照片画幅：$label" }
+                toolbar.addView(control, weighted(48))
+            }
             null -> {
                 toolbar.addView(flash, weighted(48))
                 toolbar.addView(motion, weighted(48))
                 toolbar.addView(more, weighted(48))
+                toolbar.addView(ratioButton, weighted(48))
                 toolbar.addView(hdr, weighted(48))
                 toolbar.addView(colorStyle, weighted(48))
             }
@@ -1583,5 +1620,4 @@ class CameraScreen(context: Context, private val actions: Actions) : FrameLayout
         super.onDetachedFromWindow()
     }
 
-    private companion object { val ratios = listOf("3:4", "1:1", "9:16") }
 }
