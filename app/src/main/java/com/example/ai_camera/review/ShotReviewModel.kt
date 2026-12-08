@@ -313,11 +313,13 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         .put(storedUri(selected)?.toString() ?: versionKey(selected)).put(palette.recipe.toShotRecipe()).toString()
 
     fun select(id: String) {
-        if (id !in candidates || saving || id == selected && ready && !palette.active) return
+        if (id !in candidates || saving) return
+        val savedRecipe = savedVersions[id]?.takeIf { id in liveRecipes || id in sdkLooks }
+        if (id == selected && ready && !palette.active && savedRecipe == null) return
         palette = Palette()
         paletteAtEntry = null
         selected = id
-        requestPreview()
+        requestPreview(checkCopy = savedRecipe?.uri)
     }
     private fun recipe(id: String) = liveRecipes[id] ?: FilterCatalog.recipe(FilterPresetId.fromLegacy(id))
 
@@ -327,22 +329,32 @@ class ShotReviewModel(app: Application) : AndroidViewModel(app) {
         val neutral = checkNotNull(loadShotThumbnail(context, original, max, srgb = true))
         return store.renderReview(neutral, recipe(id), look, watermark, sdkLooks[id])
     }
-    private fun requestPreview(keepImage: Boolean = false) {
+    private fun requestPreview(keepImage: Boolean = false, checkCopy: Uri? = null) {
         revision++
         main.removeCallbacks(previewLoad)
         ready = false
         if (!keepImage) image = null
         message = if (keepImage) "" else "正在载入成片"
         changed?.invoke()
-        if (keepImage) main.postDelayed(previewLoad, 36L) else previewLoad.run()
+        if (keepImage) main.postDelayed(previewLoad, 36L) else loadPreview(revision, checkCopy)
     }
 
-    private fun loadPreview(token: Int) {
+    private fun loadPreview(token: Int, checkCopy: Uri? = null) {
         val id = selected
         val file = storedUri(id)
         val adjustment = palette.takeIf { it.active }?.recipe
+        val reusableCopy = if (adjustment != null) selectedUri else checkCopy
         worker.execute {
             if (token != revision) return@execute
+            if (reusableCopy != null && versionIndex.forgetIfMissing(reusableCopy)) {
+                main.post {
+                    if (dead || token != revision) return@post
+                    versions = versions.filterNot { it.uri == reusableCopy }
+                    updateCandidates(candidates)
+                    requestPreview(checkCopy = savedVersions[id]?.uri)
+                }
+                return@execute
+            }
             val output = runCatching {
                 // Full-resolution copies are rendered in sRGB. Preserve the source gamut for unedited review.
                 val srgb = adjustment != null

@@ -12,6 +12,7 @@ internal class GalleryDraft(context: Context) {
     val owner: String? get() = prefs.getString("owner", null)
     val uri: Uri? get() = prefs.getString("source", null)?.let(Uri::parse)
     val title: String get() = prefs.getString("title", "").orEmpty()
+    val submissionTitle: String get() = title.trim()
     val theme: String get() = prefs.getString("theme", "").orEmpty()
     val attempted: Boolean get() = prefs.getBoolean("attempted", false)
     // Existing drafts keep the signed-in audience that their original confirmation promised.
@@ -28,9 +29,23 @@ internal class GalleryDraft(context: Context) {
     }
 
     fun edit(theme: String = this.theme, title: String = this.title) {
-        if (theme == this.theme && title == this.title) return
-        prefs.edit().putString("theme", theme).putString("title", title).putBoolean("attempted", false)
-            .putString("revision", UUID.randomUUID().toString()).apply()
+        val oldTheme = this.theme
+        val oldTitle = this.title
+        if (theme == oldTheme && title == oldTitle) return
+        val edit = prefs.edit().putString("theme", theme).putString("title", title)
+        val normalized = title.trim()
+        if (theme != oldTheme || normalized != oldTitle.trim()) {
+            // The last upload may already be on the server. Undoing an edit must retry that same ID.
+            val retryId = if (attempted) {
+                edit.putString("retry_theme", oldTheme).putString("retry_title", oldTitle.trim())
+                    .putString("retry_id", revision)
+                null
+            } else if (theme == prefs.getString("retry_theme", null) && normalized == prefs.getString("retry_title", null)) {
+                prefs.getString("retry_id", null)
+            } else null
+            edit.putBoolean("attempted", retryId != null).putString("revision", retryId ?: UUID.randomUUID().toString())
+        }
+        edit.apply()
     }
 
     fun markAttempted() {
@@ -38,7 +53,8 @@ internal class GalleryDraft(context: Context) {
     }
 
     fun renewRevision() {
-        prefs.edit().putBoolean("attempted", false).putString("revision", UUID.randomUUID().toString()).commit()
+        prefs.edit().remove("retry_id").putBoolean("attempted", false)
+            .putString("revision", UUID.randomUUID().toString()).commit()
     }
 
     fun publish(account: String, source: Uri, target: File, prepared: File) = synchronized(lock) {

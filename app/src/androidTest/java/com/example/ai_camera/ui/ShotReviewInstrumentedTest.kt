@@ -145,6 +145,23 @@ class ShotReviewInstrumentedTest : InstrumentationTestCase() {
                 waitUi { !model.saving && model.message.contains("重新选择") }
                 assertEquals(0, unavailable.hits)
             } finally { instrumentation.removeMonitor(unavailable) }
+            instrumentation.runOnMainSync { recreated.finish() }
+            instrumentation.waitForIdleSync()
+
+            // Choosing the recipe again on its original can regenerate the deleted file.
+            val fromOriginal = launch()
+            review = fromOriginal
+            instrumentation.runOnMainSync { model = ViewModelProvider(fromOriginal)[ShotReviewModel::class.java] }
+            waitUi { model.ready }
+            instrumentation.runOnMainSync { model.select(warmKey) }
+            waitUi { model.selected == warmKey && model.ready && !model.selectedIsStored }
+            val replacement = submit(fromOriginal, "保存并投稿").also { uris += it }
+            assertTrue(replacement != warmFile)
+            assertEquals(warmPixel, pixel(replacement))
+            instrumentation.runOnMainSync { model.select(coolKey) }
+            waitUi { model.ready && model.selectedUri == coolFile }
+            instrumentation.runOnMainSync { model.select(warmKey) }
+            waitUi { model.ready && model.selectedUri == replacement }
             assertTrue(context.contentResolver.openInputStream(original)!!.use { it.readBytes() }.contentEquals(source.readBytes()))
         } finally {
             instrumentation.runOnMainSync { gallery?.finish(); review?.finish() }

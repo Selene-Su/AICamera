@@ -66,6 +66,21 @@ class AccountsTests(TestCase):
         self.assertEqual(self.login(password="wrong").status_code, 401)
         self.assertEqual(self.login().status_code, 200)
 
+    def test_equivalent_usernames_share_account_and_login_attempts(self):
+        original, canonical = "Ａlpha学生", "Alpha学生"
+        password = "Camera-test-15347"
+        account = create_camera_account(self.staff, original, password)
+        self.assertEqual(account.username, canonical)
+        for spelling in (original, canonical):
+            response = self.login(spelling, password)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["user"]["id"], account.pk)
+
+        for spelling in (original, canonical) * 4:
+            self.assertEqual(self.login(spelling, "wrong").status_code, 401)
+        self.assertEqual(self.login(original, password).status_code, 429)
+        self.assertEqual(self.login(canonical, password).status_code, 429)
+
     def test_account_creation_requires_valid_password_and_audit_commit(self):
         with self.assertRaises(PermissionDenied):
             create_camera_account(self.phone, "another", "Strong-random-651")

@@ -10,12 +10,12 @@
 <section class="admin-panel"><div class="admin-panel-head"><h2>{% if section == 'reviews' %}投稿队列{% else %}作品列表{% endif %}</h2><span>{{ page.paginator.count }} 件</span></div>
   {% if section == 'reviews' %}
     {% for work in page %}<a class="list-row {% if selected.pk == work.pk %}selected{% endif %}" href="{% url 'console:review' work.pk %}{% querystring %}">
-      {% if work.status != 'withdrawn' %}<img class="thumb" alt="" loading="lazy" src="/v1/gallery/works/{{ work.pk }}/image?size=thumb">{% endif %}
+      {% if work.status != 'withdrawn' %}<img class="thumb" alt="" loading="lazy" src="{% url 'gallery_image' work.pk %}?size=thumb">{% endif %}
       <span class="row-copy"><strong>{{ work.title }}</strong><small>{{ work.author.username }} · {{ work.theme.name }}</small></span><span class="table-status">{{ work.state_label }}</span>
     </a>{% empty %}<p class="admin-empty">当前筛选下没有投稿。</p>{% endfor %}
   {% else %}
     <div class="table-scroll"><table class="admin-table"><thead><tr><th>作品</th><th>作者</th><th>主题</th><th>展示状态</th><th>操作</th></tr></thead><tbody>
-    {% for work in page %}<tr><td><span class="with-thumb"><img class="thumb" alt="" loading="lazy" src="/v1/gallery/works/{{ work.pk }}/image?size=thumb">{{ work.title }}</span></td><td>{{ work.author.username }}</td><td>{{ work.theme.name }}</td><td>{% if work.featured %}精选{% else %}普通{% endif %}</td><td><a class="admin-button" href="{% url 'console:work' work.pk %}{% querystring %}">管理作品</a></td></tr>
+    {% for work in page %}<tr><td><span class="with-thumb"><img class="thumb" alt="" loading="lazy" src="{% url 'gallery_image' work.pk %}?size=thumb">{{ work.title }}</span></td><td>{{ work.author.username }}</td><td>{{ work.theme.name }}</td><td>{% if work.featured %}精选{% else %}普通{% endif %}</td><td><a class="admin-button" href="{% url 'console:work' work.pk %}{% querystring %}">管理作品</a></td></tr>
     {% empty %}<tr><td colspan="5" class="admin-empty">当前筛选下没有已发布作品。</td></tr>{% endfor %}
     </tbody></table></div>
   {% endif %}
@@ -24,7 +24,7 @@
 {% if selected %}
   <section class="admin-panel">
     <div class="admin-panel-head"><h2>{{ selected.title }}</h2><span>{{ selected.author.username }}</span></div>
-    {% if selected.status != 'withdrawn' %}<a href="/v1/gallery/works/{{ selected.pk }}/image?size=display"><img class="admin-preview" src="/v1/gallery/works/{{ selected.pk }}/image?size=display" alt="{{ selected.title }}"></a>{% endif %}
+    {% if selected.status != 'withdrawn' %}{% url 'gallery_image' selected.pk as image_url %}<a href="{{ image_url }}?size=display"><img class="admin-preview" src="{{ image_url }}?size=display" alt="{{ selected.title }}"></a>{% endif %}
     <p class="muted">{{ selected.theme.name }} · {{ selected.state_label }} · {{ selected.created_at|date:'Y-m-d H:i' }}</p>
     <p class="muted">发布范围 · {% if selected.guest_visible %}公开，游客可查看{% else %}仅限已登录的相机用户{% endif %}</p>
     {% if selected.reason %}<p class="note">处置原因 · {{ selected.reason }}</p>{% endif %}

@@ -125,7 +125,10 @@ def login(request):
     if not isinstance(data, dict):
         return api_error("INVALID_INPUT", "需要账号与密码", 400)
     username, password = data.get("username"), data.get("password")
-    if not isinstance(username, str) or not isinstance(password, str) or len(username) > 150 or len(password) > 4096:
+    if not isinstance(username, str) or not isinstance(password, str) or len(password) > 4096:
+        return invalid_credentials()
+    username = Account.normalize_username(username.strip())
+    if len(username) > Account._meta.get_field("username").max_length:
         return invalid_credentials()
     try:
         username.encode("utf-8")

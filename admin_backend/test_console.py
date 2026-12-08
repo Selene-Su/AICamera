@@ -7,6 +7,7 @@ from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
+from django.test.utils import override_script_prefix
 from django.urls import reverse
 
 from .models import Account, AdminAction, CloudRequest, Theme, Work
@@ -89,6 +90,20 @@ class StaffConsoleTests(TestCase):
         self.assertNotContains(self.client.get("/admin/works/"), self.work.title)
         self.assertContains(self.client.get("/admin/audit/"), "不符合主题")
         self.assertContains(self.client.get("/admin/reviews/?status=removed"), self.work.title)
+
+    @override_script_prefix("/camera")
+    def test_review_and_published_images_use_the_deployment_prefix(self):
+        self.client.force_login(self.staff)
+        image = f"/camera/v1/gallery/works/{self.work.pk}/image"
+        for status, section in (("pending", "reviews"), ("published", "works")):
+            with self.subTest(section=section):
+                self.work.status = status
+                self.work.save(update_fields=["status"])
+                # PATH_INFO is relative to the WSGI mount, just as it is for an image request.
+                response = self.client.get(f"/admin/{section}/{self.work.pk}/", SCRIPT_NAME="/camera")
+                self.assertContains(response, f'src="{image}?size=thumb"')
+                self.assertContains(response, f'src="{image}?size=display"')
+                self.assertContains(response, f'href="{image}?size=display"')
 
     def test_open_and_toggle_account_with_audit(self):
         self.client.force_login(self.staff)

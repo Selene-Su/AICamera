@@ -872,7 +872,7 @@ class GalleryActivity : ComponentActivity() {
         lateinit var submit: Button
         submit = ui.button(if (draft.attempted) "重试提交审核" else "提交审核", true) {
             if (busy) return@button
-            val text = title.text.toString().trim()
+            val text = draft.submissionTitle
             val count = text.codePointCount(0, text.length)
             if (count !in 1..60) { title.error = "请填写 1–60 字的作品标题"; return@button }
             val theme = draft.theme

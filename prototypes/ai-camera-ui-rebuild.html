@@ -2009,7 +2009,7 @@ function drawLogin(){
   $("#page-login").dataset.owner=mobileState.loginNext==="submit"?"camera":"me";
 }
 $("#mobileLoginForm").onsubmit=e=>{
-  e.preventDefault();const name=$("#mobileUsername").value.trim(),password=$("#mobilePassword").value;
+  e.preventDefault();const name=$("#mobileUsername").value.trim().normalize("NFKC"),password=$("#mobilePassword").value;
   if(!name||!password){mobileNote("#loginProblem",name?"请填写密码":"请填写账号");(!name?$("#mobileUsername"):$("#mobilePassword")).focus();return}
   if(!mobileState.address){showConnectionSettings();return}
   $("#mobilePassword").value="";
@@ -2025,6 +2025,12 @@ function confirmLogout(){
   });
 }
 $("#logout").onclick=confirmLogout;
+window.addEventListener("admin-password-reset",({detail:username})=>{
+  if(!mobileState.signedIn||mobileState.account!==username)return;
+  mobileState.signedIn=false;
+  mobileState.loginMessage="登录已过期，请用新密码重新登录。";
+  showAppPage(currentPage,false);
+});
 window.resolveMobilePage=page=>{
   if(!mobileState.signedIn&&(["me","submissions","submit"].includes(page)||(page==="work-detail"&&mobileState.origin!=="theme-detail"))){
     mobileState.loginNext=page==="submit"?"submit":"me";return "login";
@@ -2678,6 +2684,15 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
     out+=`
 </section>
 `;
+    if(ctx.perms?.admin_backend?.reset_camera_password){
+      out+=`<section class="admin-panel"><h2>重置登录密码</h2>
+  <p>重置后，${html(ctx.account.username)} 需要用新密码在所有手机上重新登录。</p>
+  <form class="form-panel" method="post" action="${staffUrl("account",ctx.account.pk)}password/">
+    <label class="field">新密码<input type="password" name="new_password" autocomplete="new-password" maxlength="4096" required></label>
+    <label class="field">确认新密码<input type="password" name="confirmation" autocomplete="new-password" maxlength="4096" required></label>
+    <button class="admin-button">确认重置密码</button>
+  </form></section>`;
+    }
     if(ctx.perms?.admin_backend?.view_cloudrequest){
       out+=`<section class="admin-panel"><div class="admin-panel-head"><h2>近期调用</h2><a href="${staffUrl("requests")}?account=${html(encodeURIComponent(ctx.account?.username))}">查询请求 →</a></div>
   ${tpl_request_table({...ctx,rows:ctx.recent})}</section>`;
@@ -3069,7 +3084,7 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
   const descriptions={overview:"查看团队云请求、内容运营与系统运行情况。",users:"按用户名查找班级账号，管理团队云 AI 权限。",
     topics:"发布主题后，学生可以投稿。截止后已发布作品仍可浏览。",reviews:"核对分享图、主题和标题，再将处理结果发给作者。",
     works:"筛选已发布内容，管理精选与下架。",audit:"查看操作者、目标对象、变更结果和处理原因。"};
-  const access={view_account:true,add_account:true,view_cloudrequest:true,view_adminaction:true,set_cloud:true,manage_themes:true,review_works:true};
+  const access={view_account:true,add_account:true,reset_camera_password:true,view_cloudrequest:true,view_adminaction:true,set_cloud:true,manage_themes:true,review_works:true};
   const state={route:"overview",pk:"",get:{},post:{},error:"",message:"",signedIn:true,restricted:false};
   const userByName=name=>users.find(u=>u.name===name);
   const userByPk=pk=>users.find(u=>u.id===String(pk));
@@ -3222,6 +3237,7 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
   function parseRoute(href){
     const url=new URL(href,"https://offline.invalid"+staffUrl(state.route,state.pk||null));
     const segments=url.pathname.replace(/^\/admin\/?/,"").split("/").filter(Boolean),key=segments[0],pk=segments[1]||"";
+    if(key==="users"&&pk&&segments[2]==="password")return {route:"account_password",pk};
     const route=key==="users"&&pk==="new"?"account_new":pk?({users:"account",themes:"theme",reviews:"review",works:"work"}[key]):(key||"overview");
     return {route,pk:pk==="new"?"":pk,get:Object.fromEntries(url.searchParams),anchor:url.hash};
   }
@@ -3270,7 +3286,7 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
         if(v.username!==staffUser||v.password!=="camera-demo"){error("无法登录，请核对职员账号和密码。",v);break}
         state.signedIn=true;go("overview");break;
       case "account_new":{
-        const name=v.username.trim();
+        const name=v.username.trim().normalize("NFKC");
         if(!/^[\p{L}\p{N}@.+_-]+$/u.test(name)){error("请输入有效的用户名。",v);break}
         if(userByName(name)){error("用户名已存在",v);break}
         if(v.password.length<8){error("密码太短，至少需要 8 个字符。",v);break}
@@ -3284,6 +3300,16 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
         const before=u.enabled?"已启用":"已停用";u.enabled=v.enabled==="yes";u.version=(u.version||1)+1;
         record(u.enabled?"恢复团队云":"停用团队云","账号",u.id,u.name,before,u.enabled?"已启用":"已停用",(v.reason||"").trim());
         go("account",u.id,{},"团队云权限已保存。");break;
+      }
+      case "account_password":{
+        const u=userByPk(entry.pk);
+        if(!u||state.restricted||!state.signedIn)break;
+        if(v.new_password!==v.confirmation){error("两次输入的新密码不同。",{});break}
+        if(v.new_password.length<8){error("密码太短，至少需要 8 个字符。",{});break}
+        u.password=v.new_password;
+        record("重置相机账号密码","账号",u.id,u.name,"","");
+        window.dispatchEvent(new CustomEvent("admin-password-reset",{detail:u.name}));
+        go("account",u.id,{},"密码已重置，用户需要在手机上重新登录。");break;
       }
       case "themes":case "theme":{
         let t=tByPk(entry.pk);const editing=action==="edit";
@@ -3360,7 +3386,7 @@ function showAdminPage(page){window.staffOpenPage?.(page)}
   add("users","团队账号列表","职员与账号","users",()=>go("users"));
   add("users-empty","搜索无结果","职员与账号","users",()=>go("users","",{q:"no-such-user"}));
   add("new-user","开通团队账号","职员与账号","account_new",()=>go("account_new"));
-  add("account","账号详情与云权限表单","职员与账号","account",()=>go("account","14"));
+  add("account","账号详情、重置密码与云权限","职员与账号","account",()=>go("account","14"));
   add("account-audit","指定账号的操作记录","职员与账号","audit",()=>go("audit","",{account:"li_c"}));
   add("topics","主题管理与新建表单","主题运营","themes",()=>go("themes"));
   add("preview-draft","草稿预览与发布","主题运营","themes",()=>topicExample("draft"));
